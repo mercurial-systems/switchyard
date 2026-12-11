@@ -20,12 +20,9 @@
 > approve Switchyard the first time you open it. It takes a minute, and the steps for
 > [macOS, Windows and Linux are below](#opening-an-unsigned-build).
 
-<p align="center">
-  <a href="https://github.com/mercurial-systems/switchyard/releases/latest/download/switchyard-film.mp4">
-    <img src="docs/film-poster.jpg" width="820" alt="Watch the Switchyard film">
-  </a><br>
-  <sub>▶ Watch the film</sub>
-</p>
+https://github.com/user-attachments/assets/e5db196a-56f8-4382-a07c-b03c26570afd
+
+<p align="center"><sub><a href="https://github.com/mercurial-systems/switchyard/releases/latest/download/switchyard-film.mp4">Download the film in full quality</a></sub></p>
 
 ## What it is
 
