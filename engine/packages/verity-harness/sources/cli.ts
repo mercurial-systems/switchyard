@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+
+import { AgentDaemonError } from "./lifecycle/AgentDaemonError.js";
+import { getDaemonIdentity } from "./lifecycle/getDaemonIdentity.js";
+
+/**
+ * The `verity-harness` command line: Verity Harness is its own daemon and owns its whole boot
+ * sequence. Switchyard only invokes these commands instead of managing the process.
+ */
+
+const USAGE = `Usage: verity-harness <command>
+
+Options:
+  -v, --version  Show the installed Verity Harness version.
+
+Commands:
+  start    Start the daemon when none is running, replacing one that does not match.
+  drain    Drain the local daemon and wait until it is idle, without shutdown.
+  stop     Ask the running daemon to shut down.
+  kill     Immediately kill the daemon process recorded in its PID file.
+  status   Report whether the daemon is running.
+  reload   Stop the running daemon, then start a fresh one.
+           --detach  Return at once and reload after this command exits, logging to
+                     reload.log. An agent reloads its own daemon only this way.
+  run      Run the daemon in the foreground of this process.
+  runner   Run this machine as a runner for a daemon on another machine.
+           --endpoint <address>  The daemon: https://host, http://host:port, or unix:/socket.
+           --token-file <path>   The runner's token (default ~/.verity-runner/token), or set
+                                 VERITY_HARNESS_RUNNER_TOKEN.
+           --home <directory>    Where the home project and bot folders live (default: home).
+           --stdio               Serve the daemon that started this process over standard
+                                 input and output, as the user it runs as. A daemon with
+                                 [execution] user starts this itself through sudo.
+  sandbox setup [--retry]  Set up the Windows sandbox, or explicitly retry setup.
+  sandbox status          Report Windows sandbox configuration without changing it.
+  artifact dev <folder>   Serve an HTML artifact's folder with a local artifact data API,
+                          made-up people, and network faults, for building artifact apps.
+  artifact snapshot <id>  Print a dump of an artifact's data, for artifact dev --seed.
+                          Run verity-harness artifact --help for their options.`;
+
+installFailureReporting();
+
+void main().catch(reportFailure);
+
+async function main(): Promise<void> {
+    const [command, ...rest] = process.argv.slice(2);
+    if (command === "--help" || command === "-h" || command === undefined) {
+        console.log(USAGE);
+        return;
+    }
+    if (command === "--version" || command === "-v") {
+        console.log(`Verity Harness ${getDaemonIdentity().version}`);
+        return;
+    }
+    if (command === "runner") {
+        if (rest[0] === "--help" || rest[0] === "-h") {
+            console.log(USAGE);
+            return;
+        }
+        // Only the runner's own pieces load; a runner never opens the daemon runtime.
+        const { runRunner } = await import("./runner/runRunner.js");
+        await runRunner(rest);
+        return;
+    }
+    if (command === "artifact") {
+        // Only the artifact tools load; they never start or need the daemon runtime.
+        const { runArtifactCommand } = await import("./artifact/runArtifactCommand.js");
+        await runArtifactCommand(rest);
+        return;
+    }
+    if (command === "sandbox") {
+        const { runSandboxCommand } = await import("./lifecycle/runSandboxCommand.js");
+        await runSandboxCommand(rest);
+        return;
+    }
+    if (command === "reload" && rest.length === 1) {
+        const lifecycle = await import("./lifecycle/detachAgentDaemonReload.js");
+        if (rest[0] === "--detach") {
+            const logPath = await lifecycle.detachAgentDaemonReload();
+            console.log("Verity Harness will reload once this command exits.");
+            console.log(`Reload log: ${logPath}`);
+            return;
+        }
+        const callerPid = lifecycle.readDetachedReloadCaller(rest[0]);
+        if (callerPid !== undefined) {
+            await lifecycle.runDetachedAgentDaemonReload(callerPid);
+            return;
+        }
+    }
+    if (rest.length > 0) {
+        throw new AgentDaemonError(`The ${command} command does not take arguments.`, {
+            hint: "Run verity-harness --help to see every command.",
+        });
+    }
+    if (command === "run") {
+        if (process.env.VERITY_HARNESS_SUPERVISE === "1") {
+            // `start` asked this process to supervise the daemon instead of being it. Only the
+            // supervisor loads, never the agent runtime it restarts after a crash.
+            const { runAgentDaemonSupervisor } =
+                await import("./lifecycle/runAgentDaemonSupervisor.js");
+            process.exit(await runAgentDaemonSupervisor());
+        }
+        // The runtime import is deferred so lifecycle commands never load the whole agent.
+        const { runAgentDaemon } = await import("./lifecycle/runAgentDaemon.js");
+        // The daemon keeps this process alive through its socket server until it closes.
+        await runAgentDaemon();
+        return;
+    }
+    // Deferred like the runtime, so a crash supervisor never loads daemon lifecycle management.
+    const lifecycle = await import("./lifecycle/runAgentDaemonCommand.js");
+    if (lifecycle.isAgentDaemonCommand(command)) {
+        await lifecycle.runAgentDaemonCommand(command);
+        return;
+    }
+    throw new AgentDaemonError(`Verity Harness does not have a command called '${command}'.`, {
+        hint: "Run verity-harness --help to see every command.",
+    });
+}
+
+function installFailureReporting(): void {
+    let reporting = false;
+    const report = (error: unknown): never => {
+        // A failure raised while reporting the first one must not loop.
+        if (!reporting) {
+            reporting = true;
+            try {
+                reportFailure(error);
+            } catch {
+                // Exiting with a failure code still tells the shell what happened.
+            }
+        }
+        return process.exit(1);
+    };
+    process.on("uncaughtException", report);
+    process.on("unhandledRejection", report);
+}
+
+function reportFailure(error: unknown): void {
+    if (error instanceof AgentDaemonError) {
+        process.stderr.write(`${error.message}\n`);
+        if (error.hint !== undefined) process.stderr.write(`${error.hint}\n`);
+    } else if (error instanceof Error) {
+        process.stderr.write(`${error.stack ?? error.message}\n`);
+    } else {
+        process.stderr.write(`${String(error)}\n`);
+    }
+    process.exitCode = error instanceof AgentDaemonError ? error.exitCode : 1;
+}

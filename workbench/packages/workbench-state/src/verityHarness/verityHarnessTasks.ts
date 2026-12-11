@@ -1,0 +1,32 @@
+import type { VerityHarnessTask } from "./verityHarnessTypes.js";
+
+/** The first Verity Harness that serves tasks and the task routes. */
+export const VERITY_HARNESS_TASKS_VERSION = "0.4.87-preview.5";
+
+/** The first Verity Harness that creates and renames tasks. */
+export const VERITY_HARNESS_TASK_CREATE_VERSION = "0.4.87-preview.6";
+
+/**
+ * The reader's own task list: the active tasks they have joined, in their own
+ * order. The order is the membership's `orderKey`, compared as plain strings —
+ * the host mints them for that comparison, and a locale-aware one could put
+ * two keys the other way round. Equal keys fall back to the task id so the
+ * order never depends on where a task happened to sit in the catalog.
+ */
+export function verityHarnessTasksJoined(tasks: readonly VerityHarnessTask[]): readonly VerityHarnessTask[] {
+    return tasks
+        .filter((task) => task.membership !== undefined && !task.archived)
+        .sort((left, right) => {
+            const leftKey = left.membership!.orderKey;
+            const rightKey = right.membership!.orderKey;
+            if (leftKey !== rightKey) return leftKey < rightKey ? -1 : 1;
+            return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+        });
+}
+
+/** Every active task, joined or not, oldest first: what the reader can browse and join. */
+export function verityHarnessTasksBrowsable(
+    tasks: readonly VerityHarnessTask[],
+): readonly VerityHarnessTask[] {
+    return tasks.filter((task) => !task.archived);
+}

@@ -1,0 +1,219 @@
+/* C-003 Button — Verity Harness control. 28/36/44 contract heights, five variants. */
+
+.verity-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 1px solid transparent;
+    border-radius: var(--verity-radius-pill);
+    margin: 0;
+    background: transparent;
+    font-family: var(--verity-font-ui);
+    font-size: 13px;
+    font-synthesis: none;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease,
+        color 120ms ease;
+}
+
+.verity-button[data-shortcut-hint] {
+    position: relative;
+}
+
+/*
+ * Line boxes are taller than the font size (≥1.2em) so every ascender and
+ * descender paints inside the label's own box: element captures clip to the
+ * box, and the optical measurements in Button.test.tsx must see all the ink.
+ */
+.verity-button[data-size="small"] {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.verity-button[data-size="medium"] {
+    height: 36px;
+    padding: 0 14px;
+    line-height: 18px;
+}
+
+.verity-button[data-size="large"] {
+    height: 44px;
+    padding: 0 18px;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.verity-button[data-icon-only][data-size="small"] {
+    width: 28px;
+    padding: 0;
+}
+
+.verity-button[data-icon-only][data-size="medium"] {
+    width: 36px;
+    padding: 0;
+}
+
+.verity-button[data-icon-only][data-size="large"] {
+    width: 44px;
+    padding: 0;
+}
+
+.verity-button[data-variant="primary"] {
+    background: var(--button-primary-background);
+    color: var(--button-primary-tint);
+}
+
+/* Lifted with a translucent overlay rather than swapped to a surface colour.
+   The primary button is black in every theme while its label stays white, so
+   hovering it onto `--surface-pressed` turned it near-white in the light theme
+   and took the label with it — white on #f0f0f2, which is a button that reads
+   as empty exactly while the pointer is on it. An overlay lifts the black it
+   actually has, so the label keeps its contrast in both themes. */
+.verity-button[data-variant="primary"]:hover:not(:disabled) {
+    background-image: linear-gradient(var(--button-primary-ripple), var(--button-primary-ripple));
+}
+
+.verity-button[data-variant="secondary"] {
+    border-color: var(--divider);
+    background-color: var(--surface-high);
+    color: var(--text);
+}
+
+.verity-button[data-variant="secondary"]:hover:not(:disabled) {
+    background-image: linear-gradient(var(--surface-ripple), var(--surface-ripple));
+}
+
+.verity-button[data-variant="ghost"] {
+    background: transparent;
+    color: var(--button-secondary-tint);
+}
+
+.verity-button[data-variant="ghost"]:hover:not(:disabled) {
+    background: var(--surface-ripple);
+    color: var(--text);
+}
+
+.verity-button[data-variant="danger"] {
+    background-color: var(--box-error-background);
+    color: var(--box-error-text);
+}
+
+.verity-button[data-variant="danger"]:hover:not(:disabled) {
+    background-image: linear-gradient(var(--surface-ripple), var(--surface-ripple));
+}
+
+.verity-button[data-variant="success"] {
+    background-color: var(--success);
+    color: var(--button-primary-tint);
+}
+
+.verity-button[data-variant="success"]:hover:not(:disabled) {
+    background-image: linear-gradient(var(--surface-ripple), var(--surface-ripple));
+}
+
+.verity-button:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+.verity-button[data-variant="primary"]:disabled {
+    background-color: var(--button-primary-disabled);
+}
+
+.verity-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.48;
+}
+
+.verity-button__content {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+}
+
+.verity-button__icon {
+    display: flex;
+    flex: none;
+}
+
+/*
+ * The label optical correction is a translateY: every engine rasterizes the
+ * label's vertical ink position in whole device pixels (0.5px steps at 2×),
+ * and Blink/Gecko additionally snap margin offsets to whole CSS pixels, so a
+ * transform declared in exact 0.5px multiples is the only mechanism all three
+ * engines apply verbatim (measured with a 0.1..1px probe ladder per engine).
+ */
+.verity-button__label {
+    display: block;
+    flex: none;
+    transform: translateY(var(--verity-button-label-y, 0px));
+}
+
+/*
+ * Optical vertical corrections, measured per engine at true 2× with
+ * alpha-weighted visible-pixel centroids on zeroed vars (see Button.test.tsx).
+ * Figtree 700 sits low in the line box, worst in Gecko. Each correction is
+ * the midpoint of the ink-centroid range across the realistic label set
+ * (descender-heavy "Approve & merge" through ascender-only "Full width"),
+ * rounded to the engines' 0.5px raster step. That keeps balanced-ink labels
+ * within ±0.27px; descender/ascender-skewed words stay within ±0.64px, and
+ * that remaining spread (~0.85px between extremes) is inherent to word ink,
+ * not a layout defect. The label is corrected independently of the icon: raw
+ * icon glyph centroids measure |dy| ≤ 0.09px in all engines, so icons get no
+ * correction and a shared content-span nudge would only knock them off-center.
+ */
+.verity-button[data-size="small"] {
+    --verity-button-label-y: -0.5px;
+}
+
+.verity-button[data-size="medium"] {
+    --verity-button-label-y: 0px;
+}
+
+.verity-button[data-size="large"] {
+    --verity-button-label-y: 0px;
+}
+
+/*
+ * Firefox — only Gecko parses -moz-appearance. (@-moz-document is stripped by
+ * the CSS pipeline, and @supports (font: -apple-system-body) also matches
+ * Blink on macOS, so neither is a usable engine scope.)
+ */
+@supports (-moz-appearance: none) {
+    .verity-button[data-size="small"] {
+        --verity-button-label-y: -1px;
+    }
+
+    .verity-button[data-size="medium"] {
+        --verity-button-label-y: -0.5px;
+    }
+
+    .verity-button[data-size="large"] {
+        --verity-button-label-y: -1px;
+    }
+}
+
+/* WebKit — Blink and Gecko do not parse -webkit-named-image(). */
+@supports (background: -webkit-named-image(i)) {
+    .verity-button[data-size="small"] {
+        --verity-button-label-y: -0.5px;
+    }
+
+    .verity-button[data-size="medium"] {
+        --verity-button-label-y: -0.5px;
+    }
+
+    .verity-button[data-size="large"] {
+        --verity-button-label-y: -1px;
+    }
+}

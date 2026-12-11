@@ -1,0 +1,328 @@
+/*
+ * C-292–C-294, C-303, C-304 — the files a tool call presented, beneath its
+ * transcript line. Every box here is the one `conversationRowHeight` reserves;
+ * change both.
+ */
+
+.verity-conversation-media {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.verity-conversation-media > .verity-media-flow {
+    align-self: stretch;
+}
+
+.verity-conversation-media > .verity-result-card {
+    align-self: stretch;
+    width: auto;
+}
+
+/* ---- MediaFlow -------------------------------------------------------- */
+
+/* Rows of pictures at their own shapes. `MediaFlow` sizes each tile with
+   inline flex and aspect-ratio values from its plan, and
+   `mediaFlowGeometry` runs the same arithmetic for the row model. */
+.verity-media-flow {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.verity-media-flow__row {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+}
+
+.verity-media-flow[data-align="end"] > .verity-media-flow__row {
+    justify-content: flex-end;
+}
+
+/* A cell is one column: its width is fixed by its basis, so the columns of
+   every row line up whatever the pictures in them. */
+.verity-media-flow__cell {
+    display: flex;
+    flex-grow: 0;
+    flex-shrink: 0;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.verity-media-flow[data-align="end"] .verity-media-flow__cell {
+    justify-content: flex-end;
+}
+
+.verity-media-flow__row > *,
+.verity-media-flow__cell > * {
+    min-width: 0;
+}
+
+.verity-media-flow__cell > * {
+    flex: none;
+}
+
+/* ---- MediaTree -------------------------------------------------------- */
+
+/* A layout the agent wrote. It is contained: it cannot paint outside its
+   box, reach the transcript's stacking, or grow past the transcript's width
+   or the height the row model caps it at (`MEDIA_TREE_MAX_HEIGHT`). Its
+   element defaults are reset to plain blocks and inline runs, so only the
+   typed style fields it carries shape it. */
+.verity-media-tree {
+    box-sizing: border-box;
+    display: block;
+    flex: none;
+    align-self: stretch;
+    width: 100%;
+    max-width: 100%;
+    max-height: 1200px;
+    overflow: hidden;
+    contain: layout paint;
+    isolation: isolate;
+    font-family: var(--verity-font-ui);
+    font-size: 14px;
+    font-weight: 400;
+    font-style: normal;
+    line-height: 20px;
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-transform: none;
+    font-synthesis: none;
+    color: var(--text);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+
+.verity-media-tree :where(div, section, figure, figcaption, p) {
+    box-sizing: border-box;
+    display: block;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.verity-media-tree :where(span, strong, em, code) {
+    margin: 0;
+    padding: 0;
+}
+
+.verity-media-tree strong {
+    font-weight: 700;
+}
+
+.verity-media-tree em {
+    font-style: italic;
+}
+
+.verity-media-tree code {
+    font-family: var(--verity-font-mono);
+    font-size: 0.9em;
+}
+
+.verity-media-tree [data-font-size="small"] {
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.verity-media-tree [data-font-size="normal"] {
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.verity-media-tree [data-font-size="large"] {
+    font-size: 16px;
+    line-height: 24px;
+}
+
+.verity-media-tree [data-font-size="title"] {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 28px;
+}
+
+.verity-media-tree [data-tone="default"] {
+    color: var(--text);
+}
+
+.verity-media-tree [data-tone="muted"] {
+    color: var(--text-secondary);
+}
+
+.verity-media-tree [data-tone="accent"] {
+    color: var(--text-link);
+}
+
+/* A picture or recording sets its own width inline (`MediaTree`: its natural
+   point size unless the layout sized it); a card fills its container. No
+   item is drawn taller than the cap unless the layout gave it a height. Keep
+   the cap in step with `MEDIA_TREE_ITEM_MAX_HEIGHT`. */
+.verity-media-tree .verity-media-tree__item {
+    box-sizing: border-box;
+    flex: 0 1 auto;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    max-height: 640px;
+}
+
+.verity-media-tree .verity-media-tree__card {
+    display: flex;
+    flex-direction: column;
+    max-height: none;
+}
+
+/* ---- MediaImageTile --------------------------------------------------- */
+
+.verity-media-image-tile {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    background: var(--surface-pressed);
+    border: 0;
+    border-radius: var(--verity-radius-window);
+    appearance: none;
+}
+
+/* The hairline is drawn over the picture, not around it: a border would
+   shrink the picture's box by two pixels on each axis, which for a 7:1
+   strip is enough to letterbox it visibly. */
+.verity-media-image-tile::after {
+    /* Absolute: the hairline is an overlay of the tile's own box. */
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--divider);
+    border-radius: inherit;
+    pointer-events: none;
+    content: "";
+    transition: border-color 120ms ease;
+}
+
+button.verity-media-image-tile {
+    cursor: zoom-in;
+}
+
+button.verity-media-image-tile:hover::after {
+    border-color: var(--surface-selected);
+}
+
+button.verity-media-image-tile:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+/* The placeholder and the picture are two layers of one box, not two items
+   in a row: the picture must cover the placeholder exactly as it fades in. */
+.verity-media-image-tile__placeholder,
+.verity-media-image-tile__image {
+    /* Absolute: the placeholder and the decoded picture stack in one box,
+       which flex cannot do with two children. */
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+/* Contained, not covered: the tile is drawn at the picture's own shape, so
+   the two agree, and a tile capped shorter than its picture letterboxes it
+   rather than cutting it. Only a layout that asks for `cover` crops. */
+.verity-media-image-tile__placeholder {
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
+}
+
+.verity-media-image-tile[data-fit="cover"] .verity-media-image-tile__placeholder {
+    background-size: cover;
+}
+
+.verity-media-image-tile__image {
+    display: block;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity 160ms ease;
+    -webkit-user-drag: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.verity-media-image-tile[data-fit="cover"] .verity-media-image-tile__image {
+    object-fit: cover;
+}
+
+.verity-media-image-tile[data-fit="fill"] .verity-media-image-tile__placeholder {
+    background-size: 100% 100%;
+}
+
+.verity-media-image-tile[data-fit="fill"] .verity-media-image-tile__image {
+    object-fit: fill;
+}
+
+/* The placeholder is a few pixels wide, so drawn at its own size it would be
+   a speck; it stays contained while the picture itself is not scaled. */
+.verity-media-image-tile[data-fit="none"] .verity-media-image-tile__image {
+    object-fit: none;
+}
+
+.verity-media-image-tile[data-fit="scale-down"] .verity-media-image-tile__image {
+    object-fit: scale-down;
+}
+
+.verity-media-image-tile[data-state="loaded"] .verity-media-image-tile__image {
+    opacity: 1;
+}
+
+/* Once the picture has faded in, the placeholder goes. It is drawn whole in
+   the box, so it would otherwise show around a picture drawn smaller than
+   that (`scale-down`, `none`), behind a transparent one, and as a fringe at
+   a contained picture's edges. */
+.verity-media-image-tile[data-state="loaded"] .verity-media-image-tile__placeholder {
+    opacity: 0;
+    transition: opacity 0s linear 160ms;
+}
+
+.verity-media-image-tile__failure {
+    /* Absolute: the failure mark is laid over the placeholder it explains. */
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+}
+
+/* ---- MediaVideoTile --------------------------------------------------- */
+
+.verity-media-video-tile {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    overflow: hidden;
+    background: var(--surface-pressed);
+    border: 1px solid var(--divider);
+    border-radius: var(--verity-radius-window);
+}
+
+.verity-media-video-tile__video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: transparent;
+}

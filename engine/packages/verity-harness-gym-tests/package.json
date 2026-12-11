@@ -1,0 +1,21 @@
+{
+    "name": "@verity-harness/gym-tests",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "check": "tsc --noEmit",
+        "test:gym": "node runGym.ts",
+        "test:gym:api": "pnpm dlx bun@1.4.3 scripts/runVerityApiSuite.ts"
+    },
+    "devDependencies": {
+        "@types/node": "^24.0.10",
+        "@types/ws": "8.18.1",
+        "@verity-harness/client": "workspace:*",
+        "@verity-harness/gym": "workspace:*",
+        "tweetnacl": "0.14.5",
+        "typescript": "^5.8.3",
+        "vitest": "^3.2.4",
+        "ws": "^8.21.1",
+        "yjs": "13.6.31"
+    }
+}

@@ -1,0 +1,370 @@
+{
+ "company": "Tidewater",
+ "ceo": {
+  "id": "founder",
+  "name": "Maya Okafor",
+  "title": "Founder",
+  "human": true,
+  "dir": "founder"
+ },
+ "profile": {
+  "what": "Tide, chart and berth planning software for small harbors.",
+  "customers": "harbor masters and pilots",
+  "industry": "saas",
+  "stage": "building",
+  "tools": []
+ },
+ "groups": [
+  "Company",
+  "Product",
+  "Growth"
+ ],
+ "departments": [
+  {
+   "id": "harbor",
+   "name": "Harbor",
+   "group": "Company",
+   "dir": "departments/harbor",
+   "executive": "founder",
+   "managers": [
+    "harriet-stone",
+    "tobias-keane"
+   ],
+   "mission": "Run the harbor desk: berth schedules, the tide tables behind them and the knowledge the whole company works from."
+  },
+  {
+   "id": "charts",
+   "name": "Charts",
+   "group": "Product",
+   "dir": "departments/charts",
+   "executive": "corinne-vale",
+   "managers": [
+    "wendell-ashby",
+    "odette-finch"
+   ],
+   "mission": "Build and document Charts, the route planner harbor pilots use every day."
+  },
+  {
+   "id": "tides",
+   "name": "Tides",
+   "group": "Product",
+   "dir": "departments/tides",
+   "executive": "sunniva-quill",
+   "managers": [
+    "bram-calder"
+   ],
+   "mission": "Build and document Tides, the tide forecast every other product reads."
+  },
+  {
+   "id": "buoys",
+   "name": "Buoys",
+   "group": "Product",
+   "dir": "departments/buoys",
+   "executive": "gideon-marlow",
+   "managers": [
+    "anneke-sable"
+   ],
+   "mission": "Run the buoy network: sensors, data checks and the feed Tides depends on."
+  },
+  {
+   "id": "tools",
+   "name": "Tools",
+   "group": "Product",
+   "dir": "departments/tools",
+   "executive": "lowell-ferro",
+   "managers": [
+    "shira-quist"
+   ],
+   "mission": "Build the command-line tools and examples customers start with."
+  },
+  {
+   "id": "outreach",
+   "name": "Outreach",
+   "group": "Growth",
+   "code": false,
+   "dir": "departments/outreach",
+   "executive": "winona-vance",
+   "managers": [
+    "silas-dunmore"
+   ],
+   "mission": "Make the right harbors hear about Tidewater and try it."
+  }
+ ],
+ "agents": [
+  {
+   "id": "harriet-stone",
+   "name": "Harriet Stone",
+   "title": "Scheduling Manager",
+   "department": "harbor",
+   "level": "manager",
+   "reportsTo": "founder",
+   "dir": "departments/harbor/manager-scheduling",
+   "focus": "berth schedules, release checks, reliability",
+   "model": null
+  },
+  {
+   "id": "ezra-wray",
+   "name": "Ezra Wray",
+   "title": "Berth Planner",
+   "department": "harbor",
+   "level": "employee",
+   "reportsTo": "harriet-stone",
+   "dir": "departments/harbor/manager-scheduling/employee-berth-planner",
+   "focus": "Berth Planner in Harbor: berth plans and schedule checks",
+   "model": null
+  },
+  {
+   "id": "tobias-keane",
+   "name": "Tobias Keane",
+   "title": "Knowledge Manager",
+   "department": "harbor",
+   "level": "manager",
+   "reportsTo": "founder",
+   "dir": "departments/harbor/manager-knowledge",
+   "focus": "internal knowledge, runbooks, glossary",
+   "model": null
+  },
+  {
+   "id": "nell-arden",
+   "name": "Nell Arden",
+   "title": "Knowledge Editor",
+   "department": "harbor",
+   "level": "employee",
+   "reportsTo": "tobias-keane",
+   "dir": "departments/harbor/manager-knowledge/employee-knowledge-editor",
+   "focus": "Knowledge Editor in Harbor: runbooks, glossary, internal notes",
+   "model": null
+  },
+  {
+   "id": "corinne-vale",
+   "name": "Corinne Vale",
+   "title": "Head of Charts",
+   "department": "charts",
+   "level": "executive",
+   "reportsTo": "founder",
+   "dir": "departments/charts/executive",
+   "focus": "Build and document Charts, the route planner harbor pilots use every day.",
+   "model": null
+  },
+  {
+   "id": "wendell-ashby",
+   "name": "Wendell Ashby",
+   "title": "Charts Docs Manager",
+   "department": "charts",
+   "level": "manager",
+   "reportsTo": "corinne-vale",
+   "dir": "departments/charts/manager-docs",
+   "focus": "docs, claims and wording for Charts",
+   "model": null
+  },
+  {
+   "id": "thea-marsh",
+   "name": "Thea Marsh",
+   "title": "Charts Technical Writer",
+   "department": "charts",
+   "level": "employee",
+   "reportsTo": "wendell-ashby",
+   "dir": "departments/charts/manager-docs/employee-charts-technical-writer",
+   "focus": "Charts Technical Writer in Charts: guides, reference pages, release notes",
+   "model": null
+  },
+  {
+   "id": "callum-reyes",
+   "name": "Callum Reyes",
+   "title": "Claims Reviewer",
+   "department": "charts",
+   "level": "employee",
+   "reportsTo": "wendell-ashby",
+   "dir": "departments/charts/manager-docs/employee-claims-reviewer",
+   "focus": "Claims Reviewer in Charts: checks every public claim against evidence",
+   "model": null
+  },
+  {
+   "id": "odette-finch",
+   "name": "Odette Finch",
+   "title": "Routing Engine Manager",
+   "department": "charts",
+   "level": "manager",
+   "reportsTo": "corinne-vale",
+   "dir": "departments/charts/manager-routing-engine",
+   "focus": "the routing engine, its design and tests",
+   "model": null
+  },
+  {
+   "id": "rowan-pike",
+   "name": "Rowan Pike",
+   "title": "Routing Architect",
+   "department": "charts",
+   "level": "employee",
+   "reportsTo": "odette-finch",
+   "dir": "departments/charts/manager-routing-engine/employee-routing-architect",
+   "focus": "Routing Architect in Charts: routing design and specifications",
+   "model": null
+  },
+  {
+   "id": "opal-thorne",
+   "name": "Opal Thorne",
+   "title": "Routing Engineer",
+   "department": "charts",
+   "level": "employee",
+   "reportsTo": "odette-finch",
+   "dir": "departments/charts/manager-routing-engine/employee-routing-engineer",
+   "focus": "Routing Engineer in Charts: routing code and tests",
+   "model": null
+  },
+  {
+   "id": "sunniva-quill",
+   "name": "Sunniva Quill",
+   "title": "Head of Tides",
+   "department": "tides",
+   "level": "executive",
+   "reportsTo": "founder",
+   "dir": "departments/tides/executive",
+   "focus": "Build and document Tides, the tide forecast every other product reads.",
+   "model": null
+  },
+  {
+   "id": "bram-calder",
+   "name": "Bram Calder",
+   "title": "Tides Product Manager",
+   "department": "tides",
+   "level": "manager",
+   "reportsTo": "sunniva-quill",
+   "dir": "departments/tides/manager-tides-product",
+   "focus": "forecast quality, docs, releases",
+   "model": null
+  },
+  {
+   "id": "marisol-trent",
+   "name": "Marisol Trent",
+   "title": "Tides Technical Writer",
+   "department": "tides",
+   "level": "employee",
+   "reportsTo": "bram-calder",
+   "dir": "departments/tides/manager-tides-product/employee-tides-technical-writer",
+   "focus": "Tides Technical Writer in Tides: guides and reference pages",
+   "model": null
+  },
+  {
+   "id": "rhys-penrose",
+   "name": "Rhys Penrose",
+   "title": "Tide Model Analyst",
+   "department": "tides",
+   "level": "employee",
+   "reportsTo": "bram-calder",
+   "dir": "departments/tides/manager-tides-product/employee-tide-model-analyst",
+   "focus": "Tide Model Analyst in Tides: model checks and accuracy reports",
+   "model": null
+  },
+  {
+   "id": "gideon-marlow",
+   "name": "Gideon Marlow",
+   "title": "Head of Buoys",
+   "department": "buoys",
+   "level": "executive",
+   "reportsTo": "founder",
+   "dir": "departments/buoys/executive",
+   "focus": "Run the buoy network: sensors, data checks and the feed Tides depends on.",
+   "model": null
+  },
+  {
+   "id": "anneke-sable",
+   "name": "Anneke Sable",
+   "title": "Sensor Network Manager",
+   "department": "buoys",
+   "level": "manager",
+   "reportsTo": "gideon-marlow",
+   "dir": "departments/buoys/manager-sensor-network",
+   "focus": "sensors, data checks, the feed",
+   "model": null
+  },
+  {
+   "id": "cormac-hale",
+   "name": "Cormac Hale",
+   "title": "Sensor Verification Engineer",
+   "department": "buoys",
+   "level": "employee",
+   "reportsTo": "anneke-sable",
+   "dir": "departments/buoys/manager-sensor-network/employee-sensor-verification-engineer",
+   "focus": "Sensor Verification Engineer in Buoys: feed checks and probes",
+   "model": null
+  },
+  {
+   "id": "mina-corwin",
+   "name": "Mina Corwin",
+   "title": "Field Data Analyst",
+   "department": "buoys",
+   "level": "employee",
+   "reportsTo": "anneke-sable",
+   "dir": "departments/buoys/manager-sensor-network/employee-field-data-analyst",
+   "focus": "Field Data Analyst in Buoys: field reports and data quality",
+   "model": null
+  },
+  {
+   "id": "lowell-ferro",
+   "name": "Lowell Ferro",
+   "title": "Head of Tools",
+   "department": "tools",
+   "level": "executive",
+   "reportsTo": "founder",
+   "dir": "departments/tools/executive",
+   "focus": "Build the command-line tools and examples customers start with.",
+   "model": null
+  },
+  {
+   "id": "shira-quist",
+   "name": "Shira Quist",
+   "title": "Tools Product Manager",
+   "department": "tools",
+   "level": "manager",
+   "reportsTo": "lowell-ferro",
+   "dir": "departments/tools/manager-tools-product",
+   "focus": "commands, examples, docs",
+   "model": null
+  },
+  {
+   "id": "yusra-birch",
+   "name": "Yusra Birch",
+   "title": "Tools Docs & QA Engineer",
+   "department": "tools",
+   "level": "employee",
+   "reportsTo": "shira-quist",
+   "dir": "departments/tools/manager-tools-product/employee-tools-docs-and-qa-engineer",
+   "focus": "Tools Docs & QA Engineer in Tools: docs and release checks",
+   "model": null
+  },
+  {
+   "id": "winona-vance",
+   "name": "Winona Vance",
+   "title": "Head of Outreach",
+   "department": "outreach",
+   "level": "executive",
+   "reportsTo": "founder",
+   "dir": "departments/outreach/executive",
+   "focus": "Make the right harbors hear about Tidewater and try it.",
+   "model": null
+  },
+  {
+   "id": "silas-dunmore",
+   "name": "Silas Dunmore",
+   "title": "Launch Manager",
+   "department": "outreach",
+   "level": "manager",
+   "reportsTo": "winona-vance",
+   "dir": "departments/outreach/manager-launch",
+   "focus": "launch plan, calendar, outreach",
+   "model": null
+  },
+  {
+   "id": "tamar-loxley",
+   "name": "Tamar Loxley",
+   "title": "Launch Writer",
+   "department": "outreach",
+   "level": "employee",
+   "reportsTo": "silas-dunmore",
+   "dir": "departments/outreach/manager-launch/employee-launch-writer",
+   "focus": "Launch Writer in Outreach: announcements, landing pages, email",
+   "model": null
+  }
+ ]
+}

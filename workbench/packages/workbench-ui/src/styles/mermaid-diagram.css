@@ -1,0 +1,72 @@
+/* Beautiful Mermaid supplies intrinsic width and height. The diagram keeps that
+ * natural size until the reading measure constrains it, then scales both axes
+ * proportionally; no fixed viewport crops or pads the authored geometry. */
+
+.verity-mermaid-diagram {
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    min-width: 0;
+    align-items: flex-start;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid var(--divider);
+    border-radius: var(--verity-radius-md);
+    background: var(--surface-pressed);
+}
+
+.verity-mermaid-diagram__canvas {
+    display: none;
+    flex: none;
+    max-width: 100%;
+    height: auto;
+    --verity-mermaid-accent: var(--text-link);
+    --verity-mermaid-background: var(--surface-pressed);
+    --verity-mermaid-border: var(--divider);
+    --verity-mermaid-line: var(--text-secondary);
+    --verity-mermaid-muted: var(--text-secondary);
+    --verity-mermaid-surface: var(--surface);
+    --verity-mermaid-text: var(--text);
+}
+
+.verity-mermaid-diagram--message {
+    margin: 12px 0;
+}
+
+.verity-mermaid-diagram__fallback {
+    flex: 1 1 auto;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+}
+
+.verity-mermaid-diagram__fallback-viewport {
+    overflow: auto;
+}
+
+.verity-mermaid-diagram__source {
+    min-width: 100%;
+    margin: 0;
+}
+
+.verity-mermaid-diagram__source code {
+    display: block;
+    width: fit-content;
+    min-width: 100%;
+    padding: 16px;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--verity-font-mono);
+    font-size: 13px;
+    line-height: 20px;
+    white-space: pre;
+}
+
+.verity-mermaid-diagram[data-render-state="ready"] .verity-mermaid-diagram__fallback {
+    display: none;
+}
+
+.verity-mermaid-diagram[data-render-state="ready"] .verity-mermaid-diagram__canvas {
+    display: block;
+}

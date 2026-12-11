@@ -1,0 +1,1154 @@
+/*
+ * AppShell — Switchyard window composition.
+ *
+ * Flat native-style surfaces fill the desktop window. The title bar, rail,
+ * navigation, workspace, and optional inspector meet on shared hairlines rather
+ * than floating as separate rounded cards.
+ *
+ * Verity Harness's native desktop minimum is 720×640. At that width the 64px rail and
+ * two 250px side lanes leave a real 140px workspace; the resize hit lanes
+ * overlay the joins instead of consuming more room.
+ */
+
+.workbench-app-shell {
+    /* What each region keeps at the 720px desktop minimum. */
+    --workbench-app-shell-lane-min: 250px;
+    --workbench-app-shell-workspace-min: 140px;
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-width: 720px;
+    min-height: 640px;
+    overflow: hidden;
+    background-color: var(--header-background);
+    color: var(--text);
+    font-family: var(--verity-font-ui);
+    font-synthesis: none;
+}
+
+/* An embedded shell owns only the workspace and inspector inside a window-level
+   shell. The outer shell enforces the desktop minimum and keeps navigation
+   mounted, so this surface must shrink to the region it is given. */
+.workbench-app-shell[data-embedded] {
+    min-width: 0;
+    min-height: 0;
+}
+
+/* Integrated window chrome shares a single band with the pane's tabs. Native
+   geometry is divided by the renderer zoom because the OS buttons stay fixed. */
+.workbench-app-shell[data-navigation-chrome="integrated"] {
+    --verity-integrated-leading-inset: var(--verity-panel-inset);
+    --verity-integrated-band-height: 40px;
+    /* The desktop minimum is a window size, and a zoomed window lays out in
+       fewer pixels than it has: the shell keeps to the window, so its footer
+       and composer stay on screen at any zoom. */
+    min-width: min(720px, 100%);
+    min-height: min(640px, 100%);
+}
+
+.workbench-app-shell[data-navigation-chrome="integrated"][data-window-controls]:not(
+    [data-window-full-screen]
+) {
+    --verity-integrated-leading-inset: calc(
+        var(--verity-window-controls-width) / var(--verity-window-zoom)
+    );
+    --verity-integrated-band-height: max(
+        40px,
+        calc(var(--verity-window-controls-height) / var(--verity-window-zoom))
+    );
+}
+
+.workbench-app-shell[data-navigation-chrome="integrated"][data-window-controls][data-connection-rail]:not(
+    [data-window-full-screen]
+) {
+    --verity-integrated-leading-inset: max(
+        var(--verity-panel-inset),
+        calc(
+            var(--verity-window-controls-width) / var(--verity-window-zoom) -
+                var(--verity-connections-rail-width)
+        )
+    );
+}
+
+.workbench-app-shell[data-navigation-chrome="integrated"] .verity-sidebar__header,
+.workbench-app-shell[data-navigation-chrome="integrated"][data-window-controls]
+    .verity-sidebar__header {
+    height: var(--verity-integrated-band-height);
+}
+
+.workbench-app-shell[data-navigation-chrome="integrated"]
+    .verity-tabbed-pane
+    .verity-tabbed-pane__bar {
+    height: var(--verity-integrated-band-height);
+    align-items: center;
+    background: var(--groupped-background);
+}
+
+.workbench-app-shell[data-navigation-chrome="integrated"] .verity-tabbed-pane__scroller,
+.workbench-app-shell[data-navigation-chrome="integrated"] .verity-tabbed-pane__strip,
+.workbench-app-shell[data-navigation-chrome="integrated"] .verity-tabbed-pane__tabs {
+    height: 100%;
+}
+
+.workbench-app-shell[data-navigation-chrome="integrated"] .verity-tabs .verity-tabs__tab {
+    height: 100%;
+}
+
+.workbench-app-shell[data-navigation-chrome="integrated"]
+    .workbench-app-shell__sidebar-collapse,
+.workbench-app-shell[data-navigation-chrome="integrated"][data-window-controls]
+    .workbench-app-shell__sidebar-collapse {
+    top: calc((var(--verity-integrated-band-height) - 28px) / 2);
+    left: var(--verity-integrated-leading-inset);
+    right: auto;
+}
+
+.workbench-app-shell[data-navigation-chrome="integrated"] .workbench-app-shell__reveal {
+    align-items: stretch;
+    width: calc(var(--verity-integrated-leading-inset) + 64px + var(--verity-panel-inset));
+    padding: 0;
+}
+
+.workbench-app-shell__reveal-controls {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 4px;
+    height: var(--verity-integrated-band-height);
+    padding-left: var(--verity-integrated-leading-inset);
+}
+
+.workbench-app-shell__search {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--verity-radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+}
+
+/* Expanded controls overlay the sidebar's existing empty title band. */
+.workbench-app-shell__sidebar > .workbench-app-shell__search {
+    position: absolute;
+    top: calc((var(--verity-integrated-band-height) - 28px) / 2);
+    left: calc(var(--verity-integrated-leading-inset) + 32px);
+    z-index: 2;
+}
+
+.workbench-app-shell__search:hover {
+    background: var(--surface-pressed);
+    color: var(--text);
+}
+
+.workbench-app-shell[data-navigation-chrome="integrated"][data-sidebar-search]
+    .workbench-app-shell__reveal {
+    justify-content: flex-start;
+    width: calc(var(--verity-integrated-leading-inset) + 96px);
+}
+
+/* The collapsed control cluster overlays only the header; the transcript keeps
+   the full width below it, directly beside the connection rail. */
+.workbench-app-shell[data-navigation-chrome="integrated"][data-sidebar-collapsed-layout="overlay"]
+    .workbench-app-shell__reveal {
+    position: absolute;
+    z-index: 4;
+    top: 0;
+    left: 0;
+    height: var(--verity-integrated-band-height);
+    background: var(--surface);
+    /* The cluster is controls in the header, not a surface beside the tabs:
+       spacing alone sets it apart, never a rule. */
+    border-right: 0;
+}
+
+/* The sidebar folds by its width, so the toggle riding its edge moves with it.
+   Only a fold animates; a drag of the edge follows the pointer. */
+.workbench-app-shell {
+    --verity-app-shell-motion-duration: 200ms;
+    --verity-app-shell-motion-easing: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .workbench-app-shell {
+        /* Not zero: the end of the move is what settles it. */
+        --verity-app-shell-motion-duration: 1ms;
+    }
+}
+
+.workbench-app-shell__sidebar[data-travel][data-collapsed] {
+    display: flex;
+    visibility: hidden;
+    overflow: hidden;
+}
+
+.workbench-app-shell__sidebar[data-travel][data-motion] {
+    overflow: hidden;
+    transition:
+        width var(--verity-app-shell-motion-duration) var(--verity-app-shell-motion-easing),
+        min-width var(--verity-app-shell-motion-duration) var(--verity-app-shell-motion-easing),
+        visibility 0s;
+}
+
+.workbench-app-shell__sidebar[data-travel][data-collapsed][data-motion] {
+    transition:
+        width var(--verity-app-shell-motion-duration) var(--verity-app-shell-motion-easing),
+        min-width var(--verity-app-shell-motion-duration) var(--verity-app-shell-motion-easing),
+        visibility 0s linear var(--verity-app-shell-motion-duration);
+}
+
+/* The list keeps its width while the lane closes over it. */
+.workbench-app-shell__sidebar[data-travel][data-motion] > .verity-sidebar,
+.workbench-app-shell__sidebar[data-travel][data-collapsed] > .verity-sidebar {
+    flex: none;
+    min-width: var(--verity-app-shell-sidebar-width);
+}
+
+.workbench-app-shell[data-sidebar-motion]
+    > .workbench-app-shell__body
+    .workbench-app-shell__main
+    .workbench-app-shell__workspace
+    > .verity-tabbed-pane
+    > .verity-tabbed-pane__bar {
+    transition: padding-left var(--verity-app-shell-motion-duration)
+        var(--verity-app-shell-motion-easing);
+}
+
+.workbench-app-shell__sidebar-controls {
+    position: absolute;
+    z-index: 4;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: var(--verity-app-shell-sidebar-edge);
+    height: var(--verity-integrated-band-height);
+    padding-left: var(--verity-integrated-leading-inset);
+    background: var(--groupped-background);
+    pointer-events: none;
+}
+
+.workbench-app-shell__sidebar-controls > button,
+.workbench-app-shell__panel-toggle {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--header-tint-secondary);
+    cursor: pointer;
+    pointer-events: auto;
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+.workbench-app-shell__sidebar-controls > button:hover,
+.workbench-app-shell__panel-toggle:hover {
+    background: var(--surface-pressed);
+    color: var(--text);
+}
+
+.workbench-app-shell__sidebar-controls > button:focus-visible,
+.workbench-app-shell__panel-toggle:focus-visible {
+    outline: 2px solid var(--surface-selected);
+    outline-offset: 1px;
+}
+
+.workbench-app-shell__sidebar-controls[data-collapsed] {
+    width: calc(var(--verity-integrated-leading-inset) + 60px + 56px);
+}
+
+.workbench-app-shell__sidebar-toggle[aria-pressed="true"],
+.workbench-app-shell__panel-toggle[aria-pressed="true"] {
+    background: var(--surface-pressed);
+    color: var(--text);
+}
+
+/* A short hairline between the toggle and the tabs, clear of the band's top
+   and bottom. */
+.workbench-app-shell__sidebar-controls-rule {
+    position: absolute;
+    top: 0;
+    left: var(--verity-app-shell-sidebar-edge);
+    width: 1px;
+    height: var(--verity-integrated-band-height);
+    background: var(--divider);
+}
+
+.workbench-app-shell__sidebar-controls[data-collapsed]
+    > .workbench-app-shell__sidebar-controls-rule {
+    left: calc(var(--verity-integrated-leading-inset) + 60px + 56px);
+    top: calc(var(--verity-integrated-band-height) * 0.2);
+    height: calc(var(--verity-integrated-band-height) * 0.6);
+}
+
+.workbench-app-shell__sidebar-controls[data-motion] {
+    transition: width var(--verity-app-shell-motion-duration) var(--verity-app-shell-motion-easing);
+}
+
+.workbench-app-shell__sidebar-controls[data-motion]
+    > .workbench-app-shell__sidebar-controls-rule {
+    transition: left var(--verity-app-shell-motion-duration) var(--verity-app-shell-motion-easing);
+}
+
+/* The band's tabs start past the controls and their hairline. The main strip
+   may sit in an embedded shell of its own (one with a side panel), so it is
+   found as any workspace's own strip under the main column. */
+.workbench-app-shell[data-sidebar-travel]
+    > .workbench-app-shell__body
+    .workbench-app-shell__main
+    .workbench-app-shell__workspace
+    > .verity-tabbed-pane
+    > .verity-tabbed-pane__bar {
+    padding-left: 0;
+}
+
+.workbench-app-shell[data-sidebar-travel][data-sidebar-collapsed]
+    > .workbench-app-shell__body
+    .workbench-app-shell__main
+    .workbench-app-shell__workspace
+    > .verity-tabbed-pane
+    > .verity-tabbed-pane__bar {
+    padding-left: calc(var(--verity-integrated-leading-inset) + 60px + 56px);
+}
+
+/* The header continues the navigation surface. Only content below the band
+   takes the inset corner; its tab strip keeps its full rectangular drag lane. */
+.workbench-app-shell[data-sidebar-travel]:not([data-sidebar-collapsed])
+    > .workbench-app-shell__body
+    > .workbench-app-shell__content
+    > .workbench-app-shell__main
+    > .workbench-app-shell__workspace
+    > .verity-tabbed-pane
+    > .verity-tabbed-pane__body,
+.workbench-app-shell[data-sidebar-travel]:not([data-sidebar-collapsed])
+    > .workbench-app-shell__body
+    > .workbench-app-shell__content
+    > .workbench-app-shell__main
+    > .workbench-app-shell__workspace
+    .workbench-app-shell__workspace
+    > .verity-tabbed-pane
+    > .verity-tabbed-pane__body {
+    border-top-left-radius: 10px;
+    box-shadow: inset 1px 1px var(--divider);
+    overflow: hidden;
+}
+
+.workbench-app-shell[data-sidebar-travel] .workbench-app-shell__workspace {
+    background: var(--groupped-background);
+}
+
+.workbench-app-shell[data-sidebar-travel] .verity-tabbed-pane__body {
+    background: var(--surface);
+}
+
+.workbench-app-shell__sidebar[data-travel] > .workbench-app-shell__resize-handle {
+    top: var(--verity-integrated-band-height);
+}
+
+/* One overlay owns the pane toggle in every state, above either tab strip. */
+.workbench-app-shell__panel-controls {
+    position: absolute;
+    z-index: 5;
+    top: 0;
+    right: var(--workbench-app-shell-caption-inset, 0px);
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: var(--verity-integrated-band-height, 40px);
+    background: var(--groupped-background);
+}
+
+.workbench-app-shell[data-panel-toggle]:not([data-panel-open])
+    > .workbench-app-shell__panel-controls::before,
+.workbench-app-shell[data-panel-toggle]
+    > .workbench-app-shell__body
+    > .workbench-app-shell__content
+    > .workbench-app-shell__panel::before {
+    /* The short header rule lies on the same edge as the content divider. */
+    position: absolute;
+    z-index: 3;
+    top: calc(var(--verity-integrated-band-height, 40px) * 0.2);
+    left: 0;
+    width: 1px;
+    height: calc(var(--verity-integrated-band-height, 40px) * 0.6);
+    background: var(--divider);
+    content: "";
+}
+
+.workbench-app-shell[data-panel-toggle][data-panel-open]
+    > .workbench-app-shell__body
+    > .workbench-app-shell__content
+    > .workbench-app-shell__panel::before {
+    top: 0;
+    height: var(--verity-integrated-band-height, 40px);
+}
+
+.workbench-app-shell[data-panel-toggle]
+    > .workbench-app-shell__body
+    > .workbench-app-shell__content
+    > .workbench-app-shell__panel
+    > .workbench-app-shell__resize-handle {
+    top: var(--verity-integrated-band-height, 40px);
+}
+
+.workbench-app-shell[data-panel-toggle]:not([data-panel-open])
+    > .workbench-app-shell__body
+    > .workbench-app-shell__content
+    > .workbench-app-shell__main
+    > .workbench-app-shell__workspace
+    > .verity-tabbed-pane
+    > .verity-tabbed-pane__bar,
+.workbench-app-shell[data-panel-toggle]
+    > .workbench-app-shell__body
+    > .workbench-app-shell__content
+    > .workbench-app-shell__panel
+    .verity-tabbed-pane__bar {
+    padding-right: 44px;
+}
+
+/* The collapsed navigation owns a real column, so tabs need no floating-control inset. */
+.workbench-app-shell[data-navigation-chrome="integrated"][data-window-controls][data-sidebar-collapsed]:not(
+        [data-sidebar-collapsed-layout="overlay"]
+    )
+    .workbench-app-shell__workspace
+    > .verity-tabbed-pane:first-child
+    .verity-tabbed-pane__bar {
+    padding-left: 0;
+}
+
+.workbench-app-shell__window-controls {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    left: 0;
+    width: var(--verity-window-controls-width);
+    height: var(--verity-window-controls-height);
+    pointer-events: none;
+}
+
+.workbench-app-shell__traffic-light-reservation {
+    display: block;
+    width: var(--verity-window-controls-width);
+    height: var(--verity-window-controls-height);
+}
+
+/* A focused surface without a sidebar or supplied TitleBar still needs a real
+   desktop drag lane. It participates in flex layout instead of covering the
+   first 56px of settings/content controls. */
+.workbench-app-shell__standalone-title-bar {
+    display: block;
+    flex: none;
+    width: 100%;
+    height: 56px;
+    -webkit-app-region: drag;
+    app-region: drag;
+}
+
+/*
+ * Native drag regions — the ownership contract.
+ *
+ * Chromium collects every `app-region` box in tree order and the window folds
+ * them into one region: `drag` unions, `no-drag` subtracts. Later rectangles
+ * win outright, and the resulting region is hit-tested by the window *below*
+ * the page, so anything inside it can never receive a click. Two rules follow,
+ * and breaking either one is what makes a header control unclickable:
+ *
+ *   1. Only the top band of a column may declare `drag`. A surface further down
+ *      re-covers every hole punched before it — including a popover hanging out
+ *      of the header above it, whose rows were carved out earlier in the tree.
+ *   2. Anything that floats out of a drag band owns its own hit surface and
+ *      declares `no-drag` itself. A control's own opt-out does not extend to a
+ *      menu, card, or padding box that escapes the band.
+ *
+ * Chat chrome therefore uses its actual visible headers as the drag surface.
+ * The prior transparent full-width overlay sat above these controls and
+ * swallowed pointer input. Interactive descendants opt out explicitly.
+ */
+.workbench-app-shell[data-window-controls] .verity-sidebar__header,
+.workbench-app-shell[data-window-controls] .verity-channel-header,
+.workbench-app-shell[data-window-controls] .verity-panel-header,
+.workbench-app-shell__reveal[data-window-controls] {
+    -webkit-app-region: drag;
+    app-region: drag;
+}
+
+/* Rule 1 in force. A tab strip is window chrome only where it is the column's
+   first row and there is no header above it; nested under a channel header it
+   is an ordinary control surface, and making it draggable reclaimed the top of
+   every menu that opened downwards out of that header. */
+.workbench-app-shell[data-window-controls]
+    .workbench-app-shell__workspace
+    > .verity-tabbed-pane:first-child
+    > .verity-tabbed-pane__bar {
+    -webkit-app-region: drag;
+    app-region: drag;
+}
+
+/* A transparent dismissal backdrop is a full-window button, so this blanket
+   opt-out used to subtract the entire window and leave a window that could not
+   be dragged by any of its chrome for as long as a menu was open. It is a click
+   target for the page and nothing to the window, so it declares no region at
+   all — `app-region: none` is not an escape hatch, Chromium resolves it to
+   `no-drag`, so the only way out of the region list is to not match here. */
+.workbench-app-shell[data-window-controls]
+    button:not(
+        .verity-harness-control__backdrop,
+        .verity-composer-model-control__notice-backdrop,
+        .verity-menu-button__backdrop,
+        .verity-context-menu__backdrop,
+        .verity-slot-backdrop
+    ),
+.workbench-app-shell[data-window-controls] a,
+.workbench-app-shell[data-window-controls] input,
+.workbench-app-shell[data-window-controls] select,
+.workbench-app-shell[data-window-controls] textarea,
+.workbench-app-shell[data-window-controls] [contenteditable="true"] {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+/* A tab bar heading its column is draggable between its controls, but its
+   trailing action lane is one stable interactive target. Carve out the whole
+   lane so native hit testing cannot reclaim the button's padded surround while
+   tabs scroll or reflow. */
+.workbench-app-shell[data-window-controls] .verity-tabbed-pane__actions {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+/* Rule 2 in force. A menu, popover, or card that hangs out of a drag band is
+   only partly made of buttons: its own padding, hairline, and separators are
+   not, and the strip of it still overlapping the band above stays draggable
+   unless the overlay claims its whole box. Each of these is the shared surface
+   every product popover is built from, so claiming them here covers the menus
+   opened from any header rather than one call site's control. */
+.workbench-app-shell[data-window-controls] .verity-menu,
+.workbench-app-shell[data-window-controls] .verity-menu-button__popover,
+.workbench-app-shell[data-window-controls] .verity-harness-control__popover,
+.workbench-app-shell[data-window-controls] .verity-channel-header__menu-popover {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+/* The window chrome row is the native title bar's own 40px, so the traffic
+   lights, the sidebar toggle, and the heading beside them read as one band of
+   window furniture rather than a 56px product header the lights float inside.
+   The 28px toggle centres on the lights' axis at y=6. The band stays in full
+   screen too, so the rows below keep their place as the lights come and go and
+   nothing sits on the top edge where macOS slides its menu bar down. */
+.workbench-app-shell[data-window-controls] .verity-sidebar__header,
+.workbench-app-shell[data-window-controls] .verity-channel-header,
+.workbench-app-shell[data-window-controls] .verity-panel-header {
+    height: var(--verity-window-controls-height);
+}
+
+/* Sidebar content begins past the traffic lights' safe area (window-chrome.css).
+   In full screen the controls disappear and content returns to the window's
+   ordinary 12px inset. */
+.workbench-app-shell[data-window-controls] {
+    --workbench-app-shell-chrome-inset: var(--verity-window-controls-width);
+}
+
+.workbench-app-shell[data-window-controls]:is(
+    [data-window-full-screen],
+    [data-connection-rail]
+) {
+    --workbench-app-shell-chrome-inset: 12px;
+}
+
+/* Keep sidebar headings clear of the native traffic lights. The collapse
+   control is independently docked to the sidebar's right edge. */
+.workbench-app-shell[data-window-controls]
+    .workbench-app-shell__sidebar
+    > .verity-sidebar
+    > .verity-sidebar__header {
+    padding-left: var(--workbench-app-shell-chrome-inset);
+}
+
+/* The collapse control floats over the header's trailing 40px. Reserve that
+   lane in the hosted sidebar so header context truncates before the control
+   instead of painting underneath it. */
+.workbench-app-shell__sidebar[data-resizable] > .verity-sidebar > .verity-sidebar__header {
+    padding-right: 56px;
+}
+
+/* A heading control of the sidebar's own pairs with the collapse control: the
+   lane narrows to the control's 28px, its 12px edge inset, and a 4px gap, so
+   the two sit side by side. */
+.workbench-app-shell__sidebar[data-resizable]
+    > .verity-sidebar
+    > .verity-sidebar__header:has(> .verity-sidebar__header-action) {
+    padding-right: 44px;
+}
+
+/* In full screen the traffic lights are gone, so the heading is no longer
+   holding a lane clear for them and the product mark simply heads the list. A
+   row's glyph box starts at the body's 8px inset plus the row's own 10px
+   padding, so the mark begins at that same 18px and its 20px box shares the
+   rows' glyph lane; the 8px gap after it puts the wordmark on their label lane. */
+.workbench-app-shell[data-window-controls]:is([data-window-full-screen], [data-connection-rail])
+    .workbench-app-shell__sidebar
+    > .verity-sidebar
+    > .verity-sidebar__header {
+    padding-left: 18px;
+}
+
+.workbench-app-shell[data-window-controls]:is([data-window-full-screen], [data-connection-rail])
+    .workbench-app-shell__sidebar
+    > .verity-sidebar
+    > .verity-sidebar__header
+    .verity-sidebar__title-row {
+    gap: 8px;
+}
+
+/* Beside a rail in a window the lights are still there, reaching past the
+   rail's edge into this heading. Whatever the heading holds — the settings back
+   control and title — starts where the safe area ends: the same window x as
+   without a rail. */
+.workbench-app-shell[data-window-controls][data-connection-rail]:not([data-window-full-screen])
+    .workbench-app-shell__sidebar
+    > .verity-sidebar
+    > .verity-sidebar__header {
+    padding-left: calc(var(--verity-window-controls-width) - var(--verity-connections-rail-width));
+}
+
+/* Same reservation on whichever strip heads the workspace once the sidebar is
+   hidden and the traffic lights plus the floating toggle sit over it. */
+.workbench-app-shell[data-window-controls][data-sidebar-collapsed] .verity-channel-header,
+.workbench-app-shell[data-window-controls][data-sidebar-collapsed]
+    .verity-harness-artifacts__header,
+.workbench-app-shell[data-window-controls][data-sidebar-collapsed]
+    .verity-harness-artifact-viewer__header,
+.workbench-app-shell[data-window-controls][data-sidebar-collapsed] .verity-harness-surface-header,
+.workbench-app-shell[data-window-controls][data-sidebar-collapsed]
+    .workbench-app-shell__workspace
+    > .verity-tabbed-pane:first-child
+    .verity-tabbed-pane__bar {
+    padding-left: calc(var(--workbench-app-shell-chrome-inset) + 44px);
+}
+
+/* And on the surface that takes the whole window. A `fill` overlay covers the
+   native title bar as well, so the Lightbox's header is the row the traffic
+   lights land on: it becomes the same 40px band of window furniture as every
+   other heading here, which puts the file's name and the controls beside it on
+   the lights' own axis rather than 6px under it. Its 28px controls keep the
+   band's y=6, exactly as the sidebar toggle does. */
+.workbench-app-shell[data-window-controls] .verity-lightbox__header {
+    min-height: 40px;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* The lane held clear of the lights themselves. The overlay covers the whole
+   window, a connection rail included, so it holds the full safe area rather
+   than the shell's own inset. In full screen the lights are gone and the header
+   keeps its own 16px inset, which is why only this half of the reservation is
+   scoped away from it. */
+.workbench-app-shell[data-window-controls]:not([data-window-full-screen])
+    .verity-lightbox__header {
+    padding-left: var(--verity-window-controls-width);
+}
+
+/* The window's overlay lane: a place in the shell's own stacking context for a
+   surface that covers the window, and nothing else. It draws nothing, takes no
+   room, and lays out none of its contents — everything hung here is fixed to
+   the window — so `display: contents` keeps it out of the shell's column
+   entirely rather than leaving a zero-height flex item in it. */
+.workbench-app-shell__overlays {
+    display: contents;
+}
+
+/*
+ * The held-Command read-out's lane. It is over the window rather than in it:
+ * the card covers the rail, sidebar, and workspace at once, so it leaves the
+ * flex flow instead of asking for a lane between them. The pointer passes
+ * through, and the first press of it is what ends the hold anyway.
+ *
+ * The gutter is quoted from styles/modal-overlay.css `top` placement, shape and
+ * all: a container cannot resolve cqh units against itself, so this box is the
+ * size container and the layout below it owns the padding. Holding the same
+ * geometry is the point — pressing K while still holding Command promotes this
+ * card into the palette without either of them moving.
+ *
+ * Which is why this is `fixed` and not `absolute`. ModalOverlay is fixed to the
+ * viewport, while the shell is mounted below whatever chrome the host puts
+ * above it — the Electron host adds a 32px connection header when the agent
+ * drops. Measured against the shell, the same formula would land 32px lower
+ * exactly when that header is showing, and promoting the card into the palette
+ * would visibly jump. The two must share one coordinate space, so this card
+ * lands where the palette will be regardless of the chrome around the shell.
+ */
+.workbench-app-shell__shortcut-hints {
+    position: fixed;
+    inset: 0;
+    z-index: var(--verity-z-overlay);
+    container-type: size;
+    pointer-events: none;
+}
+
+.workbench-app-shell__shortcut-hints-layout {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding-top: min(128px, max(24px, calc(100cqh - 485px)));
+    padding-right: 24px;
+    padding-bottom: 24px;
+    padding-left: 24px;
+}
+
+.workbench-app-shell__title-bar {
+    box-sizing: border-box;
+    flex: none;
+    min-width: 0;
+}
+
+.workbench-app-shell__body {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 0%;
+    min-height: 0;
+}
+
+.workbench-app-shell__rail {
+    box-sizing: border-box;
+    display: flex;
+    align-items: stretch;
+    flex: none;
+    min-height: 0;
+}
+
+.workbench-app-shell__content {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 0%;
+    gap: 0;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+}
+
+.workbench-app-shell__main {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: row;
+    min-width: 0;
+    min-height: 0;
+    background: var(--surface);
+    border: 0;
+    border-radius: 0;
+    overflow: hidden;
+}
+
+.workbench-app-shell__sidebar {
+    box-sizing: border-box;
+    display: flex;
+    align-items: stretch;
+    flex: 0 1 auto;
+    width: clamp(250px, 30vw, 360px);
+    min-width: var(--workbench-app-shell-lane-min);
+    min-height: 0;
+    background: var(--groupped-background);
+    position: relative;
+}
+
+/* AppShell owns the sidebar width. The reusable Sidebar keeps its standalone
+   clamp, but must fill rather than overflow when it is hosted by this shell. */
+.workbench-app-shell__sidebar > .verity-sidebar {
+    width: 100%;
+    min-width: 0;
+}
+
+.workbench-app-shell__sidebar::after {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--divider);
+    content: "";
+    pointer-events: none;
+}
+
+/* When the sidebar is resizable the drag handle owns the divider line instead. */
+.workbench-app-shell__sidebar[data-resizable]::after {
+    display: none;
+}
+
+/* Collapsed: keep the sidebar mounted (identity/scroll preserved) but out of layout. */
+.workbench-app-shell__sidebar[data-collapsed] {
+    display: none;
+}
+
+.workbench-app-shell__sidebar-collapse {
+    /* Overlay pinned to the sidebar's empty top-right corner (clear of the
+       top-left macOS traffic lights); it is chrome above the sidebar content.
+       Being an overlay it centres itself rather than inheriting the heading's
+       alignment: the 56px sidebar header centres its content on 28px, so this
+       28px box hangs at 14px to sit on that same line as the heading beside it
+       and the channel header's icon and title across the divider. */
+    position: absolute;
+    z-index: 2;
+    top: 14px;
+    right: 12px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    /* The band's own tone, shared with its heading and with the panel's edge
+       controls across the window. */
+    color: var(--header-tint-secondary);
+    cursor: pointer;
+}
+
+/* The expanded control belongs at the sidebar's inner/right edge. Its collapsed
+   counterpart still moves beside the traffic lights because the sidebar edge no
+   longer exists while hidden. */
+.workbench-app-shell[data-window-controls] .workbench-app-shell__sidebar-collapse {
+    top: 6px;
+}
+
+.workbench-app-shell__sidebar-collapse:hover {
+    background: var(--surface-pressed);
+    color: var(--text);
+}
+
+.workbench-app-shell__sidebar-collapse:focus-visible {
+    outline: 2px solid var(--surface-selected);
+    outline-offset: 1px;
+}
+
+/* Slim lane shown when the sidebar is collapsed, carrying the reveal control.
+   Its top inset is the collapse overlay's own `top`, so the glyph keeps its
+   line as the sidebar is hidden and shown rather than hopping by 2px. */
+.workbench-app-shell__reveal {
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    flex: none;
+    width: 48px;
+    min-height: 0;
+    padding-top: 14px;
+    background: var(--groupped-background);
+    border-right: 1px solid var(--divider);
+}
+
+/* Desktop: the collapsed sidebar leaves no lane behind. The toggle floats at
+   the spot it occupied while expanded, as a bare control over the workspace's
+   own drag lane — exactly the arrangement the expanded toggle already uses. */
+.workbench-app-shell__reveal-button[data-floating] {
+    position: absolute;
+    z-index: 4;
+    top: 6px;
+    left: var(--workbench-app-shell-chrome-inset, 84px);
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+.workbench-app-shell__reveal-button {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--header-tint-secondary);
+    cursor: pointer;
+}
+
+.workbench-app-shell__reveal-button:not([data-floating]) {
+    position: relative;
+}
+
+.workbench-app-shell__reveal-button:hover {
+    background: var(--surface-pressed);
+    color: var(--text);
+}
+
+.workbench-app-shell__reveal-button:focus-visible {
+    outline: 2px solid var(--surface-selected);
+    outline-offset: 1px;
+}
+
+/* Vertical drag divider: its 8px hit lane overlays the owning surface edge so
+   structural hairlines meet continuously instead of leaving an 8px gutter. */
+.workbench-app-shell__resize-handle {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    width: 8px;
+    padding: 0;
+    background: transparent;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+/* The sidebar and inspector own their splitters, so the hit lanes can overlap
+   their shared border without changing either column's layout width. */
+.workbench-app-shell__resize-handle[data-edge="right"] {
+    right: -4px;
+}
+
+.workbench-app-shell__resize-handle[data-edge="left"] {
+    left: -4px;
+}
+
+.workbench-app-shell__resize-handle:focus-visible {
+    outline: none;
+}
+
+.workbench-app-shell__resize-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 4px;
+    width: 1px;
+    background: var(--divider);
+}
+
+.workbench-app-shell__resize-handle:hover .workbench-app-shell__resize-line,
+.workbench-app-shell__resize-handle:focus-visible .workbench-app-shell__resize-line {
+    width: 2px;
+    background: var(--surface-selected);
+}
+
+.workbench-app-shell__workspace {
+    /* Positioning context for a workspace that has no chrome of its own and
+       supplies its own `WindowDragRegion` as the window's drag lane. */
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    /* At the desktop minimum, the rail and both side lanes leave 140px here. */
+    min-width: var(--workbench-app-shell-workspace-min);
+    min-height: 0;
+}
+
+.workbench-app-shell__panel {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-width: var(--workbench-app-shell-lane-min);
+    min-height: 0;
+    width: clamp(250px, 30vw, 360px);
+    background: var(--surface);
+    border: 0;
+    border-left: 1px solid var(--divider);
+    border-radius: 0;
+    overflow: hidden;
+}
+
+/* Too narrow for two readable panes: the panel lies over the workspace, which
+   keeps its own layout underneath until the panel is closed. */
+.workbench-app-shell__content[data-panel-takeover] > .workbench-app-shell__main {
+    /* Chat overlays stay below the pane taking over this region. */
+    isolation: isolate;
+}
+
+.workbench-app-shell__content[data-panel-takeover] > .workbench-app-shell__panel {
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+}
+
+.workbench-app-shell__content[data-panel-takeover]
+    > .workbench-app-shell__panel
+    > [data-workbench-ui="app-shell-resize-handle"] {
+    display: none;
+}
+
+/* The panel opens and closes by its width, its contents held at their final
+   width against its outer edge so they slide in rather than reflow. Laid over
+   the workspace instead, it fades. */
+.workbench-app-shell__panel[data-motion] {
+    animation: verity-app-shell-panel-open var(--verity-app-shell-motion-duration)
+        var(--verity-app-shell-motion-easing);
+}
+
+.workbench-app-shell__content:not([data-panel-takeover])
+    > .workbench-app-shell__panel[data-motion] {
+    align-items: flex-end;
+}
+
+.workbench-app-shell__panel[data-motion="close"] {
+    animation: verity-app-shell-panel-close var(--verity-app-shell-motion-duration)
+        var(--verity-app-shell-motion-easing) forwards;
+}
+
+.workbench-app-shell__content:not([data-panel-takeover])
+    > .workbench-app-shell__panel[data-motion]
+    > .workbench-app-shell__panel-content {
+    width: var(--verity-app-shell-panel-width);
+}
+
+.workbench-app-shell__content[data-panel-takeover]
+    > .workbench-app-shell__panel[data-motion] {
+    animation-name: verity-app-shell-panel-fade-in;
+}
+
+.workbench-app-shell__content[data-panel-takeover]
+    > .workbench-app-shell__panel[data-motion="close"] {
+    animation-name: verity-app-shell-panel-fade-out;
+}
+
+@keyframes verity-app-shell-panel-open {
+    from {
+        width: 0;
+        min-width: 0;
+    }
+}
+
+@keyframes verity-app-shell-panel-close {
+    to {
+        width: 0;
+        min-width: 0;
+    }
+}
+
+@keyframes verity-app-shell-panel-fade-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes verity-app-shell-panel-fade-out {
+    to {
+        opacity: 0;
+    }
+}
+
+/* A selected tab is always legible, while AppShell's one focus owner says which
+   pane the keyboard acts on. Pointer-down joins DOM focus because a file canvas
+   or transcript is often not itself focusable; clicking it still owns Cmd-W. */
+.workbench-app-shell__panel .verity-tabs__tab-underline {
+    opacity: 0.5;
+}
+
+.workbench-app-shell[data-focused-pane="panel"]
+    .workbench-app-shell__content
+    > .workbench-app-shell__main
+    > .workbench-app-shell__workspace
+    .verity-tabs__tab-underline {
+    opacity: 0.5;
+}
+
+.workbench-app-shell[data-focused-pane="panel"]
+    .workbench-app-shell__content
+    > .workbench-app-shell__panel
+    .verity-tabs__tab-underline {
+    opacity: 1;
+}
+
+/* Both integrated strips retain a solid selection mark across pane focus. */
+.workbench-app-shell[data-navigation-chrome="integrated"]
+    .verity-tabbed-pane[data-tab-sizing="content"]
+    .verity-tabs__tab[data-active]
+    .verity-tabs__tab-underline {
+    opacity: 1;
+}
+
+/* Resizable panels take the divider line from the drag handle to their left. */
+.workbench-app-shell__panel[data-resizable] {
+    border-left: 0;
+}
+
+/* Panel body fills above an optional pinned footer; both stay in the flex column. */
+.workbench-app-shell__panel-content {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* This panel is against the right edge of the window, so with nothing docked
+   under it its scrollport finishes in the window's bottom-right corner — where
+   macOS rounds the frame and would slice the end off a bar running the full
+   height. The shell is the only thing here that knows the panel meets the
+   window, so the shell is what says how far to hold the bar off that end; the
+   scrollport only reads the number (see styles/scrollbar.css).
+
+   Sixteen is where the frame begins to curve. macOS 26
+   rounds a window far more than the ten points that held from Big Sur through
+   Sequoia: a plain window like this one — hidden title bar, no toolbar — is
+   16pt, and one with a toolbar is 26pt. Measured off a screen capture of this
+   window, its right edge runs perfectly straight down to 29 device pixels above
+   the bottom and curves in below that. In CSS pixels that start lands anywhere
+   from 16 to 19.2 depending on the page's zoom, since the frame is drawn in
+   points and this is stated in pixels; sixteen lets the bar run four pixels
+   lower while keeping it out of the visible arc at the reference zoom.
+   The track's end is the ink's end here, because a vertical thumb wears its
+   inset on the right alone and has no bottom border to stand on.
+
+   `:last-child` is the condition: with a footer docked beneath it, the content
+   no longer reaches the corner and holding the bar off the end would be a gap
+   for nothing. */
+.workbench-app-shell__panel-content:last-child {
+    --verity-scrollbar-end-inset: 16px;
+}
+
+.workbench-app-shell__panel-footer {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* Floating: the footer is an overlay on the panel body rather than a row under
+   it, so the body keeps its full height while the dock is on screen. */
+.workbench-app-shell__panel-footer[data-floating] {
+    position: absolute;
+    z-index: 2;
+    right: 0;
+    bottom: 0;
+    left: 0;
+}

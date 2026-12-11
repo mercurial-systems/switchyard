@@ -1,0 +1,217 @@
+{
+  "name": "switchyard",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Switchyard: a company of AI agents, organised like a real one, on your own computer.",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "app": "electron .",
+    "smoke": "SWITCHYARD_SMOKE=1 electron .",
+    "test": "node --test test/*.test.mjs && npm run typecheck",
+    "workbench": "rm -rf dist-workbench && cp -R ../workbench/packages/workbench-embed/dist-embed dist-workbench",
+    "dist:app": "vite build && npx --yes electron-builder@26.15.3 --mac dir --arm64",
+    "icons": "node \"${BRIDLE:?set BRIDLE to a checkout of the Bridle icon set}/scripts/vendor.mjs\" --out src/components/bridle.js --js user wallet key integration mail lock ai-chip eye refresh trash org-chart team-lead bank network book task globe building search external-open folder document play stop file-duplicate arrow-left clock warning users chat terminal home sidebar layout-split paper-plane sparkles automation-trigger inbox cursor settings megaphone code download link shield-check ai-agent power-plug info laptop upload arrow-right file-zip archive image",
+    "app-icons": "node scripts/app-icons.mjs",
+    "dist:dmg": "vite build && npx --yes electron-builder@26.15.3 --mac dmg zip --arm64",
+    "dist:release": "vite build && npx --yes electron-builder@26.15.3 --mac dmg zip --arm64 -c.mac.identity=\"$APPLE_SIGNING_IDENTITY\" -c.mac.notarize=true",
+    "dist:linux": "vite build && npx --yes electron-builder@26.15.3 --linux AppImage deb --x64",
+    "dist:win": "vite build && npx --yes electron-builder@26.15.3 --win nsis --x64"
+  },
+  "dependencies": {
+    "clsx": "2.1.1",
+    "lucide-react": "1.29.0",
+    "marked": "^16.0.0",
+    "motion": "12.43.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "tailwind-merge": "3.6.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.3",
+    "@types/node": "22.20.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "electron": "44.3.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "5.9.3",
+    "vite": "7.3.6"
+  },
+  "build": {
+    "appId": "dev.verity.switchyard",
+    "productName": "Switchyard",
+    "copyright": "Mercurial Systems",
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "dist-workbench/**",
+      "electron/**",
+      "core/**",
+      "cli/**",
+      "package.json",
+      "!**/node_modules/**"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "identity": null,
+      "darkModeSupport": true,
+      "icon": "build/icon.icns",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "minimumSystemVersion": "12.0",
+      "extendInfo": {
+        "NSHumanReadableCopyright": "\u00a9 Mercurial Systems",
+        "LSApplicationCategoryType": "public.app-category.productivity"
+      },
+      "extraResources": [
+        {
+          "from": "../engine/packages/verity-harness/dist/bin/verity-harness-darwin-arm64",
+          "to": "harness/verity-harness"
+        },
+        {
+          "from": "../engine/node_modules/.pnpm/@openai+codex@0.160.1-darwin-arm64/node_modules/@openai/codex/vendor/aarch64-apple-darwin",
+          "to": "harness/codex",
+          "filter": [
+            "**/*",
+            "!codex-resources/voice/**"
+          ]
+        }
+      ]
+    },
+    "npmRebuild": false,
+    "electronLanguages": [
+      "en"
+    ],
+    "electronDist": "node_modules/electron/dist",
+    "extraResources": [
+      {
+        "from": "CREDITS.md",
+        "to": "CREDITS.md"
+      },
+      {
+        "from": "node_modules/electron/dist/LICENSE",
+        "to": "LICENSE.electron.txt"
+      },
+      {
+        "from": "node_modules/electron/dist/LICENSES.chromium.html",
+        "to": "LICENSES.chromium.html"
+      },
+      {
+        "from": "../engine/CREDITS.md",
+        "to": "harness/CREDITS.md"
+      }
+    ],
+    "dmg": {
+      "title": "Switchyard ${version}",
+      "artifactName": "Switchyard-${version}-${arch}.dmg",
+      "contents": [
+        {
+          "x": 150,
+          "y": 190
+        },
+        {
+          "x": 430,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ],
+      "window": {
+        "width": 580,
+        "height": 380
+      }
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Office",
+      "icon": "build/icon.png",
+      "synopsis": "Every founder needs a team",
+      "description": "Switchyard staffs your company with AI agents organised the way a real one is.",
+      "maintainer": "Mercurial Systems",
+      "vendor": "Mercurial Systems",
+      "executableName": "switchyard",
+      "artifactName": "Switchyard-${version}-${arch}.${ext}",
+      "extraResources": [
+        {
+          "from": "../engine/packages/verity-harness/dist/bin/verity-harness-linux-x64",
+          "to": "harness/verity-harness"
+        },
+        {
+          "from": "../engine/node_modules/.pnpm/@openai+codex@0.160.1-linux-x64/node_modules/@openai/codex/vendor/x86_64-unknown-linux-musl",
+          "to": "harness/codex",
+          "filter": [
+            "**/*",
+            "!codex-resources/voice/**"
+          ]
+        }
+      ]
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "Switchyard-Setup-${version}-${arch}.${ext}",
+      "extraResources": [
+        {
+          "from": "../engine/packages/verity-harness/dist/bin/verity-harness-win32-x64.exe",
+          "to": "harness/verity-harness.exe"
+        },
+        {
+          "from": "../engine/node_modules/.pnpm/@openai+codex@0.160.1-win32-x64/node_modules/@openai/codex/vendor/x86_64-pc-windows-msvc",
+          "to": "harness/codex",
+          "filter": [
+            "**/*",
+            "!codex-resources/voice/**"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Switchyard"
+    }
+  },
+  "author": "Mercurial Systems",
+  "homepage": "https://switchyard.verity.dev"
+}

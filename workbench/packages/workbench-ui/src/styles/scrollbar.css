@@ -1,0 +1,209 @@
+/*
+ * One custom-painted scrollbar for every Verity-owned scrollport. The browser
+ * still owns scrolling; only its chrome is hidden. The fixed 8px track overlays
+ * the scrollport's trailing edge, so overflow beginning or ending never changes
+ * the width content lays out in. Text inputs alone keep a stable lane beside
+ * their text, reserved before overflow, so a thumb never covers what is typed.
+ *
+ * Automatic bars answer trusted reader input, hold for two seconds, and fade
+ * for 480ms. Always-visible bars have three deliberately close neutral levels:
+ * quiet, active surface, and direct track interaction. Geometry never changes.
+ */
+
+@property --verity-scrollbar-color {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+}
+
+[data-scrollbar-visibility="automatic"] {
+    --verity-scrollbar-rest-color: transparent;
+    --verity-scrollbar-surface-color: transparent;
+}
+
+[data-scrollbar-visibility="always"] {
+    --verity-scrollbar-rest-color: var(--verity-scrollbar-quiet-color);
+    --verity-scrollbar-surface-color: var(--verity-scrollbar-active-color);
+}
+
+[data-scrollbar-host] {
+    --verity-scrollbar-color: var(--verity-scrollbar-rest-color);
+}
+
+[data-scrollbar-host][data-scrollbar-surface] {
+    --verity-scrollbar-color: var(--verity-scrollbar-surface-color);
+}
+
+[data-scrollbar-host][data-scrollbar-active=""] {
+    --verity-scrollbar-color: var(--verity-scrollbar-active-color);
+    transition: none;
+}
+
+[data-scrollbar-host][data-scrollbar-active="idle"] {
+    --verity-scrollbar-color: var(--verity-scrollbar-rest-color);
+    transition: --verity-scrollbar-color 480ms linear;
+}
+
+[data-scrollbar-visibility="always"] [data-scrollbar-host][data-scrollbar-hover],
+[data-scrollbar-visibility="automatic"]
+    [data-scrollbar-host][data-scrollbar-active][data-scrollbar-hover],
+[data-scrollbar-host][data-scrollbar-dragging] {
+    --verity-scrollbar-color: var(--verity-scrollbar-interaction-color);
+}
+
+/* The composer is the sole always-visible exception in Automatic mode. */
+[data-scrollbar-host][data-scrollbar-always] {
+    --verity-scrollbar-color: var(--verity-scrollbar-quiet-color);
+}
+
+[data-scrollbar-host][data-scrollbar-always][data-scrollbar-surface],
+[data-scrollbar-host][data-scrollbar-always][data-scrollbar-active=""] {
+    --verity-scrollbar-color: var(--verity-scrollbar-active-color);
+}
+
+[data-scrollbar-host][data-scrollbar-always][data-scrollbar-hover],
+[data-scrollbar-host][data-scrollbar-always][data-scrollbar-dragging] {
+    --verity-scrollbar-color: var(--verity-scrollbar-interaction-color);
+}
+
+/* Viewport + two optional tracks + their corner are a genuine 2D control. An
+   overlaid track leaves its grid cell empty, so only a stable lane takes room. */
+[data-scrollbar-host][data-scrollbar-placement] {
+    /* eslint-disable-next-line verity-layout/use-flex-layout -- A scroll viewport and its two perpendicular tracks form a two-dimensional control with a shared corner. */
+    display: grid;
+    position: relative;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.verity-scroll-area__viewport,
+[data-scrollbar-host] > [data-scrollbar-viewport] {
+    grid-row: 1;
+    grid-column: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* Only registered Verity Harness scrollports lose native chrome. Pierre's internal
+   horizontal code columns retain their documented shadow-DOM fallback. */
+[data-scrollbar-viewport] {
+    scrollbar-width: none;
+}
+
+[data-scrollbar-viewport]::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+}
+
+.verity-scrollbar__track {
+    position: absolute;
+    z-index: 2;
+    display: none;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    cursor: default;
+    pointer-events: none;
+    touch-action: none;
+}
+
+.verity-scrollbar__track[data-axis="vertical"] {
+    top: 0;
+    right: 0;
+    bottom: var(--verity-scrollbar-end-inset, 0px);
+    width: var(--verity-scrollbar-track);
+}
+
+[data-scrollbar-host][data-scrollbar-overflow-x] > .verity-scrollbar__track[data-axis="vertical"] {
+    bottom: calc(var(--verity-scrollbar-end-inset, 0px) + var(--verity-scrollbar-track));
+}
+
+.verity-scrollbar__track[data-axis="horizontal"] {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: var(--verity-scrollbar-track);
+}
+
+[data-scrollbar-host][data-scrollbar-overflow-y] > .verity-scrollbar__track[data-axis="horizontal"] {
+    right: var(--verity-scrollbar-track);
+}
+
+/* A text input keeps its lane in the adjoining grid cell from the start. */
+[data-scrollbar-host][data-scrollbar-placement="stable-gutter"]
+    > .verity-scrollbar__track[data-axis="vertical"] {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    grid-row: 1;
+    grid-column: 2;
+    margin-bottom: var(--verity-scrollbar-end-inset, 0px);
+}
+
+[data-scrollbar-host][data-scrollbar-placement="stable-gutter"]
+    > .verity-scrollbar__track[data-axis="horizontal"] {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    grid-row: 2;
+    grid-column: 1;
+}
+
+[data-scrollbar-host][data-scrollbar-overflow-y] > .verity-scrollbar__track[data-axis="vertical"],
+[data-scrollbar-host][data-scrollbar-placement="stable-gutter"]
+    > .verity-scrollbar__track[data-axis="vertical"],
+[data-scrollbar-host][data-scrollbar-overflow-x] > .verity-scrollbar__track[data-axis="horizontal"],
+[data-scrollbar-host][data-scrollbar-placement="stable-gutter"]
+    > .verity-scrollbar__track[data-axis="horizontal"] {
+    display: block;
+}
+
+[data-scrollbar-host]:not([data-scrollbar-overflow-y])
+    > .verity-scrollbar__track[data-axis="vertical"]
+    > .verity-scrollbar__thumb,
+[data-scrollbar-host]:not([data-scrollbar-overflow-x])
+    > .verity-scrollbar__track[data-axis="horizontal"]
+    > .verity-scrollbar__thumb {
+    display: none;
+}
+
+[data-scrollbar-visibility="always"] [data-scrollbar-host] > .verity-scrollbar__track,
+[data-scrollbar-host][data-scrollbar-always] > .verity-scrollbar__track,
+[data-scrollbar-host][data-scrollbar-active] > .verity-scrollbar__track {
+    pointer-events: auto;
+}
+
+.verity-scrollbar__thumb {
+    --verity-scrollbar-cap: calc(var(--verity-scrollbar-ink) / 2);
+    --verity-scrollbar-outer-cap: calc(
+        var(--verity-scrollbar-cap) + var(--verity-scrollbar-edge-inset)
+    );
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    background-color: var(--verity-scrollbar-color);
+    background-clip: padding-box;
+    will-change: transform;
+}
+
+.verity-scrollbar__track[data-axis="vertical"] > .verity-scrollbar__thumb {
+    width: 100%;
+    min-height: 24px;
+    border-right: var(--verity-scrollbar-edge-inset) solid transparent;
+    border-radius: var(--verity-scrollbar-cap) var(--verity-scrollbar-outer-cap)
+        var(--verity-scrollbar-outer-cap) var(--verity-scrollbar-cap) / var(--verity-scrollbar-cap);
+}
+
+.verity-scrollbar__track[data-axis="horizontal"] > .verity-scrollbar__thumb {
+    height: 100%;
+    min-width: 24px;
+    border-bottom: var(--verity-scrollbar-edge-inset) solid transparent;
+    border-radius: var(--verity-scrollbar-cap) / var(--verity-scrollbar-cap)
+        var(--verity-scrollbar-cap) var(--verity-scrollbar-outer-cap) var(--verity-scrollbar-outer-cap);
+}

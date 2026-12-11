@@ -1,0 +1,61 @@
+/*
+ * PermissionChecklist — a closed allow-list editor.
+ *
+ * Contract: a flex column of capability rows on the 4px grid. Each row leads
+ * with the 18px Checkbox aligned to the first text line (label line-height is
+ * 18px, matching the box) and follows with a name over a muted description.
+ * The whole text block is a <label> bound to the checkbox input, so clicking
+ * either half toggles.
+ */
+
+.verity-permission-checklist,
+.verity-permission-checklist * {
+    box-sizing: border-box;
+}
+
+.verity-permission-checklist {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    color: var(--text);
+    font-family: var(--verity-font-ui);
+    font-synthesis: none;
+}
+
+.verity-permission-checklist__row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+}
+
+.verity-permission-checklist__checkbox {
+    flex: none;
+}
+
+.verity-permission-checklist__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.verity-permission-checklist__row:has(.verity-checkbox[data-disabled])
+    .verity-permission-checklist__text {
+    cursor: default;
+}
+
+.verity-permission-checklist__label {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    color: var(--text);
+}
+
+.verity-permission-checklist__description {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-secondary);
+}

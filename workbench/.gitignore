@@ -1,0 +1,28 @@
+node_modules
+# pnpm falls back to a store inside the repo when the home one is unwritable.
+.pnpm-store
+.context
+.verity
+# throwaway HOME for scripts/dev-desktop-sandbox.mjs
+.verity-sandbox
+.worktrees/
+dist
+coverage
+.vitest-attachments
+__screenshots__
+.DS_Store
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+packages/workbench-embed/release
+
+# local drafts, 3d party repos we pull in for research etc
+.local/
+.context/
+.d/
+
+# the hosted renderer bundle is a build output
+dist-embed

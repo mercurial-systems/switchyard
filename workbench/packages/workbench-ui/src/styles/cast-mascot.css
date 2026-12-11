@@ -1,0 +1,84 @@
+/* A Switchyard agent's mascot (CastMascot.tsx): three stacked frames moved by transforms and opacity only. The
+ * floor shadow is part of the frames, so the body breathes and sways from its base. Reduced motion holds it still. */
+.verity-cast {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    line-height: 0;
+    vertical-align: middle;
+}
+.verity-cast__body,
+.verity-cast__body img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.verity-cast__body img {
+    display: block;
+    user-select: none;
+    pointer-events: none;
+}
+.verity-cast__body {
+    transform-origin: 50% 92%;
+    animation:
+        verity-cast-breathe var(--cast-breathe) ease-in-out var(--cast-delay) infinite,
+        verity-cast-sway var(--cast-sway) ease-in-out var(--cast-delay) infinite;
+}
+.verity-cast__blink {
+    opacity: 0;
+    animation: verity-cast-blink var(--cast-blink) step-end var(--cast-delay) infinite;
+}
+.verity-cast__talk {
+    animation: verity-cast-talk 0.36s step-end infinite;
+}
+.verity-cast[data-mood="busy"] .verity-cast__body {
+    animation-duration: 1.4s, var(--cast-sway);
+}
+.verity-cast[data-mood="talking"] .verity-cast__body {
+    animation-duration: 2.2s, var(--cast-sway);
+}
+.verity-cast[data-mood="review"] .verity-cast__body {
+    animation:
+        verity-cast-breathe var(--cast-breathe) ease-in-out var(--cast-delay) infinite,
+        verity-cast-tilt 5.5s ease-in-out infinite;
+}
+.verity-cast__orbit {
+    position: absolute;
+    left: 50%;
+    top: -6%;
+    width: 46%;
+    height: 14%;
+    translate: -50% 0;
+    animation: verity-cast-spin 1.8s linear infinite;
+}
+.verity-cast__orbit i {
+    position: absolute;
+    width: 18%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--text);
+    opacity: 0.9;
+}
+.verity-cast__orbit i:nth-child(1) { left: 0; top: 30%; }
+.verity-cast__orbit i:nth-child(2) { left: 41%; top: -20%; }
+.verity-cast__orbit i:nth-child(3) { right: 0; top: 30%; }
+
+@keyframes verity-cast-breathe { 0%, 100% { transform: scale(1.025, 0.975); } 50% { transform: scale(0.985, 1.025); } }
+@keyframes verity-cast-sway { 0%, 100% { rotate: 0deg; } 25% { rotate: -2deg; } 75% { rotate: 2deg; } }
+@keyframes verity-cast-tilt { 0%, 100% { rotate: -5deg; } 50% { rotate: 5deg; } }
+@keyframes verity-cast-blink { 0%, 93% { opacity: 0; } 94% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@keyframes verity-cast-talk { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes verity-cast-spin { to { rotate: 360deg; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .verity-cast,
+    .verity-cast * {
+        animation: none !important;
+    }
+}
+
+/* In a message's 20px dangling avatar slot the mascot stands a little larger, centred on the slot. */
+.verity-message__avatar-dangling .verity-message__mascot {
+    margin: -3px;
+}

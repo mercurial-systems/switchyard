@@ -1,0 +1,53 @@
+import { cuid2Schema } from "@verity-harness/base";
+import { Type, type Static } from "@sinclair/typebox";
+import type { Context } from "@steve.kite/stdlib";
+
+import {
+    spaceBatchSchema,
+    spaceOwnerIdSchema,
+    spaceRecordSchema,
+    spaceSectionRecordSchema,
+    spaceTimestampSchema,
+} from "./Space.js";
+
+const envelope = {
+    at: spaceTimestampSchema,
+    ownerUserId: spaceOwnerIdSchema,
+    mutationId: Type.Optional(Type.String({ minLength: 1, maxLength: 1_024 })),
+} as const;
+
+/** Changes to one person's sidebar, published after the transaction that made them commits. */
+export const spaceEventSchema = Type.Union([
+    Type.Object(
+        { ...envelope, type: Type.Literal("space_created"), space: spaceRecordSchema },
+        { additionalProperties: false },
+    ),
+    Type.Object(
+        { ...envelope, type: Type.Literal("space_updated"), space: spaceRecordSchema },
+        { additionalProperties: false },
+    ),
+    Type.Object(
+        { ...envelope, type: Type.Literal("space_removed"), spaceId: cuid2Schema },
+        { additionalProperties: false },
+    ),
+    Type.Object(
+        { ...envelope, type: Type.Literal("section_created"), section: spaceSectionRecordSchema },
+        { additionalProperties: false },
+    ),
+    Type.Object(
+        { ...envelope, type: Type.Literal("section_updated"), section: spaceSectionRecordSchema },
+        { additionalProperties: false },
+    ),
+    Type.Object(
+        { ...envelope, type: Type.Literal("section_removed"), sectionId: cuid2Schema },
+        { additionalProperties: false },
+    ),
+    Type.Object(
+        { ...envelope, type: Type.Literal("batch_applied"), batch: spaceBatchSchema },
+        { additionalProperties: false },
+    ),
+]);
+
+export type SpaceEvent = Static<typeof spaceEventSchema>;
+export type SpaceEventListener = (ctx: Context, event: SpaceEvent) => Promise<void> | void;
+export type SpaceUnsubscribe = () => void;

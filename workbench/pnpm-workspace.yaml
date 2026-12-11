@@ -1,0 +1,12 @@
+packages:
+    - packages/*
+
+# No dependency runs an install script.
+onlyBuiltDependencies: []
+
+patchedDependencies:
+    react-dom@19.2.7: patches/react-dom@19.2.7.patch
+
+# Frozen fork: keep the esbuild that upstream's lockfile resolved for tsx.
+overrides:
+    esbuild: 0.28.1

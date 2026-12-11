@@ -1,0 +1,107 @@
+/*
+ * C-291 ResultCard — one produced thing as a full-width, 64px card button:
+ * a 40px kind chip, the title over a line of facts, and a trailing chevron.
+ */
+
+.verity-result-card,
+.verity-result-card__glyph,
+.verity-result-card__copy,
+.verity-result-card__title,
+.verity-result-card__detail,
+.verity-result-card__action {
+    box-sizing: border-box;
+}
+
+.verity-result-card {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    height: 64px;
+    margin: 0;
+    padding: 0 12px;
+    background: var(--surface);
+    border: 1px solid var(--divider);
+    border-radius: var(--verity-radius-window);
+    color: var(--text);
+    font-family: var(--verity-font-ui);
+    font-synthesis: none;
+    text-align: left;
+    appearance: none;
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease;
+}
+
+button.verity-result-card {
+    cursor: pointer;
+}
+
+button.verity-result-card:hover {
+    background: var(--surface-high);
+}
+
+button.verity-result-card:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+/* The chip sits 11px inside the 1px border on every side it is near, which is
+   outside the card's 8px corner field: an independent rounded shape. */
+.verity-result-card__glyph {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    background: var(--surface-selected);
+    border-radius: var(--verity-radius-sm);
+    color: var(--text-secondary);
+}
+
+.verity-result-card__copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+}
+
+.verity-result-card__title,
+.verity-result-card__detail {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.verity-result-card__title {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.verity-result-card__detail {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 450;
+    line-height: 18px;
+}
+
+.verity-result-card__action {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: var(--text-secondary);
+}
+
+button.verity-result-card:hover .verity-result-card__action {
+    color: var(--text);
+}

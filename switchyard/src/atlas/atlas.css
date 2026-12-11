@@ -1,0 +1,103 @@
+/* Atlas (src/atlas): the board. Status colours mean status only; the one accent
+   (ice) marks what you or an agent pointed at. Labels are DOM (crisp at any zoom), placed by scene.ts over the WebGL board. */
+.atl-view { position: relative; height: 100%; max-width: none; padding: 0; gap: 0; }
+.atl-stage { position: absolute; inset: 0; overflow: hidden; background: var(--ink-0); cursor: grab; touch-action: none; user-select: none; }
+.atl-stage.dragging { cursor: grabbing; }
+.atl-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.atl-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0, 0, 0, .45) 100%); }
+.atl-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--fg-2); font-size: 13px; }
+
+/* ── overlay anchors ── */
+.atl-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 1; font-family: var(--sans); }
+.atl-overlay > * { position: absolute; left: 0; top: 0; will-change: transform; }
+.atl-region { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; margin-top: -15px; }
+.atl-region b { font-size: 10px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--fg-2); }
+.atl-overlay[data-lod="mid"] .atl-region b, .atl-overlay[data-lod="near"] .atl-region b { font-size: 11.5px; color: var(--fg-1); }
+.atl-board-mark { font: 500 9.5px/1 var(--mono); letter-spacing: .22em; color: var(--fg-4); white-space: nowrap; }
+
+.atl-chip { pointer-events: auto; cursor: pointer; display: grid; place-items: center; border-radius: 3px; transition: opacity .18s; }
+.atl-chip-l { display: flex; flex-direction: column; align-items: center; gap: 2px; width: calc(100% + 20px); min-width: 0; box-sizing: border-box; padding: 0 6px; text-align: center; pointer-events: none; }
+.atl-chip .t { font-size: 12px; font-weight: 500; color: var(--fg); line-height: 1.15; letter-spacing: .01em; text-shadow: 0 1px 2px rgba(0, 0, 0, .9); max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.atl-chip.half .t { -webkit-line-clamp: 1; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.atl-chip .w { font: 600 9.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 2px 4px; border-radius: 3px; }
+.atl-chip.s-nogo .w { color: var(--nogo); background: var(--nogo-dim); }
+.atl-chip.s-caution .w { color: var(--caution); background: var(--caution-dim); }
+.atl-chip .sub { display: none; font-size: 10.5px; color: var(--fg-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atl-chip.k-external .t, .atl-chip.k-edge .t { color: var(--fg-1); }
+.atl-chip.k-frontend .t { font-size: 11.5px; }
+.atl-chip.half .atl-chip-l { flex-direction: row; gap: 6px; }
+.atl-chip.half.s-caution .w { display: none; }
+/* level of detail: what a chip says grows with the room it has on screen */
+.atl-chip[data-size="xs"] .t { font-size: 10.5px; }
+.atl-chip[data-size="xs"] .w { display: none; }
+.atl-chip[data-size="m"]:not(.half) .sub, .atl-chip[data-size="l"]:not(.half) .sub { display: block; }
+.atl-chip[data-size="m"] .t { font-size: 13px; }
+.atl-chip[data-size="l"] .t { font-size: 15px; }
+.atl-chip.dim { opacity: .28; }
+.atl-chip.dim .w { display: none; }
+.atl-chip.sel .t, .atl-chip.hover .t { color: #fff; }
+
+.atl-trace-l { transform-origin: 0 0; margin: -9px 0 0 0; translate: -50% 0; font: 500 10px/1 var(--mono); color: var(--ice); background: rgba(5, 7, 10, .82); padding: 3px 6px; border-radius: 4px; border: 1px solid rgba(142, 212, 255, .18); white-space: nowrap; }
+.atl-callout { margin-top: -4px; font: 600 11px/1.2 var(--mono); color: #e6ebff; background: rgba(10, 14, 28, .92); border: 1px solid rgba(142, 162, 255, .6); padding: 5px 8px; border-radius: 6px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── floating UI ── */
+.atl-head, .atl-side, .atl-legend, .atl-tools { position: absolute; z-index: 3; cursor: default; user-select: text; }
+.atl-head { left: 16px; top: 14px; display: flex; flex-direction: column; gap: 8px; width: min(420px, 40%); }
+.atl-title { display: flex; align-items: baseline; gap: 10px; }
+.atl-title b { font-size: 13px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--fg); }
+.atl-title span { font-size: 11.5px; color: var(--fg-3); }
+.atl-counts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--fg-1); font-variant-numeric: tabular-nums; }
+.atl-counts span { display: inline-flex; align-items: center; gap: 6px; }
+.atl-counts i, .atl-row i, .atl-line i, .atl-results i, .atl-leg-row i { width: 7px; height: 7px; border-radius: 2px; flex: none; display: inline-block; }
+.atl-search { position: relative; }
+.atl-search input { width: 100%; height: 30px; padding: 0 10px; font-size: 12px; border-radius: 8px; background: rgba(12, 16, 22, .86); border: 1px solid var(--hair-3); color: var(--fg); backdrop-filter: blur(8px); }
+.atl-search input:focus { outline: none; border-color: var(--ice-line); }
+.atl-results { position: absolute; top: 34px; left: 0; right: 0; display: flex; flex-direction: column; padding: 4px; border-radius: 8px; background: rgba(10, 13, 18, .97); border: 1px solid var(--hair-3); box-shadow: var(--shadow-o); }
+.atl-results button { display: grid; grid-template-columns: 10px minmax(0, 1fr) minmax(0, auto); align-items: center; gap: 8px; text-align: left; padding: 6px 8px; border-radius: 5px; font-size: 12px; background: none; border: 0; color: var(--fg); }
+.atl-results button:hover, .atl-results button:first-child { background: var(--hair-2); }
+
+.atl-side { right: 14px; top: 14px; bottom: 14px; width: 318px; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.atl-card { pointer-events: auto; display: flex; flex-direction: column; gap: 6px; padding: 12px 12px 10px; border-radius: 10px; background: rgba(9, 12, 17, .9); border: 1px solid var(--hair-2); backdrop-filter: blur(10px); box-shadow: 0 12px 40px rgba(0, 0, 0, .45); min-height: 0; }
+.atl-card header { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.atl-card header b { font-weight: 600; letter-spacing: .04em; color: var(--fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atl-card header .atl-badge, .atl-card header .atl-x { margin-left: auto; }
+.atl-badge { font: 600 10.5px/1 var(--mono); padding: 3px 6px; border-radius: 5px; background: var(--hair-2); color: var(--fg-1); }
+.atl-badge.nogo { background: var(--nogo-dim); color: var(--nogo); } .atl-badge.caution { background: var(--caution-dim); color: var(--caution); } .atl-badge.go { background: var(--go-dim); color: var(--go); }
+.atl-x { background: none; border: 0; color: var(--fg-2); font-size: 17px; line-height: 1; padding: 0 2px; cursor: pointer; }
+.atl-x:hover { color: var(--fg); }
+.atl-row { display: flex; align-items: center; justify-content: flex-start; width: 100%; gap: 8px; padding: 6px 4px; border: 0; border-top: 1px solid var(--hair); background: none; color: var(--fg); font-size: 12px; text-align: left; cursor: pointer; min-width: 0; }
+.atl-row:hover { background: var(--hair); }
+.atl-row b { font-weight: 500; }
+.atl-calm { font-size: 12px; color: var(--fg-2); padding: 4px 0; }
+.atl-foot { font-size: 10.5px; color: var(--fg-3); line-height: 1.45; }
+.atl-note { font-size: 11.5px; color: var(--fg-2); line-height: 1.45; }
+.atl-details { flex: 0 1 auto; overflow: auto; }
+.atl-led { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+.atl-why { font-size: 12px; line-height: 1.4; }
+.atl-label { margin-top: 6px; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--fg-3); }
+.atl-facts { width: 100%; font-size: 11.5px; border-collapse: collapse; }
+.atl-facts td { padding: 3px 0; border-top: 1px solid var(--hair); vertical-align: top; color: var(--fg-1); }
+.atl-facts td:first-child { color: var(--fg-3); width: 74px; padding-right: 8px; }
+.atl-facts td.mono { word-break: break-word; font-size: 11px; }
+.atl-line { display: grid; grid-template-columns: 9px minmax(0, 1fr) minmax(0, auto); align-items: center; gap: 8px; padding: 4px 4px; border: 0; background: none; color: var(--fg); font-size: 11.5px; text-align: left; cursor: pointer; border-radius: 4px; }
+.atl-line:hover { background: var(--hair-2); }
+.atl-line .muted { font-size: 10.5px; max-width: 140px; }
+.atl-agents { margin-top: auto; flex: none; }
+
+.atl-legend { left: 16px; bottom: 14px; width: 330px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(9, 12, 17, .88); border: 1px solid var(--hair-2); backdrop-filter: blur(10px); font-size: 11px; color: var(--fg-1); }
+.atl-legend.closed { width: auto; }
+.atl-legend header { display: flex; justify-content: space-between; gap: 16px; cursor: pointer; font-size: 11.5px; }
+.atl-legend header b { font-weight: 600; letter-spacing: .04em; color: var(--fg); }
+.atl-leg-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.atl-leg-row i { margin-left: 4px; } .atl-leg-row i:first-child { margin-left: 0; }
+.atl-leg-row em { display: inline-block; width: 18px; height: 3px; border-radius: 1px; margin-left: 6px; } .atl-leg-row em:first-child { margin-left: 0; }
+em.tr.main { background: #8a6440; } em.tr.detail { background: #3a3129; }
+.atl-groups { display: flex; flex-wrap: wrap; gap: 4px; }
+.atl-groups button { font-size: 10.5px; padding: 3px 7px; border-radius: 5px; background: var(--hair-2); border: 1px solid var(--hair-3); color: var(--fg); cursor: pointer; }
+.atl-groups button.off { background: none; color: var(--fg-3); border-color: var(--hair-2); text-decoration: line-through; }
+.atl-check { display: flex; align-items: center; gap: 6px; color: var(--fg-2); cursor: pointer; }
+.atl-hint { color: var(--fg-3); font-size: 10.5px; }
+.atl-tools { right: 346px; bottom: 14px; display: flex; gap: 6px; }
+.atl-tools button { font-size: 11.5px; padding: 6px 10px; border-radius: 7px; background: rgba(12, 16, 22, .9); border: 1px solid var(--hair-3); color: var(--fg); cursor: pointer; }
+.atl-tools button:hover { border-color: var(--ice-line); }
+@media (max-width: 1100px) { .atl-side { width: 270px; } .atl-tools { right: 296px; } .atl-legend { width: 280px; } }

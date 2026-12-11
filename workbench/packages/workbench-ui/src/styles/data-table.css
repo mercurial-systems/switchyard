@@ -1,0 +1,206 @@
+/*
+ * C-030 DataTable — Verity Harness admin table. Columns + rows, alignment, selection,
+ * row actions, dense mode, and an empty slot. Tokens only.
+ *
+ * Row hairlines are painted with an inset box-shadow rather than a border so
+ * they never enter the box model: cell heights stay exact integers (40/48/36)
+ * on the 4px grid in every engine, which the rendering test asserts to the
+ * pixel. Selection is the tuned `check` Icon glyph inside a fixed 18px box.
+ */
+
+.verity-data-table {
+    box-sizing: border-box;
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--divider);
+    border-radius: var(--verity-radius-md);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--verity-font-ui);
+}
+
+.verity-data-table__table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+}
+
+/* Header ---------------------------------------------------------------- */
+
+.verity-data-table__th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    height: 40px;
+    padding: 0 16px;
+    background: var(--surface);
+    box-shadow: inset 0 -1px 0 var(--divider);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    vertical-align: middle;
+}
+
+.verity-data-table[data-dense] .verity-data-table__th {
+    height: 36px;
+}
+
+.verity-data-table__head-label {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Body ------------------------------------------------------------------ */
+
+.verity-data-table__td {
+    box-sizing: border-box;
+    height: 48px;
+    padding: 0 16px;
+    background: transparent;
+    box-shadow: inset 0 -1px 0 var(--divider);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    vertical-align: middle;
+}
+
+.verity-data-table[data-dense] .verity-data-table__td {
+    height: 36px;
+}
+
+.verity-data-table__body tr:last-child .verity-data-table__td {
+    box-shadow: none;
+}
+
+.verity-data-table__cell {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Alignment ------------------------------------------------------------- */
+
+.verity-data-table [data-align="start"] {
+    text-align: left;
+}
+
+.verity-data-table [data-align="center"] {
+    text-align: center;
+}
+
+.verity-data-table [data-align="end"] {
+    text-align: right;
+}
+
+/* Row states ------------------------------------------------------------ */
+
+.verity-data-table__row[data-clickable] {
+    cursor: pointer;
+}
+
+.verity-data-table__row:hover .verity-data-table__td {
+    background: var(--surface-ripple);
+}
+
+.verity-data-table__row[data-selected] .verity-data-table__td {
+    background: var(--surface-selected);
+}
+
+/* Row actions ----------------------------------------------------------- */
+
+.verity-data-table__actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    vertical-align: middle;
+}
+
+.verity-data-table__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Selection checkbox ---------------------------------------------------- */
+
+.verity-data-table__th--select,
+.verity-data-table__td--select {
+    padding: 0;
+    text-align: center;
+}
+
+.verity-data-table__check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: var(--verity-radius-sm);
+    background: none;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+.verity-data-table__check-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--divider);
+    border-radius: var(--verity-radius-sm);
+    background: var(--groupped-background);
+    color: var(--button-primary-tint);
+}
+
+/* A ticked box is a ticked box: this one is the same control as Checkbox and
+   fills with the same system colour, rather than inventing a second answer to
+   the same question one screen away. */
+.verity-data-table__check[data-checked] .verity-data-table__check-box,
+.verity-data-table__check[data-indeterminate] .verity-data-table__check-box {
+    border-color: transparent;
+    background: var(--radio-active);
+}
+
+.verity-data-table__check-bar {
+    width: 8px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+}
+
+.verity-data-table__check:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+/* Empty slot ------------------------------------------------------------ */
+
+.verity-data-table__empty-cell {
+    box-sizing: border-box;
+    padding: 32px 16px;
+    text-align: center;
+    vertical-align: middle;
+    color: var(--text-secondary);
+}

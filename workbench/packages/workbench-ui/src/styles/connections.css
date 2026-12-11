@@ -1,0 +1,276 @@
+.verity-connections {
+    /* Tiles start on the traffic lights' own x=14 and leave 6px on the trailing
+       side, the sidebar's own panel inset, so the sidebar content sits close
+       beside them: 14 + 36 + 6. A shell beside the rail reads this to know how
+       much of the lights' safe area the rail already holds. */
+    --verity-connections-rail-width: 56px;
+    display: flex;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--surface);
+}
+.verity-connections__rail {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 var(--verity-connections-rail-width);
+    min-height: 0;
+    box-sizing: border-box;
+    /* The sidebar's own tone: rail and sidebar are one column split by a
+       hairline, and the title band above them reads as one unbroken strip. */
+    background: var(--groupped-background);
+}
+.verity-connections__rail[data-window-controls] {
+    /* Matches the 40px hidden title bar the macOS traffic lights are centred in.
+       Full screen keeps it: the tiles hold their place as the lights go, and
+       Home stays off the edge macOS slides its menu bar down over. */
+    padding-top: var(--verity-window-controls-height);
+}
+/* The hairline between the rail and the sidebar beside it. In a window it
+   starts below the title band, so the band the traffic lights sit in stays one
+   continuous strip across rail and sidebar. */
+.verity-connections__rail::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--divider);
+    pointer-events: none;
+}
+.verity-connections__rail[data-window-controls]::after {
+    top: var(--verity-window-controls-height);
+}
+
+/* Explicit full-screen fixtures opt into the integrated window arrangement.
+   Existing callers that omit the state keep their original title band. */
+.verity-connections__rail[data-window-controls][data-window-full-screen="true"] {
+    padding-top: 0;
+}
+
+.verity-connections__rail[data-window-controls][data-window-full-screen="true"]::after {
+    top: 0;
+}
+
+.verity-connections:has([data-navigation-chrome="integrated"])
+    .verity-connections__rail[data-window-controls]:not([data-window-full-screen="true"]) {
+    padding-top: calc(var(--verity-window-controls-height) / var(--verity-window-zoom));
+}
+
+.verity-connections:has([data-navigation-chrome="integrated"])
+    .verity-connections__rail[data-window-controls]:not([data-window-full-screen="true"])::after {
+    top: calc(var(--verity-window-controls-height) / var(--verity-window-zoom));
+}
+.verity-connections__rail > .verity-scroll-area {
+    /* The tile list takes the height between the title bar and the footer. */
+    flex: 1 1 auto;
+    min-height: 0;
+}
+.verity-connections__footer {
+    /* Reserves the sidebar footer's 40px lane so the tile list ends on the same
+       line, but draws no hairline: the footer separator belongs to the sidebar
+       and stops at the rail's edge. */
+    flex: none;
+    height: 40px;
+    box-sizing: border-box;
+}
+.verity-connections__items {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    /* Outside a desktop window there is no title band; keep clear ground above Home. */
+    padding: 12px 6px 8px 14px;
+}
+.verity-connections__rail[data-window-controls] .verity-connections__items {
+    padding-top: 8px;
+}
+.verity-connections__item {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    /* Above the rail's hairlines, so a tile held in a drag is never struck
+       through by one. */
+    z-index: 2;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    cursor: pointer;
+    user-select: none;
+    touch-action: none;
+    transition:
+        background-color 120ms ease,
+        box-shadow 120ms ease,
+        color 120ms ease;
+    -webkit-app-region: no-drag;
+}
+.verity-connections__separator {
+    flex: none;
+    width: 36px;
+    height: 1px;
+    background: var(--divider);
+}
+
+/* The sheen overlays the tile without clipping its unread or selection dots.
+   Only its paint moves, so pointer reordering keeps owning the tile's transform. */
+.verity-connections__item[data-working]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image: linear-gradient(
+        110deg,
+        transparent 35%,
+        color-mix(in srgb, var(--text) 28%, transparent) 50%,
+        transparent 65%
+    );
+    background-size: 300% 100%;
+    background-repeat: no-repeat;
+    animation: verity-connections-working-sweep 1800ms linear infinite;
+    animation-delay: calc(-1800ms * var(--verity-connections-shimmer-offset, 0));
+}
+.verity-connections__rail[data-shimmer-paused] .verity-connections__item[data-working]::before {
+    animation-play-state: paused;
+}
+@keyframes verity-connections-working-sweep {
+    from {
+        background-position: 100% 0;
+    }
+    to {
+        background-position: 0% 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .verity-connections__item[data-working]::before {
+        animation: none;
+        background-image: none;
+        box-shadow: inset 0 0 0 1px var(--text-secondary);
+    }
+}
+
+.verity-connections__unread {
+    /* The notification intentionally overlaps the tile's top-right corner. */
+    position: absolute;
+    z-index: 2;
+    top: -2px;
+    right: -2px;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--verity-radius-pill);
+    background: var(--status-error);
+    box-shadow: 0 0 0 2px var(--groupped-background);
+}
+/* Voice is pointing at this machine's work while another machine is shown: the
+   live call's green ring around the tile, and a microphone badge on its
+   bottom-right corner, away from the unread dot's. */
+.verity-connections__item[data-voice-focus] {
+    box-shadow: 0 0 0 2px var(--success);
+}
+.verity-connections__voice {
+    /* The badge intentionally overlaps the tile's bottom-right corner. */
+    position: absolute;
+    z-index: 2;
+    right: -4px;
+    bottom: -4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: var(--verity-radius-pill);
+    background: var(--success);
+    color: var(--text-inverse);
+    box-shadow: 0 0 0 2px var(--groupped-background);
+}
+.verity-connections__items[data-reordering] .verity-connections__item {
+    transition:
+        background-color 120ms ease,
+        box-shadow 120ms ease,
+        color 120ms ease,
+        transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.verity-connections__items[data-reordering] .verity-connections__item[data-dragging] {
+    z-index: 3;
+    cursor: grabbing;
+    background: var(--surface-ripple);
+    box-shadow: 0 4px 12px var(--shadow-subtle);
+    /* Exactly like a project row: only neighbours ease; the held tile follows the hand. */
+    transition:
+        background-color 120ms ease,
+        box-shadow 120ms ease,
+        color 120ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+    .verity-connections__items[data-reordering] .verity-connections__item {
+        transition: none;
+    }
+}
+.verity-connections__item[data-local] {
+    background: var(--surface);
+}
+.verity-connections__image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+    /* The thumbhash placeholder, painted under the picture until it loads. */
+    background-size: cover;
+    background-position: center;
+}
+.verity-connections__item:hover {
+    color: var(--text);
+}
+/* The current connection carries a small dot beside its tile. */
+.verity-connections__item[aria-current="page"] {
+    color: var(--text);
+}
+.verity-connections__item[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: -10px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    transform: translateY(-50%);
+    background: var(--text);
+}
+.verity-connections__item:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: 2px;
+}
+.verity-connections__body,
+.verity-connections__surface {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+}
+.verity-connections__surface {
+    /* Fixed setup and modal chrome is contained by its connection, never the rail. */
+    contain: layout paint;
+    isolation: isolate;
+}
+.verity-connections__error {
+    padding: 8px 16px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}

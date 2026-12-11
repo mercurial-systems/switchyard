@@ -1,0 +1,68 @@
+/* Electron supplies the caption geometry in CSS pixels, including display
+   scaling and maximized/full-screen changes. Browsers without an overlay keep
+   the existing layout. Only the column touching the window's right edge needs
+   the reservation; rows below the title bar keep their full width. */
+:root {
+    /* Native controls do not zoom with renderer content. A window-level owner
+       supplies its explicit renderer zoom; every safe-area consumer shares it. */
+    --verity-window-zoom: 1;
+    /* The safe area of the macOS traffic lights: the window's top-left corner
+       that no header content may enter. The Electron host draws the 14px lights
+       at x=14…68, centred in the 40px title band; content starts 16px past them,
+       clear of their hover halo. Windows reports a zero `titlebar-area-x`, its
+       caption buttons being on the right, so nothing is reserved there. Every
+       heading in the band takes its leading inset from these two values. */
+    --verity-window-controls-width: calc(env(titlebar-area-x, 72px) + 12px);
+    --verity-window-controls-height: 40px;
+    --verity-window-caption-right: max(
+        0px,
+        calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))
+    );
+}
+
+.workbench-app-shell[data-window-controls] {
+    --workbench-app-shell-caption-inset: var(--verity-window-caption-right);
+}
+
+.workbench-app-shell__main:has(+ .workbench-app-shell__panel) {
+    --workbench-app-shell-caption-inset: 0px;
+}
+
+.workbench-app-shell__panel {
+    --workbench-app-shell-caption-inset: var(--verity-window-caption-right);
+}
+
+.workbench-app-shell[data-window-controls]
+    .workbench-app-shell__workspace
+    > .verity-channel-header:first-child,
+.workbench-app-shell[data-window-controls]
+    .workbench-app-shell__panel-content
+    > .verity-panel-header:first-child {
+    padding-right: calc(16px + var(--workbench-app-shell-caption-inset, 0px));
+}
+
+.workbench-app-shell[data-window-controls]
+    .workbench-app-shell__panel-content
+    > .verity-panel-header[data-edge-control]:first-child {
+    padding-right: calc(12px + var(--workbench-app-shell-caption-inset, 0px));
+}
+
+.workbench-app-shell[data-window-controls]
+    .workbench-app-shell__workspace
+    > .verity-tabbed-pane:first-child
+    > .verity-tabbed-pane__bar {
+    padding-right: var(--workbench-app-shell-caption-inset, 0px);
+}
+
+/* Full-window headers and overlays own the whole native caption reservation. */
+.workbench-app-shell[data-window-controls] .verity-lightbox__header {
+    padding-right: calc(16px + var(--verity-window-caption-right));
+}
+
+.verity-title-bar[data-window-controls] {
+    padding-right: calc(12px + var(--verity-window-caption-right));
+}
+
+.verity-title-bar__controls {
+    width: env(titlebar-area-x, 78px);
+}

@@ -1,0 +1,233 @@
+/*
+ * C-024 EmptyState — centered icon medallion + title + description + action.
+ *
+ * Replaces the app's raw `.feature-empty` block. Layout is a centered flex
+ * column: a symmetric icon medallion, then title / description / action stacked
+ * with integer vertical rhythm. `panel` fills its host and vertically centers
+ * the stack; `inline` is a compact, content-sized block. Every color, radius,
+ * and font comes from the theme tokens.
+ *
+ * Panel rhythm (top → bottom): medallion 48 · 16 · title 20 · 6 · description
+ * 18 · 20 · action 36. Inline rhythm: medallion 40 · 12 · title 18 · 4 ·
+ * description 18 · 16 · action 28.
+ *
+ * A state that asks for motion keeps the same medallion and moves it in CSS:
+ * one settle on arrival, or a slow breath while something is being read.
+ */
+
+.verity-empty-state {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    color: var(--text-secondary);
+    font-family: var(--verity-font-ui);
+    font-synthesis: none;
+    text-align: center;
+}
+
+.verity-empty-state[data-size="panel"] {
+    width: 100%;
+    height: 100%;
+    padding: 40px 32px;
+}
+
+.verity-empty-state[data-size="inline"] {
+    padding: 24px;
+}
+
+/*
+ * Icon medallion — a symmetric rounded box so the composed Icon glyph stays
+ * optically centered (the glyph is already balanced by its own path data; the
+ * medallion only needs an integer-inset box to keep it that way).
+ */
+.verity-empty-state__media {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    background: var(--input-background);
+    border: 1px solid var(--divider);
+    border-radius: var(--verity-radius-md);
+    color: var(--text-secondary);
+}
+
+.verity-empty-state[data-size="panel"] .verity-empty-state__media {
+    width: 48px;
+    height: 48px;
+}
+
+.verity-empty-state[data-size="inline"] .verity-empty-state__media {
+    width: 40px;
+    height: 40px;
+}
+
+/* Motion for the states that ask for it. `robot` and `sparkles` settle in once;
+   `snail` breathes for as long as the wait lasts. */
+.verity-empty-state__media[data-animation="robot"],
+.verity-empty-state__media[data-animation="sparkles"] {
+    animation: verity-empty-state-settle 320ms ease-out both;
+}
+
+.verity-empty-state__media[data-animation="snail"] {
+    animation: verity-empty-state-breathe 1800ms ease-in-out infinite;
+}
+
+@keyframes verity-empty-state-settle {
+    from {
+        opacity: 0;
+        scale: 0.86;
+    }
+    to {
+        opacity: 1;
+        scale: 1;
+    }
+}
+
+@keyframes verity-empty-state-breathe {
+    0%,
+    100% {
+        opacity: 1;
+        scale: 1;
+    }
+    50% {
+        opacity: 0.55;
+        scale: 0.94;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .verity-empty-state__media[data-animation] {
+        animation: none;
+    }
+}
+
+.verity-empty-state__title {
+    max-width: 360px;
+    margin: 16px 0 0;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 20px;
+    letter-spacing: -0.01em;
+}
+
+.verity-empty-state[data-size="inline"] .verity-empty-state__title {
+    margin-top: 12px;
+    font-size: 14px;
+    line-height: 18px;
+}
+
+.verity-empty-state__description {
+    max-width: 320px;
+    margin: 6px 0 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 18px;
+}
+
+.verity-empty-state[data-size="inline"] .verity-empty-state__description {
+    max-width: 280px;
+    margin-top: 4px;
+}
+
+.verity-empty-state__actions {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    margin: 20px 0 0;
+}
+
+.verity-empty-state[data-size="inline"] .verity-empty-state__actions {
+    margin-top: 16px;
+}
+
+/* Introductory copy has its own readable measure and gap-owned rhythm, while
+   the normal empty states retain their compact treatment. */
+.verity-empty-state[data-emphasis="prominent"] {
+    gap: 12px;
+}
+
+.verity-empty-state[data-size="panel"][data-emphasis="prominent"] {
+    flex: 1 0 auto;
+    height: auto;
+    min-height: 100%;
+}
+
+.verity-empty-state[data-size][data-emphasis="prominent"] .verity-empty-state__title {
+    max-width: 440px;
+    margin: 0;
+    font-size: 24px;
+    line-height: 32px;
+}
+
+.verity-empty-state[data-size][data-emphasis="prominent"] .verity-empty-state__description {
+    max-width: 440px;
+    margin: 0;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 24px;
+}
+
+.verity-empty-state[data-size][data-emphasis="prominent"] .verity-empty-state__actions {
+    margin: 0;
+}
+
+.verity-empty-state-video {
+    position: relative;
+    display: flex;
+    flex: none;
+    box-sizing: border-box;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--divider);
+    border-radius: var(--verity-radius-shell);
+    background: var(--input-background);
+    background-size: cover;
+    background-position: center;
+    cursor: pointer;
+}
+
+.verity-empty-state-video:disabled {
+    cursor: default;
+}
+
+.verity-empty-state-video:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: 2px;
+}
+
+.verity-empty-state-video__poster,
+.verity-empty-state-video__clip {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    object-fit: cover;
+    border-radius: calc(var(--verity-radius-shell) - 1px);
+}
+
+.verity-empty-state-video__clip {
+    /* The video overlays its always-available poster in the same border box;
+       flexbox cannot place both images in the same slot. */
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.verity-empty-state-video__poster {
+    opacity: 0;
+}
+
+.verity-empty-state-video[data-poster-ready="true"] .verity-empty-state-video__poster {
+    opacity: 1;
+}
+
+.verity-empty-state-video[data-playing-image="video"] .verity-empty-state-video__clip {
+    opacity: 1;
+}

@@ -1,0 +1,25 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+# Local artifacts kept with this checkout but never pushed, such as reference
+# repositories, bug screenshots, investigation files, and draft notes.
+/.local/
+.context/
+# Short socket paths for API gyms in deeply nested worktrees.
+/.g/
+.verity-dev/
+.worktrees/
+artifacts/
+# The artifacts module's own sources and tests are code, not build output.
+!packages/verity-harness-modules/sources/artifacts/
+!packages/verity-harness-modules/tests/artifacts/
+coverage/
+dist/
+node_modules/
+target/
+.zig-cache/
+zig-out/
+
+# Bun standalone compiler target cache.
+.bun-cache/

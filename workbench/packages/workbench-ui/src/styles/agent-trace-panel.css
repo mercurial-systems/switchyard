@@ -1,0 +1,160 @@
+/*
+ * C-068 AgentTracePanel — right-sidebar activity trace for one agent turn.
+ *
+ * A column that fills the panel region: a 56px surface header (shared with
+ * ChannelHeader / InfoPanel) with title, step count, status
+ * badge, and close, then a full-bleed scrollport body. The scrollport owns no
+ * spacing; the inner entries wrapper owns the 12px inset and the 12px row gap.
+ * Entry rows: 5px status dot and kind glyph in 16px first-line lanes, a
+ * title + mono detail column, and a right-pinned mono UTC timestamp.
+ */
+
+.verity-harness-trace-panel,
+.verity-harness-trace-panel__body,
+.verity-harness-trace-panel__entries,
+.verity-harness-trace-panel__entry,
+.verity-harness-trace-panel__entry * {
+    box-sizing: border-box;
+}
+
+.verity-harness-trace-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    font-family: var(--verity-font-ui);
+    font-synthesis: none;
+    color: var(--text);
+}
+
+.verity-harness-trace-panel__header {
+    flex: none;
+}
+
+/* Scrollport: edge-to-edge, no margin/padding/gap of its own. */
+.verity-harness-trace-panel__body {
+    flex: 1 1 0%;
+    min-height: 0;
+}
+
+.verity-harness-trace-panel__body-viewport {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+/* Inner content wrapper owns the 12px inset and the 12px entry gap. */
+.verity-harness-trace-panel__entries {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+}
+
+/* Centered loading / error / empty state fills the scrollport. */
+.verity-harness-trace-panel__state {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    color: var(--text-secondary);
+}
+
+.verity-harness-trace-panel__state[data-state="error"] {
+    color: var(--text-destructive);
+}
+
+/* ---- Entry rows -------------------------------------------------------- */
+
+.verity-harness-trace-panel__entry {
+    display: flex;
+    align-items: flex-start;
+    flex: none;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* 16px lane matches the title line box so the dot centers on the first line. */
+.verity-harness-trace-panel__entry-dot-lane {
+    display: flex;
+    align-items: center;
+    flex: none;
+    height: 16px;
+}
+
+.verity-harness-trace-panel__entry-dot {
+    flex: none;
+    width: 5px;
+    height: 5px;
+    border-radius: var(--verity-radius-pill);
+    background: var(--text-secondary);
+}
+
+.verity-harness-trace-panel__entry[data-status="running"] .verity-harness-trace-panel__entry-dot {
+    background: var(--text-link);
+}
+
+.verity-harness-trace-panel__entry[data-status="complete"] .verity-harness-trace-panel__entry-dot {
+    background: var(--success);
+}
+
+.verity-harness-trace-panel__entry[data-status="failed"] .verity-harness-trace-panel__entry-dot {
+    background: var(--text-destructive);
+}
+
+.verity-harness-trace-panel__entry-icon {
+    display: flex;
+    align-items: center;
+    flex: none;
+    height: 16px;
+    color: var(--text-secondary);
+}
+
+.verity-harness-trace-panel__entry-main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.verity-harness-trace-panel__entry-title {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    color: var(--text);
+}
+
+.verity-harness-trace-panel__entry-detail {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--verity-font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 14px;
+    color: var(--text-secondary);
+}
+
+.verity-harness-trace-panel__entry-time {
+    flex: none;
+    font-family: var(--verity-font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 16px;
+    font-variant-numeric: lining-nums tabular-nums;
+    color: var(--text-secondary);
+}

@@ -1,0 +1,9 @@
+{
+    "$schema": "./node_modules/oxfmt/configuration_schema.json",
+    "ignorePatterns": [
+        "packages/verity-codemode-codex/native/**",
+        "packages/verity-harness-modules/sources/artifactData/impl/artifactDiagramsScript.ts"
+    ],
+    "tabWidth": 4,
+    "useTabs": false
+}

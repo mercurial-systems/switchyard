@@ -1,0 +1,36 @@
+.verity-stem-cell {
+    display: block;
+    flex: 0 0 auto;
+}
+
+.verity-stem-cell__membrane {
+    fill: var(--stem-cell-membrane);
+}
+
+.verity-stem-cell__core {
+    fill: var(--stem-cell-core);
+}
+
+.verity-stem-cell[data-wobble] > path {
+    animation: verity-stem-cell-drift 32s ease-in-out infinite;
+}
+
+@keyframes verity-stem-cell-drift {
+    0%,
+    50%,
+    100% {
+        d: var(--verity-stem-cell-rest);
+    }
+    25% {
+        d: var(--verity-stem-cell-forward);
+    }
+    75% {
+        d: var(--verity-stem-cell-backward);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .verity-stem-cell[data-wobble] > path {
+        animation: none;
+    }
+}

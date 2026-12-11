@@ -1,0 +1,38 @@
+{
+    "name": "workbench-embed",
+    "version": "0.0.100",
+    "private": true,
+    "description": "Verity Workbench renderer bundle for embedding in Switchyard",
+    "type": "module",
+    "scripts": {
+        "dev": "vite --host 127.0.0.1 --port ${PORT:-5174} --strictPort",
+        "build": "vite build && cp ../../CREDITS.md dist-embed/CREDITS.md",
+        "test": "vitest run",
+        "typecheck": "tsc --project tsconfig.json",
+        "lint": "node ../../scripts/check-react-boundaries.mjs && oxlint --ignore-pattern dist-embed .",
+        "clean": "rm -rf dist-embed"
+    },
+    "dependencies": {
+        "@sinclair/typebox": "^0.34.49",
+        "@verity-harness/client": "file:../../../engine/packages/verity-harness-client"
+    },
+    "devDependencies": {
+        "@tailwindcss/vite": "^4.3.2",
+        "@tanstack/react-router": "^1.170.18",
+        "@testing-library/react": "^16.3.2",
+        "@types/node": "^26.1.1",
+        "@types/react": "19.2.14",
+        "@types/react-dom": "19.2.3",
+        "@vitejs/plugin-react": "^6.0.3",
+        "workbench-app": "workspace:*",
+        "workbench-state": "workspace:*",
+        "workbench-ui": "workspace:*",
+        "jsdom": "^29.1.1",
+        "react": "19.2.7",
+        "react-dom": "19.2.7",
+        "tailwindcss": "^4.3.2",
+        "typescript": "^7.0.2",
+        "vite": "^8.1.4",
+        "vitest": "^4.1.10"
+    }
+}

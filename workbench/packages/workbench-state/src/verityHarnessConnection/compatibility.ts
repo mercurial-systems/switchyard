@@ -1,0 +1,100 @@
+declare const __VERITY_HARNESS_ALLOW_SOURCE_AGENT__: boolean | undefined;
+
+import type { DaemonVersion } from "@verity-harness/client";
+import type { ServerCompatibility } from "./types.js";
+
+// Desktop requires runners (protocol 26). Keep this product minimum independent
+// of the SDK's newest protocol: additive features must not raise the global gate.
+export const MINIMUM_VERITY_HARNESS_PROTOCOL_VERSION = 26;
+
+/**
+ * The oldest Verity Harness this build works with, as the daemon's own product
+ * version — the number people see, install, and update to.
+ *
+ * This is the one knob to raise when Verity Harness starts requiring a newer daemon.
+ * The wire protocol number stays the hard gate underneath: a daemon speaking
+ * an older protocol cannot be talked to at all, whatever its version says.
+ * The screens quote this version, not the protocol number.
+ */
+export const MINIMUM_VERITY_HARNESS_VERSION = "0.4.44";
+
+/**
+ * Orders two daemon product versions the way releases are cut: by the dotted
+ * numeric release, then a prerelease (`0.4.84-preview.2`) before the release it
+ * previews and in its own numeric order. A feature that first ships in a
+ * preview is therefore present in that preview, later ones, and the release.
+ */
+function versionCompare(left: string, right: string): number {
+    const [leftRelease = "", leftPreview] = left.split("-", 2);
+    const [rightRelease = "", rightPreview] = right.split("-", 2);
+    const release = dottedCompare(leftRelease, rightRelease);
+    if (release !== 0) return release;
+    if (leftPreview === undefined || rightPreview === undefined)
+        return leftPreview === rightPreview ? 0 : leftPreview === undefined ? 1 : -1;
+    return dottedCompare(
+        leftPreview.replace(/^[^.\d]*\.?/u, ""),
+        rightPreview.replace(/^[^.\d]*\.?/u, ""),
+    );
+}
+
+function dottedCompare(left: string, right: string): number {
+    const leftParts = left.split(".");
+    const rightParts = right.split(".");
+    const length = Math.max(leftParts.length, rightParts.length);
+    for (let index = 0; index < length; index += 1) {
+        const leftValue = Number.parseInt(leftParts[index] ?? "0", 10) || 0;
+        const rightValue = Number.parseInt(rightParts[index] ?? "0", 10) || 0;
+        if (leftValue !== rightValue) return leftValue < rightValue ? -1 : 1;
+    }
+    return 0;
+}
+
+/** Whether the last daemon product version observed supports a versioned feature. */
+export function verityHarnessVersionAtLeast(
+    version: string | undefined,
+    minimumVersion: string,
+): boolean {
+    return version !== undefined && versionCompare(version, minimumVersion) >= 0;
+}
+
+export const CHECKING_SERVER_COMPATIBILITY: ServerCompatibility = {
+    status: "checking",
+    minimumSupportedProtocolVersion: MINIMUM_VERITY_HARNESS_PROTOCOL_VERSION,
+    minimumSupportedVersion: MINIMUM_VERITY_HARNESS_VERSION,
+};
+
+export function serverCompatibility(
+    version: DaemonVersion,
+): Exclude<ServerCompatibility, { status: "checking" }> {
+    const protocol =
+        Number.isSafeInteger(version.protocol) && version.protocol >= 0 ? version.protocol : 0;
+    const supported = {
+        minimumSupportedProtocolVersion: MINIMUM_VERITY_HARNESS_PROTOCOL_VERSION,
+        minimumSupportedVersion: MINIMUM_VERITY_HARNESS_VERSION,
+        serverProtocolVersion: protocol,
+        serverVersion: version.daemon,
+    };
+    // Opt-in source builds retain their honest 0.0.0 identity. The wire protocol
+    // remains mandatory, and ordinary builds still require the released version.
+    const sourceBuild =
+        typeof __VERITY_HARNESS_ALLOW_SOURCE_AGENT__ !== "undefined" &&
+        __VERITY_HARNESS_ALLOW_SOURCE_AGENT__ === true &&
+        version.daemon === "0.0.0";
+    if (
+        protocol < MINIMUM_VERITY_HARNESS_PROTOCOL_VERSION ||
+        (!sourceBuild && !verityHarnessVersionAtLeast(version.daemon, MINIMUM_VERITY_HARNESS_VERSION))
+    )
+        return { ...supported, status: "server_outdated" };
+    return { ...supported, status: "compatible" };
+}
+
+export function describeServerCompatibility(compatibility: ServerCompatibility): string {
+    if (compatibility.status === "server_outdated") {
+        if (compatibility.serverProtocolVersion < compatibility.minimumSupportedProtocolVersion)
+            return `Verity Harness on this machine is version ${compatibility.serverVersion}, but this build of Verity Harness requires a more recent version.`;
+        return `Verity Harness on this machine is version ${compatibility.serverVersion}, but this build of Verity Harness needs at least version ${compatibility.minimumSupportedVersion}.`;
+    }
+    return compatibility.status === "compatible"
+        ? "The Verity Harness server is compatible."
+        : "The Verity Harness server compatibility check is still in progress.";
+}

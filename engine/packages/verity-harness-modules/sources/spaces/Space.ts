@@ -1,0 +1,325 @@
+import { cuid2Schema } from "@verity-harness/base";
+import { Type, type Static } from "@sinclair/typebox";
+
+import { SPACE_ICON_SLUGS } from "./impl/spaceIconSlugs.js";
+
+/** The one person a standalone installation belongs to, as tasks and Surfaces already name it. */
+export const SPACE_STANDALONE_OWNER = "standalone";
+
+export const spaceOwnerIdSchema = Type.Union([cuid2Schema, Type.Literal(SPACE_STANDALONE_OWNER)]);
+export const spaceTimestampSchema = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
+export const spaceVersionSchema = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
+export const spaceOrderKeySchema = Type.String({
+    minLength: 1,
+    maxLength: 256,
+    pattern: "^[0-9]+$",
+});
+/** A short human label: nonblank, without control characters. */
+export const spaceTextSchema = Type.String({
+    minLength: 1,
+    maxLength: 256,
+    pattern: "^(?=.*\\S)[^\\x00-\\x1f\\x7f]+$",
+});
+export const spaceIconSlugSchema = Type.Union(SPACE_ICON_SLUGS.map((slug) => Type.Literal(slug)));
+
+/** Verity Harness is row one, exactly once per person; every other row is an item. */
+export const spaceRoleSchema = Type.Union([Type.Literal("verity"), Type.Literal("item")]);
+
+/** Pending means Prioritizing has not placed the row yet; its position is still its section. */
+export const spacePlacementSchema = Type.Union([Type.Literal("pending"), Type.Literal("settled")]);
+
+/** Shown in its section, folded into Older at the bottom, or hidden. Hidden is never deletion. */
+export const spaceVisibilitySchema = Type.Union([
+    Type.Literal("shown"),
+    Type.Literal("folded"),
+    Type.Literal("hidden"),
+]);
+
+/**
+ * What the row draws. A stem cell is new work nobody has named yet; a library icon is one slug of
+ * the bundled icon set, so only the slug is stored; an image is the content's own picture.
+ */
+export const spaceIconSchema = Type.Union([
+    Type.Object({ type: Type.Literal("stem_cell") }, { additionalProperties: false }),
+    Type.Object(
+        { type: Type.Literal("library"), slug: spaceIconSlugSchema },
+        { additionalProperties: false },
+    ),
+    Type.Object({ type: Type.Literal("image") }, { additionalProperties: false }),
+]);
+
+export const spaceSurfaceTypeSchema = Type.Union([
+    Type.Literal("todo"),
+    Type.Literal("document"),
+    Type.Literal("calendar"),
+    Type.Literal("reference"),
+]);
+
+/** One thing a space holds. The first entry is the one a click opens. */
+export const spaceRefSchema = Type.Union([
+    Type.Object(
+        { kind: Type.Literal("task"), taskId: cuid2Schema, agentId: cuid2Schema },
+        { additionalProperties: false },
+    ),
+    Type.Object(
+        { kind: Type.Literal("bot"), botId: cuid2Schema, agentId: cuid2Schema },
+        { additionalProperties: false },
+    ),
+    Type.Object(
+        {
+            kind: Type.Literal("surface"),
+            surfaceId: cuid2Schema,
+            surfaceType: spaceSurfaceTypeSchema,
+        },
+        { additionalProperties: false },
+    ),
+]);
+
+export const spaceRecordSchema = Type.Object(
+    {
+        id: cuid2Schema,
+        ownerUserId: spaceOwnerIdSchema,
+        role: spaceRoleSchema,
+        /** Absent until Prioritizing chooses one. */
+        icon: Type.Optional(spaceIconSchema),
+        contents: Type.Array(spaceRefSchema, { maxItems: 32 }),
+        /** Absent: directly under Verity Harness, which is where unplaced new work waits. */
+        sectionId: Type.Optional(cuid2Schema),
+        orderKey: spaceOrderKeySchema,
+        placement: spacePlacementSchema,
+        visibility: spaceVisibilitySchema,
+        /** When the person last moved this row by hand; Prioritizing leaves it there. */
+        manualAt: Type.Optional(spaceTimestampSchema),
+        /** When Prioritizing was first told about this row's work, so it is told only once. */
+        briefedAt: Type.Optional(spaceTimestampSchema),
+        version: spaceVersionSchema,
+        createdAt: spaceTimestampSchema,
+        updatedAt: spaceTimestampSchema,
+    },
+    { additionalProperties: false },
+);
+
+export const spaceSectionRecordSchema = Type.Object(
+    {
+        id: cuid2Schema,
+        ownerUserId: spaceOwnerIdSchema,
+        name: spaceTextSchema,
+        /** Partial collapse: only the first rows show, the rest wait behind "+k more". */
+        visibleCount: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
+        collapsed: Type.Boolean(),
+        tailExpanded: Type.Boolean(),
+        orderKey: spaceOrderKeySchema,
+        version: spaceVersionSchema,
+        createdAt: spaceTimestampSchema,
+        updatedAt: spaceTimestampSchema,
+    },
+    { additionalProperties: false },
+);
+
+/**
+ * One reorganisation Prioritizing wants and has not been allowed to make yet. Changes wait until
+ * the person is calm, then apply together as one batch.
+ */
+export const spacePendingChangeSchema = Type.Union([
+    Type.Object(
+        {
+            type: Type.Literal("place"),
+            spaceId: cuid2Schema,
+            /** `null` puts the row directly under Verity Harness. */
+            sectionId: Type.Union([cuid2Schema, Type.Null()]),
+            /** After this row; `null` or absent puts it first. */
+            afterId: Type.Optional(Type.Union([cuid2Schema, Type.Null()])),
+        },
+        { additionalProperties: false },
+    ),
+    Type.Object(
+        {
+            type: Type.Literal("visibility"),
+            spaceId: cuid2Schema,
+            visibility: spaceVisibilitySchema,
+        },
+        { additionalProperties: false },
+    ),
+    Type.Object(
+        {
+            type: Type.Literal("section"),
+            sectionId: cuid2Schema,
+            create: Type.Boolean(),
+            name: Type.Optional(spaceTextSchema),
+            visibleCount: Type.Optional(
+                Type.Union([Type.Integer({ minimum: 1, maximum: 100 }), Type.Null()]),
+            ),
+            /** After this section; `null` puts it first; absent keeps its place (last if new). */
+            afterSectionId: Type.Optional(Type.Union([cuid2Schema, Type.Null()])),
+        },
+        { additionalProperties: false },
+    ),
+    Type.Object(
+        { type: Type.Literal("remove_section"), sectionId: cuid2Schema },
+        { additionalProperties: false },
+    ),
+]);
+
+const spacePositionSchema = Type.Object(
+    {
+        sectionId: Type.Union([Type.String({ minLength: 1, maxLength: 128 }), Type.Null()]),
+        sectionName: Type.Union([Type.String(), Type.Null()]),
+        /** The row's position in its section, under Verity Harness, or in Older. */
+        index: Type.Integer({ minimum: 0 }),
+        visibility: spaceVisibilitySchema,
+        placement: spacePlacementSchema,
+    },
+    { additionalProperties: false },
+);
+
+export const spaceBatchChangeSchema = Type.Object(
+    {
+        spaceId: cuid2Schema,
+        title: Type.String(),
+        from: spacePositionSchema,
+        to: spacePositionSchema,
+    },
+    { additionalProperties: false },
+);
+
+export const spaceBatchSectionChangeSchema = Type.Object(
+    {
+        sectionId: Type.String({ minLength: 1, maxLength: 128 }),
+        name: Type.String(),
+        change: Type.Union([
+            Type.Literal("created"),
+            Type.Literal("updated"),
+            Type.Literal("removed"),
+        ]),
+    },
+    { additionalProperties: false },
+);
+
+/** One applied reorganisation: the note shown in Verity Harness's chat and every row that moved. */
+export const spaceBatchSchema = Type.Object(
+    {
+        id: cuid2Schema,
+        ownerUserId: spaceOwnerIdSchema,
+        note: Type.String({ minLength: 1, maxLength: 1_000 }),
+        noteMessageId: Type.Optional(cuid2Schema),
+        changes: Type.Array(spaceBatchChangeSchema),
+        sections: Type.Array(spaceBatchSectionChangeSchema),
+        appliedAt: spaceTimestampSchema,
+    },
+    { additionalProperties: false },
+);
+
+/** Each person's sidebar bookkeeping. */
+export const spaceOwnerStateSchema = Type.Object(
+    {
+        ownerUserId: spaceOwnerIdSchema,
+        sidebarArtifactId: Type.Optional(cuid2Schema),
+        sidebarManualIds: Type.Optional(Type.Array(cuid2Schema, { maxItems: 1000 })),
+        sidebarPlacedIds: Type.Optional(Type.Array(cuid2Schema, { maxItems: 1000 })),
+        sidebarPending: Type.Optional(
+            Type.Array(
+                Type.Object(
+                    {
+                        html: Type.String({ maxLength: 131072 }),
+                        baseVersion: spaceVersionSchema,
+                        operationId: Type.String({ minLength: 1, maxLength: 256 }),
+                        title: Type.Optional(spaceTextSchema),
+                        background: Type.Optional(
+                            Type.Union([
+                                Type.String({
+                                    pattern:
+                                        "^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+                                }),
+                                Type.Null(),
+                            ]),
+                        ),
+                    },
+                    { additionalProperties: false },
+                ),
+                { maxItems: 32 },
+            ),
+        ),
+        sidebarObservations: Type.Optional(
+            Type.Object(
+                {
+                    visibleSpaceIds: Type.Array(cuid2Schema, { maxItems: 1000 }),
+                    collapsed: Type.Optional(
+                        Type.Array(Type.String({ maxLength: 128 }), { maxItems: 1000 }),
+                    ),
+                },
+                { additionalProperties: false },
+            ),
+        ),
+        sidebarBrief: Type.Optional(Type.Array(Type.String({ maxLength: 2000 }), { maxItems: 32 })),
+        prioritizingAgentId: Type.Optional(cuid2Schema),
+        /**
+         * The person asked for something to happen now — a move in their own words, or a new sidebar to organise —
+         * so the queued changes apply as soon as Prioritizing finishes, without waiting for calm.
+         */
+        applyRequestedAt: Type.Optional(spaceTimestampSchema),
+    },
+    { additionalProperties: false },
+);
+
+export type SpaceOwnerId = Static<typeof spaceOwnerIdSchema>;
+export type SpaceRole = Static<typeof spaceRoleSchema>;
+export type SpacePlacement = Static<typeof spacePlacementSchema>;
+export type SpaceVisibility = Static<typeof spaceVisibilitySchema>;
+export type SpaceIcon = Static<typeof spaceIconSchema>;
+export type SpaceIconSlug = Static<typeof spaceIconSlugSchema>;
+export type SpaceRef = Static<typeof spaceRefSchema>;
+export type SpaceRecord = Static<typeof spaceRecordSchema>;
+export type SpaceSectionRecord = Static<typeof spaceSectionRecordSchema>;
+export type SpacePendingChange = Static<typeof spacePendingChangeSchema>;
+export type SpaceBatch = Static<typeof spaceBatchSchema>;
+export type SpaceBatchChange = Static<typeof spaceBatchChangeSchema>;
+export type SpaceBatchSectionChange = Static<typeof spaceBatchSectionChangeSchema>;
+export type SpaceOwnerState = Static<typeof spaceOwnerStateSchema>;
+
+/** What a person's sidebar holds right now. */
+export interface SpaceSnapshot {
+    readonly spaces: readonly SpaceRecord[];
+    readonly sections: readonly SpaceSectionRecord[];
+}
+
+/** What a click on a row opens. */
+export interface SpaceTarget {
+    readonly kind: "task" | "bot" | "surface";
+    readonly id: string;
+    readonly agentId?: string;
+    readonly workspaceId?: string;
+}
+
+/** A row's content resolved for display and for Prioritizing's judgement. */
+export interface SpaceDescription {
+    readonly title: string;
+    /** False while the content still carries a placeholder name it will replace itself. */
+    readonly named: boolean;
+    readonly target: SpaceTarget | undefined;
+    readonly archived: boolean;
+    readonly working: boolean;
+    readonly lastActivityAt: number | undefined;
+    /** A daemon-relative URL of the content's own picture, when it has one. */
+    readonly imageUrl: string | undefined;
+}
+
+export class SpaceNotFoundError extends Error {
+    constructor(message = "The space was not found.") {
+        super(message);
+        this.name = "SpaceNotFoundError";
+    }
+}
+
+export class SpaceInputError extends Error {
+    constructor(message = "The space request is invalid.") {
+        super(message);
+        this.name = "SpaceInputError";
+    }
+}
+
+export class SpaceConflictError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = "SpaceConflictError";
+    }
+}

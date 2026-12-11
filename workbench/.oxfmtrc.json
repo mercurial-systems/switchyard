@@ -1,0 +1,6 @@
+{
+    "$schema": "./node_modules/oxfmt/configuration_schema.json",
+    "ignorePatterns": ["packages/workbench-ui/src/assets/animations/*.json"],
+    "tabWidth": 4,
+    "useTabs": false
+}

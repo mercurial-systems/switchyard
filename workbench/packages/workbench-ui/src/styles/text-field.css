@@ -1,0 +1,231 @@
+/*
+ * C-018 TextField — labeled text input / textarea on the Verity Harness inset well.
+ *
+ * Contract: three control heights (28/36/44, box-sizing border-box, 1px
+ * hairline border included), 6px radius, inset background, muted leading
+ * icon, 500-weight text, muted placeholder. The single-line input fills the
+ * full inner lane (control height − 2px border) and uses a line box equal to
+ * that lane, so the text centers vertically without any per-engine nudge
+ * (same mechanism proven by SearchField). Label sits above the control,
+ * hint/error below. All geometry is integer on the 4px grid.
+ */
+
+.verity-text-field {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 6px;
+    box-sizing: border-box;
+    /* Standard single-field width; `fullWidth` stretches to the container. */
+    width: 240px;
+    margin: 0;
+    color: var(--text);
+    font-family: var(--verity-font-ui);
+    font-synthesis: none;
+}
+
+.verity-text-field * {
+    box-sizing: border-box;
+}
+
+.verity-text-field[data-full-width] {
+    display: flex;
+    width: 100%;
+}
+
+.verity-text-field[data-disabled] {
+    opacity: 0.5;
+}
+
+/* ---- Label ------------------------------------------------------------- */
+
+.verity-text-field__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16px;
+    letter-spacing: 0;
+}
+
+.verity-text-field__required {
+    color: var(--box-error-text);
+}
+
+/* ---- Control box ------------------------------------------------------- */
+
+.verity-text-field__control {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    margin: 0;
+    background: var(--input-background);
+    border: 1px solid var(--divider);
+    border-radius: var(--verity-radius-sm);
+    transition: border-color 120ms ease;
+}
+
+.verity-text-field__control[data-size="small"] {
+    height: 28px;
+    padding: 0 10px;
+    column-gap: 8px;
+}
+
+.verity-text-field__control[data-size="medium"] {
+    height: 36px;
+    padding: 0 12px;
+    column-gap: 8px;
+}
+
+.verity-text-field__control[data-size="large"] {
+    height: 44px;
+    padding: 0 14px;
+    column-gap: 8px;
+}
+
+/* Multiline: the box grows with the textarea, icon/text align to the top. */
+.verity-text-field__control[data-multiline] {
+    height: auto;
+    align-items: flex-start;
+}
+
+.verity-text-field__control[data-multiline][data-size="small"] {
+    padding: 8px 10px;
+}
+
+.verity-text-field__control[data-multiline][data-size="medium"] {
+    padding: 8px 12px;
+}
+
+.verity-text-field__control[data-multiline][data-size="large"] {
+    padding: 8px 14px;
+}
+
+.verity-text-field__control:focus-within {
+    border-color: var(--divider);
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+.verity-text-field__control[data-invalid] {
+    border-color: var(--box-error-border);
+}
+
+/* Invalid + focused keeps the danger identity in the ring. */
+.verity-text-field__control[data-invalid]:focus-within {
+    outline-color: var(--box-error-border);
+}
+
+.verity-text-field[data-disabled] .verity-text-field__control {
+    cursor: not-allowed;
+}
+
+/* ---- Leading icon ------------------------------------------------------ */
+
+.verity-text-field__icon {
+    display: flex;
+    flex: none;
+    color: var(--input-placeholder);
+}
+
+/* ---- Input / textarea -------------------------------------------------- */
+
+.verity-text-field__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    appearance: none;
+    -webkit-appearance: none;
+    color: var(--input-text);
+    font-family: var(--verity-font-ui);
+    font-weight: 500;
+    letter-spacing: 0;
+    font-synthesis: none;
+    caret-color: var(--radio-active);
+}
+
+.verity-text-field__input::placeholder {
+    color: var(--input-placeholder);
+    opacity: 1;
+}
+
+/* Strip the native search decorations so geometry stays engine-agnostic. */
+.verity-text-field__input::-webkit-search-decoration,
+.verity-text-field__input::-webkit-search-cancel-button {
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.verity-text-field[data-disabled] .verity-text-field__input {
+    cursor: not-allowed;
+}
+
+/*
+ * Single-line lanes fill the inner box (height − 2px border) and set an equal
+ * line box, so the text/caret centers on the control's optical midline.
+ */
+.verity-text-field__control[data-size="small"] input.verity-text-field__input {
+    height: 26px;
+    font-size: 12px;
+    line-height: 26px;
+}
+
+.verity-text-field__control[data-size="medium"] input.verity-text-field__input {
+    height: 34px;
+    font-size: 13px;
+    line-height: 34px;
+}
+
+.verity-text-field__control[data-size="large"] input.verity-text-field__input {
+    height: 42px;
+    font-size: 14px;
+    line-height: 42px;
+}
+
+/* Multiline uses a real 20px reading line box; height is set inline from rows. */
+.verity-text-field__textarea-scroll {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+textarea.verity-text-field__input {
+    display: block;
+    width: 100%;
+    line-height: 20px;
+    resize: none;
+    overflow-y: auto;
+}
+
+.verity-text-field__control[data-size="small"] textarea.verity-text-field__input {
+    font-size: 12px;
+}
+
+.verity-text-field__control[data-size="medium"] textarea.verity-text-field__input {
+    font-size: 13px;
+}
+
+.verity-text-field__control[data-size="large"] textarea.verity-text-field__input {
+    font-size: 14px;
+}
+
+/* ---- Hint / error message ---------------------------------------------- */
+
+.verity-text-field__message {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    letter-spacing: 0;
+}
+
+.verity-text-field__message[data-tone="hint"] {
+    color: var(--text-secondary);
+}
+
+.verity-text-field__message[data-tone="error"] {
+    color: var(--box-error-text);
+}

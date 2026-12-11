@@ -1,0 +1,42 @@
+/* The page the Switchyard hosts: an optional focus bar over the workbench. Colours come from
+   the theme tokens in workbench-ui/src/theme.css. */
+html,
+body,
+#root {
+    height: 100%;
+    margin: 0;
+    background: var(--groupped-background);
+}
+
+.workbench-embed {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.workbench-embed__body {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.workbench-embed-focus {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--divider);
+    background: var(--header-background);
+    color: var(--text);
+    font: 500 13px/1 var(--verity-font-ui);
+}
+
+.workbench-embed-focus__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

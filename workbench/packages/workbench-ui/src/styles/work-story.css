@@ -1,0 +1,210 @@
+.verity-work-transcript {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1;
+    gap: 16px;
+    min-width: 0;
+    min-height: 0;
+    padding: 16px;
+    background: var(--surface);
+}
+
+.verity-work-transcript__conversation {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.verity-work-coordination {
+    display: flex;
+    flex-direction: column;
+    align-self: flex-start;
+    gap: 16px;
+    max-width: 600px;
+    padding: 20px;
+    border: 1px solid var(--divider);
+    border-radius: 8px;
+    background: var(--surface);
+}
+
+.verity-work-coordination__heading {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.verity-work-coordination__heading h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+}
+
+.verity-work-coordination p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 24px;
+}
+
+.verity-work-coordination__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.verity-work-transcript__artifact {
+    display: flex;
+    padding: 8px 0 16px 36px;
+}
+
+.verity-work-transcript__conflict {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0 4px 36px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.verity-conversation-summary__toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--verity-font-ui);
+    font-size: 12px;
+    line-height: 20px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.verity-conversation-summary {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 0 4px 28px;
+}
+
+.verity-conversation-summary__details {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 16px 16px 32px;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 20px;
+}
+
+.verity-conversation-summary__document {
+    display: flex;
+    min-height: 0;
+    min-width: 0;
+    max-height: 480px;
+    padding: 8px 16px 16px 36px;
+}
+
+.verity-make-stuff {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    min-height: 0;
+    padding: 16px;
+    background: var(--surface);
+}
+
+.verity-make-stuff__empty {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    min-height: 0;
+    padding: 16px;
+}
+
+.verity-make-stuff__explanation {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 20px;
+    text-align: center;
+}
+
+.verity-make-stuff__explanation p {
+    margin: 0;
+}
+
+.verity-make-stuff__explanation p + p {
+    color: var(--text-secondary);
+}
+
+.verity-tabs__tab-icon:has(> .verity-tabs__image-mark) {
+    width: 20px;
+    height: 20px;
+}
+
+/* A changed file's diff fills its tab: the tab names the file, so the diff starts at once. */
+.verity-file-change-diff {
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 0;
+}
+
+.verity-file-change-diff__viewport {
+    padding: 12px;
+}
+
+.verity-work-tab-controls {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+}
+
+/* Pressed while the floaty shows, as a hovered ghost button looks. */
+.verity-work-tab-controls__toggle[aria-pressed="true"] {
+    background: var(--surface-ripple);
+    color: var(--text);
+}
+
+/* A sidebar batch in Verity Harness's chat: the note on one line, the moves one click away. */
+.verity-conversation-summary[data-kind="batch"] {
+    padding: 0;
+}
+
+.verity-conversation-summary[data-kind="batch"] .verity-conversation-summary__details {
+    padding: 0 8px 8px 30px;
+    gap: 2px;
+}
+
+/* A note in the transcript keeps the conversation's content inset, and opens in place. */
+.verity-conversation-summary-entry {
+    padding: 0 20px 0 22px;
+}
+
+/* A batch reads as one line however narrow the chat; its moves are one click away. */
+.verity-conversation-summary[data-kind="batch"] .verity-conversation-summary__toggle {
+    max-width: 100%;
+    min-width: 0;
+}
+
+.verity-conversation-summary[data-kind="batch"] .verity-conversation-summary__toggle > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

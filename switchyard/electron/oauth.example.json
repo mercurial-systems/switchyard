@@ -1,0 +1,5 @@
+{
+ "firebase": { "apiKey": "<web api key>", "authDomain": "<project>.firebaseapp.com", "projectId": "<project>", "appId": "<web app id>", "providers": ["google", "github"] },
+ "googleClientId": "<optional: a Google desktop OAuth client id, used when there is no firebase block>",
+ "githubClientId": "<optional: a GitHub OAuth app client id with device flow on, used when firebase has no github>"
+}
