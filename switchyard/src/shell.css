@@ -70,11 +70,12 @@
 
 /* ───────────────────────────── the bar over the stage ───────────────────────────── */
 .bar {
-  flex: none; display: flex; align-items: center; gap: 20px; height: var(--bar-h); padding: 0 14px 0 22px; min-width: 0; white-space: nowrap;
+  flex: none; display: flex; align-items: center; gap: 20px; height: var(--bar-h); padding: 0 calc(14px + var(--wco) / var(--z)) 0 22px; min-width: 0; white-space: nowrap;
   border-bottom: 1px solid var(--hair); background: #000; -webkit-app-region: drag;
 }
 .bar > * { -webkit-app-region: no-drag; }
 .side-folded .bar { padding-left: calc(84px / var(--z)); }
+html[data-os="other"] .side-folded .bar { padding-left: 14px; }   /* no window buttons on the left to clear */
 .bar-lead { display: inline-flex; gap: 2px; }
 .bar-here { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--fg-3); }
 .bar-here a { color: var(--fg-3); }
@@ -253,7 +254,7 @@
 .ob-art img { position: absolute; left: 50%; bottom: 0; width: max(104%, 1640px); height: auto; transform: translateX(-50%); user-select: none;
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 60%); mask-image: linear-gradient(180deg, transparent 0%, #000 60%); animation: art-in 1.6s var(--ease) both; }
 .ob-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #000 0%, transparent 18%, transparent 82%, #000 100%); }
-.ob-top { position: relative; z-index: 4; display: flex; align-items: center; gap: 9px; height: calc(52px / var(--z)); padding: 0 26px 0 calc(92px / var(--z)); flex: none; pointer-events: none; }
+.ob-top { position: relative; z-index: 4; display: flex; align-items: center; gap: 9px; height: calc(52px / var(--z)); padding: 0 calc(26px + var(--wco) / var(--z)) 0 calc(92px / var(--z)); flex: none; pointer-events: none; }
 .ob-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--cream); color: #111; }
 .ob-word { font: 400 18px/1 var(--serif); color: var(--fg); letter-spacing: -.01em; }
 .ob-prog { margin-left: auto; display: flex; gap: 5px; }
@@ -508,3 +509,5 @@
 .switchyard .stage .panel { background: rgba(10, 10, 10, .8); }
 .switchyard .stage .sp-group { background: rgba(7, 7, 7, .8); }
 .switchyard .stage .pc-stage, .switchyard .stage .atl-stage { background: transparent; }
+
+html[data-os="other"] .ob-top { padding-left: 26px; }

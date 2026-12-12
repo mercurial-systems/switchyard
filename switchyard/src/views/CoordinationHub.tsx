@@ -8,6 +8,7 @@ import { agentById, crossDeptTasks, isOpenTask, nameOf, taskById } from "../lib/
 import { useSnapshot } from "../lib/store";
 import type { Handoff, Message, Snapshot, Task } from "../lib/types";
 import { Channel, DeptLink, TaskLink, TaskPill, Who, deptName, plural } from "./ceo-kit";
+import { MOD_ENTER } from "../os";
 
 const touches = (t: Task, d: string) => t.department === d || t.collaborators.includes(d) || t.request?.fromDepartment === d || t.handoffs.some((h) => h.fromDepartment === d || h.toDepartment === d);
 const msgTouches = (s: Snapshot, m: Message, d: string) => {
@@ -54,7 +55,7 @@ export default function CoordinationHub() {
           : <Empty>{dept ? `No handoffs to or from ${name}.` : "No task has been handed off yet."}</Empty>}
       </Panel>
       <Panel title="Hub channel" right={<span>{dept ? `filtered to ${name}` : "cross-department talk"}</span>}>
-        <Channel channel="hub" filter={dept ? (m) => msgTouches(s, m, dept) : undefined} empty={dept ? `No hub messages from or about ${name}.` : "Nobody has posted in the hub yet."} placeholder="Write to the hub as the founder… (⌘↵ posts; @id mentions an agent)" />
+        <Channel channel="hub" filter={dept ? (m) => msgTouches(s, m, dept) : undefined} empty={dept ? `No hub messages from or about ${name}.` : "Nobody has posted in the hub yet."} placeholder={`Write to the hub as the founder… (${MOD_ENTER} posts; @id mentions an agent)`} />
       </Panel>
     </div>
   </div>;

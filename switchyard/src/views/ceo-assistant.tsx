@@ -7,6 +7,7 @@ import { useSnapshot } from "../lib/store";
 import type { Snapshot } from "../lib/types";
 import { openTask } from "../lib/routes";
 import logoMark from "../assets/brand/switchyard-mark.png";
+import { MOD_ENTER } from "../os";
 
 export type Action = { type: string; why?: string; title?: string; name?: string; under?: string; taskId?: string; dependsOn?: string[]; priority?: string; department?: string; ownerId?: string; decisionId?: string; choice?: string; text?: string; channel?: string; key?: string; value?: unknown; note?: string; departments?: string[] };
 export type Applied = { ok: boolean; note: string; ts: string };
@@ -79,7 +80,7 @@ export function AssistantPanel() {
       <div ref={end} />
     </div>
     <div className="col gap-s">
-      <textarea ref={box} rows={3} style={{ resize: "none" }} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} placeholder="Ask your assistant… (⌘↩ to send)" disabled={v?.busy} />
+      <textarea ref={box} rows={3} style={{ resize: "none" }} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} placeholder={`Ask your assistant… (${MOD_ENTER} to send)`} disabled={v?.busy} />
       <div className="row">
         {v?.busy
           ? <Button tier="write" icon="stop" onClick={() => bridge.assistantStop()}>Stop</Button>

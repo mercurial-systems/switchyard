@@ -38,6 +38,7 @@ import "./settings.css";
 const Atlas = lazy(() => import("./atlas/Atlas"));
 import { DropToImport, ImportSheet } from "./views/ImportSheet";
 import { archive, openImport } from "./lib/computer";
+import { MOD } from "./os";
 const Connections = lazy(() => import("./views/Connections"));
 const Computer = lazy(() => import("./views/Computer"));
 const Models = lazy(() => import("./views/Models"));
@@ -160,11 +161,11 @@ function Side({ route, folded, onFold, onSearch }: { route: Route; folded: boole
   const toggle = (g: string) => setShut((x) => { const n = { ...x, [g]: !x[g] }; try { localStorage.setItem("switchyard.groups", JSON.stringify(n)); } catch { /* a convenience */ } return n; });
   const newChat = () => { navigate({ name: "home" }); void assistant?.assistantReset().catch(() => {}); };
   return <aside className="side" aria-hidden={folded}>
-    <div className="side-top"><button className="icon ghost" onClick={onFold} title="Hide the sidebar (⌘B)"><Icon name="sidebar" size={15} /></button></div>
+    <div className="side-top"><button className="icon ghost" onClick={onFold} title={`Hide the sidebar (${MOD}B)`}><Icon name="sidebar" size={15} /></button></div>
     <button className="side-brand" onClick={() => navigate({ name: "home" })} title="Home"><img className="mark" src={logoMark} alt="" /><b>Switchyard</b></button>
     <div className="side-acts">
       <button className="side-row" onClick={newChat} title="Start a new conversation with your assistant; the current one is kept on disk"><Icon name="plus" size={15} /><span>New chat</span></button>
-      <button className="side-row" onClick={onSearch} title="Jump to an agent, department or task"><Icon name="search" size={15} /><span>Search</span><kbd>⌘K</kbd></button>
+      <button className="side-row" onClick={onSearch} title="Jump to an agent, department or task"><Icon name="search" size={15} /><span>Search</span><kbd>{MOD}K</kbd></button>
       <button className="side-row" onClick={() => openImport()} title="Bring in documents, folders, a zip or a GitHub repository. You can also drop them anywhere in this window."><Icon name="upload" size={15} /><span>Import</span></button>
     </div>
     <nav className="rail">
@@ -229,8 +230,8 @@ function Bar({ route, folded, onUnfold, onSearch }: { route: Route; folded: bool
   })();
   return <header className="bar">
     {folded && <span className="bar-lead">
-      <button className="icon ghost" onClick={onUnfold} title="Show the sidebar (⌘B)"><Icon name="sidebar" size={16} /></button>
-      <button className="icon ghost" onClick={onSearch} title="Search (⌘K)"><Icon name="search" size={16} /></button>
+      <button className="icon ghost" onClick={onUnfold} title={`Show the sidebar (${MOD}B)`}><Icon name="sidebar" size={16} /></button>
+      <button className="icon ghost" onClick={onSearch} title={`Search (${MOD}K)`}><Icon name="search" size={16} /></button>
     </span>}
     <div className="bar-here">{here.to ? <a href="#" onClick={go(here.to)}>{here.crumb}</a> : <span>{here.crumb}</span>}<i>/</i><b className="ellipsis">{here.title}</b></div>
     <div className="bar-counts">

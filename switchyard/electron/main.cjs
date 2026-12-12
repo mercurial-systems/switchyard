@@ -316,9 +316,14 @@ function createWindow() {
   const indexUrl = pathToFileURL(index).href;
   const win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1180, minHeight: 720, backgroundColor: "#050505", show: false, title: TEST ? "Switchyard (test)" : "Switchyard",
-    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default", trafficLightPosition: { x: 16, y: 17 },
+    // One shell on every system: no native title bar and no menu strip. macOS keeps its window buttons inset on the left;
+    // Windows draws its own (minimise, maximise, close) over the app's top bar, top right, in the app's colours.
+    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : process.platform === "win32" ? "hidden" : "default", trafficLightPosition: { x: 16, y: 17 },
+    ...(process.platform === "win32" ? { titleBarOverlay: { color: "#00000000", symbolColor: "#b9b5ab", height: 36 } } : {}),
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
   });
+  // The menu's commands keep their keyboard shortcuts; the strip itself is shown only on macOS, where it lives in the system bar.
+  if (process.platform !== "darwin") { win.setAutoHideMenuBar(false); win.setMenuBarVisibility(false); }
   win.once("ready-to-show", () => (SMOKE ? win.showInactive() : win.show()));
   // The window title is the app's, never the page's: a test window says so (TEST).
   win.on("page-title-updated", (e) => { e.preventDefault(); win.setTitle(TEST ? "Switchyard (test)" : "Switchyard"); });

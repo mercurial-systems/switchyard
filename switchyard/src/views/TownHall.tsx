@@ -7,6 +7,7 @@ import { useSnapshot } from "../lib/store";
 import { CompanyGoals } from "./ceo-goals";
 import { Channel, MessageRow, plural } from "./ceo-kit";
 import { DirectiveForm, DirectiveList } from "./ceo-levers";
+import { MOD_ENTER } from "../os";
 
 export default function TownHall() {
   const s = useSnapshot(); const [dept, setDept] = useState("");
@@ -32,7 +33,7 @@ export default function TownHall() {
             : <Empty>{allReports ? "No report from this department yet." : <span>No executive has reported yet. Executives report with <code style={{ whiteSpace: "nowrap" }}>switchyard say townhall "…" --report</code>.</span>}</Empty>}
         </Panel>
         <Panel title="Town Hall channel" right={<span>everyone reads this</span>}>
-          <Channel channel="townhall" filter={(m) => m.kind !== "report"} empty="Nobody has posted here yet." placeholder="Write to the whole company as the founder… (⌘↵ posts)" />
+          <Channel channel="townhall" filter={(m) => m.kind !== "report"} empty="Nobody has posted here yet." placeholder={`Write to the whole company as the founder… (${MOD_ENTER} posts)`} />
         </Panel>
       </div>
     </div>

@@ -8,6 +8,7 @@ import { navigate, openTask } from "../lib/routes";
 import { PRESENCE_LABEL, PRESENCE_STATUS, SEVERITY_STATUS, agentById, channelMessages, nameOf, presenceOf, taskById } from "../lib/select";
 import { append, useSnapshot } from "../lib/store";
 import type { Blocker, Decision, Deliverable, Message, Refs, Snapshot, Status, Task, TaskStatus } from "../lib/types";
+import { MOD_ENTER } from "../os";
 
 
 // ------------------------------------------------------------------ inline errors
@@ -129,7 +130,7 @@ export function Thread({ channel, refs, tasks, max = 60, empty = "No messages ye
   return <div className="col" data-sy-id="thread" data-channel={channel}>
     {all.length > shown.length && <button className="small ghost" style={{ alignSelf: "flex-start" }} onClick={() => setMore(true)}>show {all.length - shown.length} older</button>}
     {shown.length ? <div>{shown.map((m) => <Msg key={m.id} m={m} s={s} />)}</div> : <Empty>{empty}</Empty>}
-    <TextArea rows={3} value={text} placeholder="Write as the founder. @id mentions an agent. ⌘↵ posts." onChange={(e) => setText(e.target.value)}
+    <TextArea rows={3} value={text} placeholder={`Write as the founder. @id mentions an agent. ${MOD_ENTER} posts.`} onChange={(e) => setText(e.target.value)}
       onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void post().catch(() => {}); } }} />
     <div className="row">
       {tasks && <select value={ref} onChange={(e) => setRef(e.target.value)} style={{ maxWidth: 320 }} title="attach a task reference">

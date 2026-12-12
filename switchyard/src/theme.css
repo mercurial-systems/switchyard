@@ -37,6 +37,8 @@
  * Viewport units are not scaled by zoom, so the vh in use are divided back by --z. The Workbench is a native view
  * placed from getBoundingClientRect (window pixels), so it lines up without a change. */
 :root { --z: 1; }
+/* The width of the system's window buttons when they sit over the app (Windows): 0 everywhere else. */
+:root { --wco: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
 @media (min-width: 1024px) { :root { --z: 0.78; } html { zoom: var(--z); } }
 @layer utilities {
   .top-\[18vh\] { top: calc(18vh / var(--z)); }

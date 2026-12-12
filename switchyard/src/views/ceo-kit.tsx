@@ -9,6 +9,7 @@ import { SEVERITY_STATUS, agentById, channelMessages, deptById, nameOf, presence
 import { append, useSnapshot } from "../lib/store";
 import { Err, TaskPill as KitTaskPill } from "./task-kit";
 import type { Deliverable, Link, Message, Severity, Snapshot, TaskStatus } from "../lib/types";
+import { MOD_ENTER } from "../os";
 
 
 // ------------------------------------------------------------------ writes
@@ -153,7 +154,7 @@ export function Channel({ channel, filter, empty, placeholder }: { channel: stri
   return <div className="col gap-m" data-sy-id="thread" data-channel={channel}>
     {msgs.length ? <div className="vb-feed" ref={box}>{msgs.map((m) => <MessageRow key={m.id} m={m} />)}</div> : <div className="empty">{empty}</div>}
     <div className="col">
-      <TextArea rows={2} placeholder={placeholder ?? "Write as the founder… (⌘↵ posts; @id mentions an agent)"} value={text} onChange={(e) => setText(e.target.value)}
+      <TextArea rows={2} placeholder={placeholder ?? `Write as the founder… (${MOD_ENTER} posts; @id mentions an agent)`} value={text} onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && text.trim()) { e.preventDefault(); void post().catch(() => {}); } }} />
       <div className="row"><Button tier="primary" icon="message" disabled={!text.trim()} onClick={post}>Post as the founder</Button></div>
       <ErrLine err={err} />
