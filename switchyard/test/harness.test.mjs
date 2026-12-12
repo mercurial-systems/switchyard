@@ -295,7 +295,7 @@ test('engine environment, home and machine config', () => {
   const fence = /^protected_read_paths = (\[.*\])$/m.exec(toml)?.[1];
   assert.ok(fence, 'protected_read_paths is written');
   const paths = JSON.parse(fence);
-  for (const p of ['~/.ssh', '~/.aws', '~/.claude*', '~/.codex', '~/Library/Keychains', `${CODE_ROOT}/**/*.key`, `${CODE_ROOT}/**/.env*`, `${CODE_ROOT}/**/*keypair*.json`]) assert.ok(paths.includes(p), `fenced: ${p}`);
+  for (const p of ['~/.ssh', '~/.aws', '~/.claude*', '~/.codex', '~/Library/Keychains', ...[`${CODE_ROOT}/**/*.key`, `${CODE_ROOT}/**/.env*`, `${CODE_ROOT}/**/*keypair*.json`].map((x) => H.fencePath(x))]) assert.ok(paths.includes(p), `fenced: ${p}`);
   assert.match(toml, /Codex sessions are not fenced/);
   const f = join(s.home, 'harness.json');
   writeFileSync(f, JSON.stringify({ engine: '/bin/sh', codex: 'off' }));
@@ -581,4 +581,18 @@ test('model rule: never Fable, coding on Opus 5.5 only, Sonnet 5.5 for non-codin
     assert.equal(H.planPaused(u(95, 20), 'claude'), null);
     assert.match(H.planPaused(u(95, 90), 'claude'), /both Claude subscriptions/);
   } finally { if (two === undefined) delete process.env.SWITCHYARD_CLAUDE_2_DIR; else process.env.SWITCHYARD_CLAUDE_2_DIR = two; }
+});
+
+test('read-fence paths are written the way the engine accepts them on every platform', async () => {
+  const { fencePath, machineConfig } = await import('../core/harness.mjs');
+  assert.equal(fencePath('C:\\Users\\sam\\Documents\\code/**/*.key', 'C:\\Users\\sam'), '~/Documents/code/**/*.key');
+  assert.equal(fencePath('/Users/sam/code/**/.env*', '/Users/sam'), '~/code/**/.env*');
+  assert.equal(fencePath('/srv/code/**/*.key', '/home/sam'), '/srv/code/**/*.key');
+  assert.equal(fencePath('D:\\code\\**\\*.key', 'C:\\Users\\sam'), null);
+  assert.equal(fencePath('~/.ssh', 'C:\\Users\\sam'), '~/.ssh');
+  const toml = machineConfig({ codexBin: 'codex', readFence: ['C:\\x\\y', '~/.ssh', '/a/b'] });
+  const line = toml.split('\n').find((l) => l.startsWith('protected_read_paths'));
+  for (const m of line.matchAll(/"([^"]+)"/g)) assert.match(m[1], /^(?:\/|~\/)[^\\]+$/);
+  const pp = toml.split('\n').find((l) => l.startsWith('protected_paths'));
+  assert.ok(!pp.includes('\\'));
 });

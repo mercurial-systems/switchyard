@@ -91,10 +91,18 @@ export const IDENTITY = { name: 'Switchyard', prompt: 'You are an agent working 
  * enforces it ([permissions] protected_read_paths, machine config only), expanding `~/` and the patterns when it starts.
  * The same paths the claude-cli runner denied (runtime.mjs secretReadDeny), plus the person's credential folders.
  */
+/** A path as the engine's read fence takes it: forward slashes, and `~/...` when it is inside the home folder. The
+ * engine accepts only paths that start with `/` or `~/`, so a Windows path outside the home folder (null) is left out. */
+export function fencePath(p, home = homedir()) {
+  const s = String(p).replace(/\\/g, '/'), h = String(home).replace(/\\/g, '/').replace(/\/+$/, '');
+  if (s.startsWith('~/')) return s;
+  if (h && (s === h || s.startsWith(h + '/'))) return '~' + s.slice(h.length);
+  return s.startsWith('/') ? s : null;
+}
 export const READ_FENCE = [
-  ...['**/*.key', '**/.env*', '**/*keypair*.json'].map((p) => `${CODE_ROOT}/${p}`),
+  ...['**/*.key', '**/.env*', '**/*keypair*.json'].map((p) => fencePath(`${CODE_ROOT}/${p}`)),
   '~/.ssh', '~/.aws', '~/.claude*', '~/.codex', '~/Library/Keychains',
-];
+].filter(Boolean);
 
 /**
  * The engine tools a Switchyard session is offered, by run profile (sent once, in the binding; the engine always adds the
@@ -130,7 +138,7 @@ export function machineConfig({ codexBin, protectedPaths = [], readFence = READ_
     `protected_paths = [${[...new Set([CODE_ROOT, ...protectedPaths].map((p) => String(p).replace(/\\/g, '/')))].map(q).join(', ')}]`,
     '# Key material no Claude-path session reads (file tools and shell). Codex sessions are not fenced: their reads run in',
     '# Codex\'s own sandbox, which does not take this list.',
-    `protected_read_paths = [${[...new Set(readFence)].map(q).join(', ')}]`, '',
+    `protected_read_paths = [${[...new Set(readFence.map((p) => fencePath(p)).filter(Boolean))].map(q).join(', ')}]`, '',
     '[harnesses.codex_cli]', ...(codexBin ? [`command = ${q(codexBin)}`, 'args = ["app-server"]'] : ['enabled = false']), '',
     '# The Claude sign-ins (pooled when there are two); Opus 5.5 + Sonnet 5.5 only, never Fable (modelPolicy.mjs).',
     claudeProvidersToml(accounts, q),
@@ -208,7 +216,7 @@ export function createEngine({ home, switchyardHome, bins, protectedPaths = [], 
   const env = { ...engineEnv({ home, switchyardHome }), ...extraEnv };
   // The company folder's own protected folders are always written, whatever the caller adds.
   const guarded = [...new Set([...protectedPathsFor({ home: switchyardHome }), ...protectedPaths])];
-  const cli = (cmd, timeoutMs) => new Promise((ok) => execFile(bins.engine, [cmd], { cwd: home, env, timeout: timeoutMs }, (err, out, er) => ok({ ok: !err, out: clip(`${out}${er}`, 600) })));
+  const cli = (cmd, timeoutMs) => new Promise((ok) => execFile(bins.engine, [cmd], { cwd: home, env, timeout: timeoutMs }, (err, out, er) => ok({ ok: !err, out: clip(`${out}${er}`.replace(/-EncodedCommand \S+/g, '-EncodedCommand (script)'), 900) })));
   async function healthy() {
     if (!existsSync(paths.socket)) return false;
     try { const r = await api.request('GET', '/v0/health', undefined, { timeoutMs: 3000 }); return r.status === 200 && r.body?.ready === true; } catch { return false; }
