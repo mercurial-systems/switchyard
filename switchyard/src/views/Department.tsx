@@ -10,7 +10,9 @@ import { authorityOf } from "../lib/work";
 import type { Agent, Department as Dept, Snapshot } from "../lib/types";
 import { QueueItems, StartFixing } from "./dept-fix";
 import TaskBoard from "./dept-tasks";
-import { BlockerCard, DeliverableCard, Err, FileDoc, Person, PresenceMark, Progress, TaskLine, TaskLink, Thread, Who, useAct, write } from "./task-kit";
+import OrgChart from "./dept-org";
+import "./dept.css";
+import { BlockerCard, DeliverableCard, Err, FileDoc, Person, PresenceMark, Progress, Sec, TaskLine, TaskLink, Thread, Who, openTarget, useAct, write } from "./task-kit";
 
 const HEALTH_WORD = { go: "GREEN", caution: "AMBER", nogo: "RED", unknown: "—", hold: "HOLD" } as const;
 
@@ -38,7 +40,7 @@ export default function Department({ id, tab }: { id: string; tab?: string }) {
     {active === "tasks" && <TaskBoard s={s} dept={dept} />}
     {active === "conversations" && <Conversations s={s} dept={dept} />}
     {active === "resources" && <Resources s={s} dept={dept} />}
-    {active === "deliverables" && <Deliverables s={s} deliverables={deliverables} />}
+    {active === "deliverables" && <Deliverables s={s} deliverables={deliverables} dept={dept} />}
   </div>;
 }
 
@@ -48,20 +50,20 @@ function AuthorityBadge({ s, id }: { s: Snapshot; id: string }) {
   const auto = authorityOf(s.settings, id) === "autonomous";
   const paused = s.settings.autonomyPaused;
   const title = auto
-    ? `Autonomous: this department decides and acts to the final deliverable without waiting for the founder; runs take the full-access profile.${paused ? " Stopped now: every session is stopped (top bar)." : ""}`
-    : `Supervised: decisions and blockers come to the founder as usual; runs stay sandboxed.${paused ? " Stopped now: every session is stopped (top bar)." : ""}`;
-  return <span title={title}><Pill s={paused ? "nogo" : auto ? "data" : undefined}>{auto ? "Autonomous" : "Supervised"}{paused ? " · stopped" : ""}</Pill></span>;
+    ? `Autonomous: this department decides and acts to the final deliverable without waiting for you: agents clear their own obstacles, and only payments, personal information, private keys, and authority & upgrades come to you for review.${paused ? " Stopped now: every session is stopped (top bar)." : ""}`
+    : `Supervised: decisions and review items come to the founder as usual; runs stay sandboxed.${paused ? " Stopped now: every session is stopped (top bar)." : ""}`;
+  return <span title={title}><Pill s={auto ? "data" : undefined}>{auto ? "Autonomous" : "Supervised"}</Pill></span>;
 }
 
 /** core's verdict in words (store.mjs health()): red = an open S1 item; amber = open blockers, blocked tasks or a decision waiting on the founder. */
 function healthWhy(s: Snapshot, id: string, st: DeptStats): string {
-  if (st.health === "nogo") return "Red: an open S1 blocker or decision";
+  if (st.health === "nogo") return "Red: an open S1 review or decision";
   if (st.health === "caution") {
-    const why = [st.openBlockers && `${st.openBlockers} open blocker${st.openBlockers > 1 ? "s" : ""}`, st.blockedTasks && `${st.blockedTasks} blocked task${st.blockedTasks > 1 ? "s" : ""}`,
+    const why = [st.openBlockers && `${st.openBlockers} in review`, st.blockedTasks && `${st.blockedTasks} task${st.blockedTasks > 1 ? "s" : ""} in review`,
       s.decisions.some((q) => q.status === "open" && q.department === id && q.routedTo === s.founderId) && "a decision waiting on the founder"].filter(Boolean);
     return `Amber: ${why.join(", ") || "open items"}`;
   }
-  return st.quiet ? "Green: nothing open and nobody working" : "Green: no blockers, no blocked tasks, nothing waiting on the founder";
+  return st.quiet ? "Green: nothing open and nobody working" : "Green: nothing in review, nothing waiting on the founder";
 }
 
 function Header({ s, dept, st }: { s: Snapshot; dept: Dept; st: DeptStats }) {
@@ -75,7 +77,7 @@ function Header({ s, dept, st }: { s: Snapshot; dept: Dept; st: DeptStats }) {
         <div className="row" style={{ gap: "var(--s4)" }}>
           <div style={{ minWidth: 220, maxWidth: 320 }}>{st.executive
             ? <Person id={st.executive.id} s={s} sub={`${st.executive.title} · reports to the founder`} />
-            : <Person id={s.founderId} s={s} sub={`Led by the founder · ${directReports(s, s.founderId).filter((a) => a.department === dept.id).length} managers report to the founder`} />}</div>
+            : <Person id={s.founderId} s={s} sub={`Led by you · ${directReports(s, s.founderId).filter((a) => a.department === dept.id).length} managers report to you`} />}</div>
           <div className="va-sub ellipsis" style={{ flex: 1, minWidth: 0 }} title={report?.text}>{report
             ? <>Latest report <Time ts={report.ts} />: <span style={{ color: "var(--fg-1)" }}>{(report.text.split("\n").find((l) => /^health:/i.test(l.trim())) ?? report.text.split("\n").find((l) => l.trim()) ?? "").trim()}</span></>
             : "No executive report yet."}</div>
@@ -89,7 +91,7 @@ function Header({ s, dept, st }: { s: Snapshot; dept: Dept; st: DeptStats }) {
       </div>
       <div className="va-stats">
         {stat(st.agents.length, "agents")}{stat(st.presence.working, "working")}{stat(st.openTasks, "open tasks")}{stat(st.unassigned, "unassigned", "c-caution")}
-        {stat(st.blockedTasks, "blocked", "c-nogo")}{stat(st.openBlockers, "blockers", "c-caution")}{stat(st.openDecisions, "decisions", "c-caution")}{stat(st.pendingReviews, "in review", "c-hold")}
+        {stat(st.blockedTasks, "tasks in review", "c-caution")}{stat(st.openBlockers, "review items", "c-caution")}{stat(st.openDecisions, "decisions", "c-caution")}{stat(st.pendingReviews, "awaiting sign-off", "c-hold")}
       </div>
     </div>
   </Panel>;
@@ -100,27 +102,7 @@ function Member({ a, s, size }: { a: Agent; s: Snapshot; size?: number }) {
   const task = s.presence[a.id]?.taskId;
   return <Person id={a.id} s={s} size={size} right={<span className="row nowrap gap-s" style={{ flex: "none" }}>{task && <TaskLink id={task} s={s} />}<PresenceMark s={s} id={a.id} /></span>} />;
 }
-function Team({ s, dept }: { s: Snapshot; dept: Dept }) {
-  const agents = deptAgents(s, dept.id); const here = new Set(agents.map((a) => a.id));
-  const exec = dept.executive !== s.founderId ? agentById(s, dept.executive) ?? null : null;
-  const managers = (exec ? directReports(s, exec.id) : agents.filter((a) => a.reportsTo === s.founderId)).filter((a) => here.has(a.id));
-  const placed = new Set([exec?.id, ...managers.flatMap((m) => [m.id, ...directReports(s, m.id).map((e) => e.id)])]);
-  const others = agents.filter((a) => !placed.has(a.id));
-  if (!agents.length) return <Empty>No agents in this department yet (org/roster.json).</Empty>;
-  return <div className="col gap-m">
-    <Panel title={exec ? "Executive" : "Leader"} className="tight">
-      <div style={{ maxWidth: 560 }}>{exec ? <Member a={exec} s={s} size={34} /> : <Person id={s.founderId} s={s} size={34} sub={`Founder · leads ${dept.name} directly; its managers report to the founder`} />}</div>
-    </Panel>
-    <div className="grid g3 start">
-      {managers.map((m) => { const team = directReports(s, m.id).filter((e) => here.has(e.id)); const busy = [m, ...team].filter((x) => s.presence[x.id]?.state === "working").length;
-        return <Panel key={m.id} title="Manager" right={`${team.length} reports${busy ? ` · ${busy} working` : ""}`} className="tight">
-          <Member a={m} s={s} size={30} />
-          {team.length > 0 && <div style={{ borderTop: "1px solid var(--hair)", marginTop: 6, paddingTop: 4 }}>{team.map((e) => <Member key={e.id} a={e} s={s} size={24} />)}</div>}
-        </Panel>; })}
-    </div>
-    {others.length > 0 && <Panel title="Outside the reporting tree" className="tight">{others.map((a) => <Member key={a.id} a={a} s={s} />)}</Panel>}
-  </div>;
-}
+function Team({ s, dept }: { s: Snapshot; dept: Dept }) { return <OrgChart s={s} dept={dept} />; }
 
 // ------------------------------------------------------------------ goals
 function Goals({ s, dept }: { s: Snapshot; dept: Dept }) {
@@ -136,14 +118,14 @@ function Goals({ s, dept }: { s: Snapshot; dept: Dept }) {
         const own = s.tasks.filter((t) => t.goalId === g.id);
         const parent = g.parentId ? s.goals.find((x) => x.id === g.parentId) : null;
         return <div key={g.id} className="item" style={{ flexDirection: "column", gap: 6 }}>
-          <div className="row nowrap" style={{ width: "100%" }}><b className="ellipsis" style={{ color: "var(--fg)", fontWeight: 600 }}>{g.title}</b><span className="right mono dim">{g.id}</span></div>
-          <div className="va-meta"><span>{g.level}</span><span>·</span><span>{g.status}</span><span>·</span><span>owner <Who id={g.ownerId} s={s} /></span></div>
+          <div className="row nowrap" style={{ width: "100%" }}><b className="ellipsis" style={{ color: "var(--fg)", fontWeight: 600 }}>{g.title}</b><span className="right"><Pill s={g.status === "active" ? "data" : undefined}>{g.status}</Pill></span></div>
+          <div className="va-meta"><span>Owner <Who id={g.ownerId} s={s} /></span></div>
           {parent && <div className="va-sub">Serves the company goal “{parent.title}”</div>}
           <p className="va-text">{g.outcome}</p>
-          <div className="row nowrap" style={{ width: "100%" }}><div style={{ flex: 1 }}><Progress pct={pct} /></div><span className="mono tiny muted">{tasks.done}/{tasks.total} tasks done{tasks.blocked ? ` · ${tasks.blocked} blocked` : ""}</span></div>
+          <div className="row nowrap" style={{ width: "100%" }}><div style={{ flex: 1 }}><Progress pct={pct} /></div><span className="mono tiny muted">{tasks.done}/{tasks.total} tasks done{tasks.blocked ? ` · ${tasks.blocked} in review` : ""}</span></div>
           {g.successCriteria.length > 0 && <ul className="small" style={{ margin: 0, color: "var(--fg-1)" }}>{g.successCriteria.map((c, i) => <li key={i}>{c}</li>)}</ul>}
           {own.length > 0 && <div style={{ width: "100%" }}>{own.map((t) => <TaskLine key={t.id} t={t} s={s} />)}</div>}
-        </div>; })}</div> : <Empty>No department objectives yet. The executive sets them with switchyard goal create --level department.</Empty>}
+        </div>; })}</div> : <NewObjective s={s} dept={dept} />}
     </Panel>
     <div className="col">
       <Panel title="Company goals served">
@@ -151,10 +133,10 @@ function Goals({ s, dept }: { s: Snapshot; dept: Dept }) {
           return <div key={g.id} className="col gap-s" style={{ padding: "4px 0" }}>
             <b style={{ color: "var(--fg)", fontWeight: 600 }}>{g.title}</b><p className="va-text small">{g.outcome}</p>
             <div className="row nowrap"><div style={{ flex: 1 }}><Progress pct={r.pct} /></div><span className="mono tiny muted">{r.pct == null ? "no tasks" : `${r.pct}%`}</span></div>
-          </div>; })}</div> : <Empty>No objective here links to a company goal yet.</Empty>}
+          </div>; })}</div> : <Empty>None of this department's objectives serves a company goal yet. Set a company goal in Town Hall and the executive links objectives to it.</Empty>}
       </Panel>
       <Panel title="Direction from the founder" right={`${directives.length}`}>
-        {directives.length ? <div className="list">{directives.map((x) => <div key={x.id} className="col gap-s"><p className="va-text">{x.text}</p><span className="va-sub"><Time ts={x.ts} /> · {x.departments.length ? x.departments.map((d) => deptById(s, d)?.name ?? d).join(", ") : "all departments"}</span></div>)}</div> : <Empty>No directives for this department.</Empty>}
+        {directives.length ? <div className="list">{directives.map((x) => <div key={x.id} className="col gap-s"><p className="va-text">{x.text}</p><span className="va-sub"><Time ts={x.ts} /> · {x.departments.length ? x.departments.map((d) => deptById(s, d)?.name ?? d).join(", ") : "all departments"}</span></div>)}</div> : <Empty>No direction for this department yet. Directives you issue in Town Hall show here.</Empty>}
       </Panel>
     </div>
   </div>;
@@ -166,7 +148,7 @@ function Conversations({ s, dept }: { s: Snapshot; dept: Dept }) {
   const threads = tasks.map((t) => ({ t, msgs: channelMessages(s, `task:${t.id}`) })).filter((x) => x.msgs.length)
     .sort((a, b) => b.msgs[b.msgs.length - 1].seq - a.msgs[a.msgs.length - 1].seq).slice(0, 16);
   return <div className="grid g32 start">
-    <Panel title={<>Department channel <span className="mono" style={{ textTransform: "none", letterSpacing: 0 }}>dept:{dept.id}</span></>}>
+    <Panel title={`${dept.name} channel`}>
       <Thread key={dept.id} channel={`dept:${dept.id}`} tasks={tasks.filter(isOpenTask)} empty="Nobody has posted in this department yet." />
     </Panel>
     <Panel title="Recent task threads" right={`${threads.length}`}>
@@ -174,7 +156,7 @@ function Conversations({ s, dept }: { s: Snapshot; dept: Dept }) {
         return <div key={t.id} className="item clickable" style={{ flexDirection: "column", gap: 4 }} onClick={() => openTask(t.id)}>
           <div className="row nowrap" style={{ width: "100%" }}><span className="ellipsis" style={{ color: "var(--fg)", fontWeight: 500 }}>{t.title}</span><span className="right mono tiny muted">{msgs.length}</span></div>
           <div className="va-sub ellipsis" style={{ width: "100%" }}><b style={{ color: "var(--fg-1)", fontWeight: 500 }}>{nameOf(s, m.actor)}</b> <Time ts={m.ts} />: {m.text.replace(/\s+/g, " ")}</div>
-        </div>; })}</div> : <Empty>No task has a thread yet.</Empty>}
+        </div>; })}</div> : <Empty>No task here has a conversation yet.</Empty>}
     </Panel>
   </div>;
 }
@@ -193,24 +175,24 @@ function Resources({ s, dept }: { s: Snapshot; dept: Dept }) {
   const requests = s.blockers.filter((b) => b.status === "open" && (b.kind === "resource" || b.kind === "access") && deptOfItem(s, b) === dept.id);
   const grants = agents.flatMap((a) => (s.access[a.id] ?? []).map((g) => ({ a, g })));
   const path = `${dept.dir}/DEPARTMENT.md`;
-  return <div className="grid g32 start">
-    <div className="col">
-      <Panel title="Department resources and assets" right={<button className="small ghost" onClick={() => navigate({ name: "library", path })}>open DEPARTMENT.md</button>}>
-        <FileDoc path={path} pick={/asset|resource/i} missing={<>The charter is not written yet: <span className="mono">{path}</span></>} />
-      </Panel>
-      <Panel title="Each role's RESOURCES.md" right={`${agents.length} roles`}>
+  return <div className="col">
+    <Panel className="dept-doc" title="Resources and assets" right={<button className="small ghost" onClick={() => navigate({ name: "library", path })}>Open the charter</button>}>
+      <FileDoc path={path} pick={/asset|resource/i} missing={<>{dept.name} has not written its charter yet.</>} />
+    </Panel>
+    <div className="grid g32 start">
+      <Panel title="Each role's resources" right={`${agents.length} roles`}>
         {agents.length ? agents.map((a) => <RoleResources key={a.id} a={a} s={s} />) : <Empty>No agents yet.</Empty>}
       </Panel>
-    </div>
-    <div className="col">
-      <Panel title="Open resource and access requests" right={`${requests.length}`} status={requests.length ? "caution" : undefined}>
-        {requests.length ? <div className="list">{requests.map((b) => <BlockerCard key={b.id} b={b} s={s} />)}</div> : <Empty>Nobody is waiting on a resource or access.</Empty>}
-      </Panel>
-      <Panel title="Access grants" right={`${grants.length}`}>
-        {grants.length ? <div className="list">{grants.map(({ a, g }) => <GrantRow key={`${a.id}:${g.scope}`} a={a} g={g} s={s} />)}</div>
-          : <Empty>Everyone here is read-only on company code (the default).</Empty>}
-        <Grant agents={agents} />
-      </Panel>
+      <div className="col">
+        <Panel title="Open resource and access requests" right={`${requests.length}`} status={requests.length ? "caution" : undefined}>
+          {requests.length ? <div className="list">{requests.map((b) => <BlockerCard key={b.id} b={b} s={s} />)}</div> : <Empty>Nobody is waiting on a resource or access.</Empty>}
+        </Panel>
+        <Panel title="Access grants" right={`${grants.length}`}>
+          {grants.length ? <div className="list">{grants.map(({ a, g }) => <GrantRow key={`${a.id}:${g.scope}`} a={a} g={g} s={s} />)}</div>
+            : <Empty>Everyone here is read-only on company code (the default).</Empty>}
+          <Grant agents={agents} />
+        </Panel>
+      </div>
     </div>
   </div>;
 }
@@ -240,11 +222,46 @@ function Grant({ agents }: { agents: Agent[] }) {
 }
 
 // ------------------------------------------------------------------ deliverables
-function Deliverables({ s, deliverables }: { s: Snapshot; deliverables: Snapshot["deliverables"] }) {
+function Deliverables({ s, deliverables, dept }: { s: Snapshot; deliverables: Snapshot["deliverables"]; dept: Dept }) {
   const waiting = deliverables.filter((d) => d.status === "submitted").reverse(); const done = deliverables.filter((d) => d.status !== "submitted").reverse();
-  if (!deliverables.length) return <Empty>No deliverables yet. Agents submit them with switchyard deliver.</Empty>;
+  if (!deliverables.length) return <NoDeliverables s={s} dept={dept} />;
   return <div className="grid g2 start">
     <Panel title="Awaiting review" right={`${waiting.length}`} status={waiting.length ? "hold" : undefined}>{waiting.length ? <div className="list">{waiting.map((d) => <DeliverableCard key={d.id} d={d} s={s} showTask />)}</div> : <Empty>Nothing waiting.</Empty>}</Panel>
     <Panel title="Reviewed" right={`${done.length}`}>{done.length ? <div className="list">{done.map((d) => <DeliverableCard key={d.id} d={d} s={s} showTask />)}</div> : <Empty>Nothing reviewed yet.</Empty>}</Panel>
+  </div>;
+}
+
+/** Nothing submitted yet: say what lands here, and show what the department finished lately instead of a blank tab. */
+function NoDeliverables({ s, dept }: { s: Snapshot; dept: Dept }) {
+  const done = s.tasks.filter((t) => t.department === dept.id && t.status === "done").sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 6);
+  return <div className="grid g32 start">
+    <Panel title="Deliverables">
+      <div className="dept-empty">
+        <b>Nothing submitted for review yet</b>
+        <p>When someone in {dept.name} finishes a task with a file, report or link, it lands here. Its reviewer approves it or asks for changes, and every change request becomes a lesson in company memory.</p>
+      </div>
+    </Panel>
+    <Panel title="Finished lately" right={`${done.length}`}>
+      {done.length ? <div>{done.map((t) => <TaskLine key={t.id} t={t} s={s} />)}</div> : <Empty>Nothing finished here yet.</Empty>}
+    </Panel>
+  </div>;
+}
+
+/** No objectives yet: the founder can set the first one here (the executive breaks it into tasks). */
+function NewObjective({ s, dept }: { s: Snapshot; dept: Dept }) {
+  const [title, setTitle] = useState(""); const [outcome, setOutcome] = useState(""); const { err, run } = useAct();
+  const exec = dept.executive && dept.executive !== s.founderId ? agentById(s, dept.executive) : null;
+  const company = s.goals.filter((g) => g.level === "company" && g.status === "active");
+  const [parent, setParent] = useState("");
+  return <div className="dept-empty">
+    <b>No objectives yet</b>
+    <p>{exec ? `${exec.name} sets ${dept.name}'s objectives and turns them into tasks.` : `You lead ${dept.name}: its objectives are yours to set.`} You can set the first one here.</p>
+    <div className="dept-form">
+      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`What ${dept.name} commits to, in one line`} />
+      <input value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="What is true when it is done (optional)" />
+      {company.length > 0 && <Select value={parent} onChange={setParent} options={[{ value: "", label: "Serves no company goal" }, ...company.map((g) => ({ value: g.id, label: `Serves: ${g.title}` }))]} />}
+      <div className="row"><Err err={err} /><span className="right" />
+        <Button tier="write" disabled={!title.trim()} onClick={run(async () => { await write("goal.created", { title: title.trim(), outcome: outcome.trim() || title.trim(), level: "department", departments: [dept.id], successCriteria: [], ...(exec ? { ownerId: exec.id } : {}), ...(parent ? { parentId: parent } : {}) }); setTitle(""); setOutcome(""); })}>Set objective</Button></div>
+    </div>
   </div>;
 }

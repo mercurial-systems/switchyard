@@ -240,7 +240,7 @@ function AgentCard({ cmds, s }: { cmds: { id: string; steps: AtlasStep[]; agent:
   const last = cmds[cmds.length - 1];
   return <section className="atl-card atl-agents">
     <header><b>Agent commands</b><span className="atl-badge">{cmds.length}</span></header>
-    <div className="atl-note">{last ? `Last: ${last.agent === s.founderId ? s.roster.ceo.name : s.roster.agents.find((a) => a.id === last.agent)?.name ?? last.agent} · ${last.steps.map((x) => x.type).join(" → ")}` : "No agent has driven the board yet."}</div>
-    <div className="atl-foot">switchyard atlas focus &lt;node&gt; [label] · switchyard atlas show '&lt;steps json&gt;' · any touch hands the camera back</div>
+    <div className="atl-note">{last ? `Last: ${last.agent === s.founderId ? s.roster.ceo.name : s.roster.agents.find((a) => a.id === last.agent)?.name ?? last.agent} · ${last.steps.map((x) => x.type).join(" → ")}` : "Agents can turn the camera to show you something here. Nothing shown yet."}</div>
+    <div className="atl-foot">Drag, scroll or click anywhere to take the camera back.</div>
   </section>;
 }

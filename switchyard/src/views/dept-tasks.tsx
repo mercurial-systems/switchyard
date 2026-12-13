@@ -33,7 +33,7 @@ export default function TaskBoard({ s, dept }: { s: Snapshot; dept: Department }
           <h4>{TASK_STATUS[st].label}<span className="n">{col.length}</span></h4>
           {col.slice(0, col.length - more).map((t) => <Card key={t.id} t={t} s={s} />)}
           {more > 0 && <button className="small ghost" onClick={() => setAllDone(true)}>show {more} more</button>}
-          {!col.length && <span className="tiny dim" style={{ padding: "4px 2px" }}>none</span>}
+          {!col.length && <div className="dept-col-empty">Nothing here</div>}
         </div>;
       })}
     </div>
@@ -49,7 +49,7 @@ function Card({ t, s }: { t: Task; s: Snapshot }) {
     <div className="va-meta">
       {t.ownerId ? <><Avatar name={nameOf(s, t.ownerId)} size={16} /><span className="ellipsis" style={{ color: "var(--fg-1)", maxWidth: "100%" }}>{nameOf(s, t.ownerId)}</span></> : <span className="c-caution">unassigned</span>}
     </div>
-    {(blockers || t.deliverableIds.length || t.collaborators.length) ? <div className="va-meta">{open(blockers, blockers > 1 ? "blockers" : "blocker")}{open(t.deliverableIds.length, t.deliverableIds.length > 1 ? "deliverables" : "deliverable")}{open(t.collaborators.length, t.collaborators.length > 1 ? "collaborators" : "collaborator")}</div> : null}
+    {(blockers || t.deliverableIds.length || t.collaborators.length) ? <div className="va-meta">{open(blockers, "in review")}{open(t.deliverableIds.length, t.deliverableIds.length > 1 ? "deliverables" : "deliverable")}{open(t.collaborators.length, t.collaborators.length > 1 ? "collaborators" : "collaborator")}</div> : null}
   </div>;
 }
 

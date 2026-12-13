@@ -32,7 +32,7 @@ export const FIRST_STARTERS = [
 export const STARTERS = [
   "What should I start first, and in what order?",
   "Which tasks really depend on each other? Propose the dependencies.",
-  "Which of my decisions unblock the most work?",
+  "Which of my decisions free up the most work?",
   "Where are the run limits holding us back?",
 ];
 
@@ -69,7 +69,7 @@ export function AssistantPanel() {
     {plan && <PlanStrip p={plan} />}
     <div className="asst-log">
       {!msgs.length && !v?.busy && <div className="col gap-s">
-        <span className="muted small">Ask about anything you manage: decisions, blockers, your inbox, and how to deploy the workforce. Proposed moves show as cards; nothing changes until you apply one.</span>
+        <span className="muted small">Ask about anything you manage: decisions, review items, your inbox, and how to deploy the workforce. Proposed moves show as cards; nothing changes until you apply one.</span>
         <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>{STARTERS.map((q) => <button key={q} className="ghost" onClick={() => void send(q)}>{q}</button>)}</div>
       </div>}
       {msgs.map((m) => <Message key={m.id} m={m} />)}
@@ -160,9 +160,9 @@ export function PlanStrip({ p }: { p: Plan }) {
   const cell = (n: number | string, l: string, title: string, warn = false) => <div className="asst-stat" title={title}><b className={warn ? "c-nogo" : ""}>{n}</b><span>{l}</span></div>;
   return <div className="col gap-s">
     <div className="asst-stats">
-      {cell(p.ready.length, "ready now", "open tasks with an owner, no blocker and every dependency done")}
+      {cell(p.ready.length, "ready now", "open tasks with an owner, nothing in review and every dependency done")}
       {cell(p.waiting.length, "waiting on others", "open tasks whose dependencies are still open")}
-      {cell(p.held.length, "held", "no owner, a blocker, in review, or already queued/running")}
+      {cell(p.held.length, "held", "no owner, in review, awaiting sign-off, or already queued/running")}
       {cell(p.steps.length, `rounds for ${tasks} tasks`, `at ${p.caps.total} runs at once and ${p.caps.perDept} per department`)}
       {cell(`${p.caps.total} · ${p.caps.perDept}`, "at once · per dept", "the run limits (Founder's Office → Levers → Runs & autonomy)")}
       {p.cycles.length > 0 && cell(p.cycles.length, "dependency loops", p.cycles.map((c) => c.join(" → ")).join("\n"), true)}

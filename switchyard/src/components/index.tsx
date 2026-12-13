@@ -72,7 +72,7 @@ export function fmtAbs(ms: number): string {
 export function Time({ ts, abs }: { ts?: string | number | null; abs?: boolean }) {
   const now = useNow(30000); const ms = toMs(ts);
   if (!Number.isFinite(ms)) return <span className="time dim">—</span>;
-  return <span className="time" title={new Date(ms).toISOString().replace(".000Z", "Z")}>{abs ? `${fmtAbs(ms)} · ` : ""}{fmtAgo(ms, now)}</span>;
+  return <span className="time" title={new Date(ms).toISOString().replace(".000Z", "Z")}>{abs ? `${fmtAbs(ms)} · ` : ""}{fmtAgo(ms, Math.max(now, Date.now()))}</span>;
 }
 
 // ------------------------------------------------------------------ atoms

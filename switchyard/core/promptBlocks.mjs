@@ -128,7 +128,7 @@ export function changesSince(snap, agent, task, run) {
       }
       case 'decision.requested': case 'blocker.raised': {
         const x = (e.type === 'decision.requested' ? q : b)(d.id);
-        if (x && (x.routedTo === agent.id || (task && (x.taskId ?? x.refs?.taskId) === task.id))) add(e, d.id, `${e.type === 'decision.requested' ? 'decision asked' : 'blocker raised'} ${d.id} by ${by(e)}: ${cut(d.title ?? d.summary, 120)}`, d.context ?? d.needs);
+        if (x && (x.routedTo === agent.id || (task && (x.taskId ?? x.refs?.taskId) === task.id))) add(e, d.id, `${e.type === 'decision.requested' ? 'decision asked' : 'sent to review'} ${d.id} by ${by(e)}: ${cut(d.title ?? d.summary, 120)}`, d.context ?? d.needs);
         break;
       }
       case 'decision.escalated': case 'blocker.escalated': {
@@ -143,7 +143,7 @@ export function changesSince(snap, agent, task, run) {
       }
       case 'blocker.resolved': {
         const x = b(d.id);
-        if (x && (x.raisedBy === agent.id || (task && x.taskId === task.id))) add(e, d.id, `${d.id} resolved by ${by(e)}: ${cut(d.resolution, 120)}`, d.resolution);
+        if (x && (x.raisedBy === agent.id || (task && x.taskId === task.id))) add(e, d.id, `${d.id} ${e.actor === "system" ? "came back to you" : "approved by " + by(e)}: ${cut(d.resolution, 120)}`, d.resolution);
         break;
       }
       case 'task.status': case 'task.assigned': case 'task.handoff': case 'task.repos': case 'task.planned':
@@ -186,7 +186,15 @@ export function appContext({ stateDir, text, budget = BRIEF_TOKENS, deps = DEPS 
 }
 
 // ---------------------------------------------------------------- the work prompt
-const blockCmd = (id) => `\`switchyard block --task ${id} --kind <access|resource|technical|decision> --summary "..." --needs "..."\``;
+const reviewCmd = (id) => `\`switchyard review request --task ${id} --review <payments|personal|keys|authority> --summary "..." --needs "..."\``;
+/** How every agent works (the standard for every agent): an owner, not a ticket-taker. */
+const OWNER_LINES = [
+  'How you work: like the best hire this company ever made. You own the outcome, not the instructions. Nobody is coming to unblock you, so you clear every obstacle yourself.',
+  '- Stuck? Find another way: another tool, another host, another approach; search the web, read the docs and the source, check the company drive and the knowledge base (`switchyard kb`), ask a teammate (`switchyard say`), test on a company machine (`switchyard fleet`). Try at least three routes before you call something impossible, and write down what you tried.',
+  '- A call to make? Make it, within your role, and note why in one line. Your manager can overrule later; waiting costs more than a reversible mistake.',
+  '- Only four things wait on a person, the founder: payments, personal information, private keys, and authority & upgrades (upgrading production, changing who controls something). For those, do everything up to the line, then ' + '`switchyard review request --review <category>`' + ' and move on to your next task; it comes back to you the moment it is approved.',
+  '- Never end a run waiting. End it with a deliverable, or with real progress recorded and the next step named.',
+];
 const decisionCmd = (id) => `\`switchyard decision request --task ${id} --title "..." --context "..." --option "..." --option "..."\``;
 const MEMORY_OUT = 'Before you stop: rewrite memory/CONTEXT.md and append a dated entry to memory/WORKLOG.md.';
 const READ_FIRST = 'Read memory/CONTEXT.md (your own notes) first; read anything else on demand (`switchyard kb`, `switchyard prior`).';
@@ -195,7 +203,7 @@ function reviewSteps(task, review) {
   return [
     `2. \`switchyard task show ${task.id}\` for the outcome and the done criteria; read every link and check of ${review.id}.`,
     '3. Judge the deliverable against each done criterion, one by one. Do not change the work yourself.',
-    `4. Verdict: \`switchyard review ${review.id} approve --note "..."\` when every criterion is met, else \`switchyard review ${review.id} changes --note "..."\` naming each point to change. If you cannot assess it (it needs access, a server or a decision), \`switchyard block --task ${task.id} --kind <kind> --summary "..." --needs "..."\`. Do not stop without one of these.`,
+    `4. Verdict: \`switchyard review ${review.id} approve --note "..."\` when every criterion is met, else \`switchyard review ${review.id} changes --note "..."\` naming each point to change. Check what you can yourself (open the links, run the checks, look at the live result); judge on that. Do not stop without a verdict.`,
   ];
 }
 
@@ -206,11 +214,11 @@ function autonomousLines(task) {
     `- Code: only in each repo's shared folder, ${WORK_ROOT}/<repo>: one per repo, never a copy per task; the Switchyard checks out ${branch} there before your run and other tasks wait while you hold it. ${repos.length
       ? `Repos: ${repos.map((r) => `${r} → ${join(WORK_ROOT, r)} (branch ${branch})`).join('; ')}.`
       : `No repo named yet: if it needs code, \`switchyard task status ${task.id} --repo <name>\` (repeat --repo, folders under ${CODE_ROOT}), then end with \`switchyard say ${task.id} "needs <repo>: next run"\`; you run again once it is checked out.`}`,
-    `- ${CODE_ROOT} stays read-only: never edit, commit, push into or \`git status\` it. Push ${branch} to \`upstream\` (never force; \`source\` cannot be pushed). Never switch, delete, rebase or reset another task's switchyard/* branch. Commit what you keep: if another task takes the folder, uncommitted work is stashed under ${branch}. Start from what is live.`,
-    `- Builds and tests: heavy builds and suites run where company/WORKBENCH.md says, when the company keeps one. Light checks: node_modules in the repo folder, npm_config_cache=${join(cache, 'npm')}, CARGO_TARGET_DIR=${join(cache, 'cargo')}/<repo>.`,
+    `- ${CODE_ROOT} stays read-only: never edit, commit, push into or \`git status\` it. Push ${branch} to \`upstream\` (never force; \`source\` cannot be pushed). Never switch, delete, rebase or reset another task's switchyard/* branch. Commit what you keep: if another task takes the folder, uncommitted work is stashed under ${branch}. Start from what is live (company/RULES.md A.1b).`,
+    `- Builds and tests: where company/WORKBENCH.md says (when it names a build machine: \`switchyard fleet-push <machine> <repo>\`, then \`switchyard fleet <machine> '<build or test>'\`). Light checks: node_modules in the repo folder, npm_config_cache=${join(cache, 'npm')}, CARGO_TARGET_DIR=${join(cache, 'cargo')}/<repo>.`,
     '- Deliver with branch and commit links; your manager reviews, your executive merges and deploys through the documented channel, production is verified, then the task is solved.',
     '- Record each privileged step as you take it: `switchyard autonomy action --kind <code|merge|deploy|server|grant|decision> --summary "..." --target "<repo@branch | unit@host | project>"`.',
-    '- Hard lines still need the founder (funds, destructive, secrets, humanAccess, outbound; see the core rules): never cross one here. Raise it with `switchyard decision request ... --hard-line <line>` (or `switchyard block ... --hard-line <line>`). Using an SSH key or a configured CLI login for your work is fine.',
+    `- Only payments, personal information, private keys, and authority & upgrades need the founder: do everything up to that line, then ${reviewCmd(task.id)} and move on. Using a configured CLI login or the company machines for your work is fine.`,
   ];
 }
 
@@ -257,9 +265,9 @@ export function workPrompt({ home, stateDir, agent, task, grants = [], note = ''
       : task ? [
         `Continue task ${task.id} ("${task.title}").`,
         ...(last ? [delta ? `Since your last run (${last.startedAt}):\n${delta}` : 'Nothing new on the record since your last run.', `Full thread: \`switchyard task show ${task.id} --since ${last.startedAt}\`.`] : [`\`switchyard task show ${task.id}\` for where it stands.`]),
-        ...(autonomous ? [`Autonomous, as before: ${(task.repos ?? []).length ? `${task.repos.join(', ')} on ${branchOf(task.id)}` : 'no repo named yet'}; hard lines stay the founder's.`] : []),
-        'Finish with `switchyard deliver`, or block / ask for a decision; then update memory/CONTEXT.md and memory/WORKLOG.md.',
-      ] : ['Continue: run `switchyard inbox` and work the most urgent item; settle each with deliver, review, decide, escalate or block.'];
+        ...(autonomous ? [`Autonomous, as before: ${(task.repos ?? []).length ? `${task.repos.join(', ')} on ${branchOf(task.id)}` : 'no repo named yet'}; only the four review categories wait on the founder.`] : []),
+        'Clear whatever is in your way yourself. Finish with `switchyard deliver` (or a review request for payments, personal info, private keys, authority & upgrades); then update memory/CONTEXT.md and memory/WORKLOG.md.',
+      ] : ['Continue: run `switchyard inbox` and work the most urgent item; settle each with deliver, review, decide or escalate.'];
     if (lessons && task && lessons.includes('raw correction on this task')) lines.push(lessons);
     if (harness && !harness.writable) lines.push('This run is read-only: put anything worth keeping in your last switchyard update.');
     return [...lines, ...tail].join('\n');
@@ -277,17 +285,18 @@ export function workPrompt({ home, stateDir, agent, task, grants = [], note = ''
     `3. Progress: \`switchyard state working --task ${task.id}\`; short updates with \`switchyard say ${task.id} "..."\`.`,
     `4. Finish: \`switchyard deliver ${task.id} --title "..." --summary "..." --link <path> --check "what ran: result"\`, ${autonomous ? 'one --link per branch, commit, deployment or file you produced' : 'one --link per file you wrote, in your role folder or your department workspace'}, so the reviewer can open it.`,
     autonomous
-      ? `5. When the task needs a hard line or a call above your role, do not guess and do not work around it: \`switchyard decision request --task ${task.id} --title "..." --context "..." --option "..." --option "..." [--hard-line <line>]\`, or ${blockCmd(task.id)}. Do not stop silently.`
-      : `5. When the task needs what this run cannot do or decide (access, a server, a change to company code, a deploy, a decision), do not guess and do not work around it: ${blockCmd(task.id)}, or ${decisionCmd(task.id)}. Do not stop silently.`,
+      ? `5. Whatever is in your way, clear it yourself (below). A call that is truly above your role: ${decisionCmd(task.id)} (your executive decides it) and keep working on what you can. Payments, personal information, private keys, authority & upgrades: ${reviewCmd(task.id)}, then move on.`
+      : `5. This department is supervised: what this run cannot do (a change to company code, a deploy), prepare fully and ask with ${decisionCmd(task.id)}; keep working on what you can. Payments, personal information, private keys, authority & upgrades: ${reviewCmd(task.id)}.`,
     `6. ${MEMORY_OUT}`,
   ] : [
     'Switchyard run without a specific task.',
     `1. ${READ_FIRST}`,
-    '2. Run `switchyard inbox` and work the most urgent item: reviews you owe, decisions and blockers routed to you, then your tasks.',
-    '3. Record progress with `switchyard state` and `switchyard say`; finish each item with `switchyard deliver`, `switchyard review`, `switchyard decide`, `switchyard escalate` or `switchyard block`.',
+    '2. Run `switchyard inbox` and work the most urgent item: reviews you owe, decisions routed to you, then your tasks.',
+    '3. Record progress with `switchyard state` and `switchyard say`; finish each item with `switchyard deliver`, `switchyard review`, `switchyard decide` or `switchyard escalate`.',
     `4. ${MEMORY_OUT}`,
   ];
   if (known) lines.push(known);
+  if (!review) lines.push(...OWNER_LINES);
   if (lessons) lines.push(lessons);
   if (!review) lines.push(LESSON_OUT);
   lines.push(...harnessLines(harness, autonomous));

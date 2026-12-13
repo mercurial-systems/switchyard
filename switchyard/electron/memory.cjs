@@ -68,16 +68,23 @@ exports.create = ({ core, LOC, cx, canWrite: writable, send }) => {
       if (s.chat) { try { chat = c.assistant.readChat(LOC); } catch { chat = []; } }
       const items = M.capItems([...M.recordItems(snap, since), ...M.chatItems(chat, since, snap.founderId), ...(await feedItems(s.feeds, until))]);
       const actor = by === snap.founderId ? by : "system";
-      if (!items.length && !snap.lessons.some((l) => l.status === "active" && l.needsRewrite)) {
-        c.store.append({ actor, type: "memory.reviewed", data: { since, until, items: 0, note: "Nothing new to learn from." } }, LOC);
-        return { items: 0, added: 0, merged: 0, rewritten: 0, retired: 0, repeats: 0 };
+      const manual = actor !== "system";
+      const liveLessons = snap.lessons.filter((l) => l.status === "active");
+      // The daily run with nothing new and nothing raw records that and stops. Review now always does real work:
+      // with nothing new it is a tidy pass over the lessons already kept (merge, rewrite, retire, settle conflicts).
+      if (!items.length && (manual ? !liveLessons.length : !liveLessons.some((l) => l.needsRewrite))) {
+        const note = liveLessons.length ? "Nothing new to learn from." : "Nothing to learn from yet: no conversations, decisions or work since the company started.";
+        c.store.append({ actor, type: "memory.reviewed", data: { since, until, items: 0, note } }, LOC);
+        return { items: 0, added: 0, merged: 0, rewritten: 0, retired: 0, repeats: 0, tidy: false, note };
       }
-      const answer = M.parseReview(await ask(c, M.reviewPrompt(snap, items)));
+      const tidy = !items.length;
+      const answer = M.parseReview(await ask(c, M.reviewPrompt(snap, items, { tidy })));
       if (!answer) throw new Error("the model's answer was not readable");
       const { events, counts } = M.applyReview(snap, answer, items, { since, until, model: c.assistant.ASSISTANT_MODEL });
       for (const e of events) { try { c.store.append(e.type === "memory.reviewed" ? { ...e, actor } : e, LOC); } catch { /* one refused change does not stop the rest */ } }
       lastError = null;
-      return counts;
+      const done = events.find((e) => e.type === "memory.reviewed");
+      return { ...counts, items: items.length, tidy, lessons: liveLessons.length, note: done?.data?.note ?? "" };
     })().catch(async (e) => {
       lastError = String(e.message ?? e).slice(0, 300);
       throw e;

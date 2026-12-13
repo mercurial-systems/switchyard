@@ -181,7 +181,7 @@ function Side({ route, folded, onFold, onSearch }: { route: Route; folded: boole
       <div className="rail-h">Departments</div>
       {deptGroups(s).map((g) => <div key={g.group} className={`grp ${shut[g.group] ? "shut" : ""}`}>
         <button className="grp-h" onClick={() => toggle(g.group)} aria-expanded={!shut[g.group]}><span className="ellipsis">{g.group}</span><Icon name="down" size={10} /></button>
-        {!shut[g.group] && g.depts.map((d) => { const st = deptStats(s, d.id); return <a key={d.id} href="#" data-sy-id="rail.dept" data-dept={d.id} className={deptId === d.id ? "active" : ""} title={`${d.name} · health ${st.health === "unknown" ? "no activity" : st.health} · ${st.openTasks} open tasks · ${st.openBlockers} blockers`} onClick={go({ name: "dept", id: d.id })}>
+        {!shut[g.group] && g.depts.map((d) => { const st = deptStats(s, d.id); return <a key={d.id} href="#" data-sy-id="rail.dept" data-dept={d.id} className={deptId === d.id ? "active" : ""} title={`${d.name} · health ${st.health === "unknown" ? "no activity" : st.health} · ${st.openTasks} open tasks · ${st.openBlockers} in review`} onClick={go({ name: "dept", id: d.id })}>
           <Dot s={st.health} /><span className="ellipsis">{d.name}</span>{st.openTasks > 0 && <span className="n">{st.openTasks}</span>}
         </a>; })}
       </div>)}
@@ -242,8 +242,8 @@ function Bar({ route, folded, onUnfold, onSearch }: { route: Route; folded: bool
     <div className="bar-here">{here.to ? <a href="#" onClick={go(here.to)}>{here.crumb}</a> : <span>{here.crumb}</span>}<i>/</i><b className="ellipsis">{here.title}</b></div>
     <div className="bar-counts">
       <span title="agents working now: a live run, or their own Switchyard state"><Dot s={c.working ? "go" : "unknown"} /><b><NumberTicker value={c.working} /></b> working</span>
-      <span title="open tasks (todo, in progress, blocked, in review)"><b><NumberTicker value={c.tasks} /></b> open</span>
-      <span title="open blockers anywhere in the company"><b><NumberTicker value={c.blockers} /></b> {c.blockers === 1 ? "blocker" : "blockers"}</span>
+      <span title="open tasks (to do, in progress, in review, awaiting sign-off)"><b><NumberTicker value={c.tasks} /></b> open</span>
+      <span title="items in review anywhere in the company: the sensitive ones wait on you, the rest are back with their owners"><b><NumberTicker value={c.blockers} /></b> in review</span>
       <span title="deliverables awaiting review"><b><NumberTicker value={c.reviews} /></b> in review</span>
       {s.corruptLines > 0 && <Pill s="caution" title="lines in state/events.jsonl that failed to parse were skipped">{s.corruptLines} unreadable log lines</Pill>}
     </div>

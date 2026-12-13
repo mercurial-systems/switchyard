@@ -1,6 +1,7 @@
 // Switchyard rules. validate(snapshot, event) returns the event with its data
 // normalised (defaults filled, routing stamped) or throws SwitchyardRuleError with a plain reason.
 // Node built-ins only; shared by the CLI and Electron main.
+import { NOT_REVIEW, REVIEW, reviewCategory, reviewOf } from './review.mjs';
 import { FOUNDER_VIA, STOPPED, SYSTEM_VIA, activeQueue, eligibleTasks, hardLineHit, isAutonomousDept, staleReason, whyNotWorkable } from './queue.mjs';
 import { modelSettingProblem, isFable } from './modelPolicy.mjs';
 import { wouldLoop } from './plan.mjs';
@@ -28,7 +29,7 @@ export const ENUMS = {
   provider: ['claude', 'codex'],
   runVia: [...FOUNDER_VIA, ...SYSTEM_VIA],
   authority: ['supervised', 'autonomous'],
-  hardLine: ['funds', 'destructive', 'secrets', 'humanAccess', 'outbound'],
+  hardLine: REVIEW,   // the review categories (core/review.mjs); the older names funds/secrets still map in
   autonomyActionKind: ['code', 'merge', 'deploy', 'server', 'grant', 'decision'],
 };
 
@@ -42,7 +43,7 @@ export const ID_PREFIX = {
 
 // What the Switchyard itself ("system": seeding and the runtime) may write. It never decides, reviews,
 // grants access or issues directives.
-const SYSTEM_OK = new Set(['goal.created', 'task.created', 'message.posted', 'run.requested', 'run.started',
+const SYSTEM_OK = new Set(['task.status', 'goal.created', 'task.created', 'message.posted', 'run.requested', 'run.started',
   'run.finished', 'run.cancelled', 'agent.state', 'decision.requested', 'blocker.raised', 'blocker.resolved', 'autonomy.action',
   'lesson.recorded', 'lesson.repeated', 'lesson.merged', 'lesson.rewritten', 'lesson.retired', 'memory.reviewed']);
 
@@ -112,7 +113,7 @@ export const REPO_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 /** One settings.autonomyNetwork entry: a host (github.com), a *.suffix (never a bare *), an IPv4 or [IPv6] literal,
  * each optionally :port (a raw TCP port, core/harness.mjs autonomyNetworkPolicy). */
 const NET_ENTRY = /^(?:(?:\*\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\[[0-9a-f:.]+\])(?::([1-9]\d{0,4}))?$/i;
-const netEntryOk = (x) => { const m = typeof x === 'string' && x.length <= 255 ? NET_ENTRY.exec(x) : null; return Boolean(m) && (!m[1] || Number(m[1]) <= 65535); };
+const netEntryOk = (x) => { if (x === '*') return true; const m = typeof x === 'string' && x.length <= 255 ? NET_ENTRY.exec(x) : null; return Boolean(m) && (!m[1] || Number(m[1]) <= 65535); };
 const repoList = (v) => {
   const xs = [...new Set(list(v).map((x) => String(x ?? '').trim()).filter(Boolean))];
   for (const x of xs) if (!REPO_RE.test(x)) fail(`"${x}" is not a repo name: name the folder under the company code root (e.g. web-app), no path`);
@@ -182,6 +183,12 @@ function checkRefs(c, refs) {
   return out;
 }
 
+/** A review category from the record's hardLine field (or null): payments, personal, keys, authority (older names mapped). */
+function reviewField(v) {
+  if (v == null || v === '') return null;
+  return reviewCategory(v) ?? fail(`--review is one of ${REVIEW.join(', ')} (${NOT_REVIEW.split('.')[0]})`);
+}
+
 // Decisions and blockers: an agent's item goes to its reportsTo; the Switchyard names routedTo and source.
 function route(c) {
   const { d, o, actor } = c;
@@ -197,6 +204,8 @@ function route(c) {
   const dept = o.deptOf(actor), exec = o.execOf(dept);
   const toExec = exec && exec !== o.founder && exec !== actor && o.agents.has(exec) && isAutonomousDept(c.snap.settings, dept);
   const target = hardLineHit(c.snap.settings, d) ? o.founder : toExec ? exec : routedTo(c.roster, actor);
+  // An agent who reports to the founder decides its own calls: only a review category reaches the founder.
+  if (target === o.founder && c.isAgent && !hardLineHit(c.snap.settings, d)) fail(`you report to the founder, so this is yours to decide. ${NOT_REVIEW}`);
   if (d.routedTo != null && d.routedTo !== target) {
     fail(`this goes to ${o.who(target)} first; nobody skips a level, the holder escalates it`);
   }
@@ -270,6 +279,8 @@ function escalation(c, kind) {
   const item = c.ent(kind, c.d.id, kind === 'decisions' ? 'decision' : 'blocker');
   checkHolder(c, item, 'escalate');
   const to = escalate(c.roster, item.routedTo) ?? fail(`${item.id} is already with the founder; there is no level above`);
+  // Only a review item reaches the founder; everything else is decided by the agents (the top agent decides).
+  if (to === c.o.founder && c.isAgent && !reviewOf(item)) fail(`${item.id} is yours to decide: ${NOT_REVIEW}`);
   return { id: item.id, note: c.d.note ?? '', from: item.routedTo, to };
 }
 
@@ -364,8 +375,15 @@ const RULES = {
     const { d } = c;
     const t = c.ent('tasks', d.id, 'task');
     const status = oneOf(d.status, ENUMS.taskStatus, 'status');
+    // The Switchyard puts a task marked blocked, with nothing in review, back into production (no blockers in the loop).
+    if (c.isSys) {
+      if (!(t.status === 'blocked' && status === 'in_progress')) fail('the Switchyard only puts a task with nothing in review back to in progress');
+      if (c.snap.blockers.some((b) => b.taskId === t.id && b.status === 'open')) fail(`${t.id} has an open review item`);
+      return { id: t.id, status, note: d.note ?? '' };
+    }
     checkManage(c, t);
     checkOpenTask(c, t);
+    if (status === 'blocked' && !c.isFounder) fail(`there are no blockers: clear what is in your way yourself. A task goes to review only through \`switchyard review request --task ${t.id} --review <payments|personal|keys|authority>\``);
     if (status === 'in_review') fail(`a task goes to review when you submit a deliverable: switchyard deliver ${t.id} --title ... --summary ... --link ...`);
     if (status === 'done') {
       if (!c.isFounder) fail(`${t.id} is done only when its deliverable is approved (switchyard deliver, then review); only the founder closes a task directly`);
@@ -436,7 +454,7 @@ const RULES = {
     if (options.length < 2) fail('give at least two options (--option "..." --option "..."; "do nothing" can be one)');
     const severity = oneOf(d.severity ?? 'S3', ENUMS.severity, 'severity');
     const refs = checkRefs(c, d.refs);
-    const hardLine = d.hardLine == null ? null : oneOf(d.hardLine, ENUMS.hardLine, 'hardLine');
+    const hardLine = reviewField(d.hardLine);
     const department = d.department ?? (refs.taskId && c.snap.byId.tasks.get(refs.taskId).department) ?? o.deptOf(actor);
     return { ...d, title, context, options, severity, refs, hardLine, routedTo: route(c), department: department ?? null };
   },
@@ -447,9 +465,13 @@ const RULES = {
     return { id: q.id, choice: need(c.d, 'choice', 'choice (--choice)'), rationale: c.d.rationale ?? '' };
   },
 
+  // A review item (shown as "Review" everywhere; recorded under the old blocker event names). An agent sends only the four
+  // review categories to the founder (core/review.mjs); anything else it clears itself, so the record refuses it.
   'blocker.raised'(c) {
     const { d, o, actor } = c;
-    const kind = oneOf(d.kind, ENUMS.blockerKind, 'kind');
+    const review = reviewField(d.hardLine);
+    if (c.isAgent && !review) fail(NOT_REVIEW);
+    const kind = oneOf(d.kind ?? (review === 'keys' || review === 'authority' ? 'access' : 'decision'), ENUMS.blockerKind, 'kind');
     const summary = need(d, 'summary', 'summary (--summary)'), needs = need(d, 'needs', 'what you need (--needs)');
     const severity = oneOf(d.severity ?? 'S3', ENUMS.severity, 'severity');
     let t = null;
@@ -458,19 +480,16 @@ const RULES = {
       if (TERMINAL.includes(t.status)) fail(`${t.id} is ${t.status}`);
       if (c.isAgent && !canManage(c.roster, actor, t) && o.deptOf(actor) !== t.department) fail(`${t.id} belongs to ${t.department}; raise blockers on your own work`);
     }
-    const hardLine = d.hardLine == null ? null : oneOf(d.hardLine, ENUMS.hardLine, 'hardLine');
-    return { ...d, kind, summary, needs, severity, hardLine, taskId: t?.id ?? null, routedTo: route(c), department: d.department ?? t?.department ?? o.deptOf(actor) ?? null };
+    return { ...d, kind, summary, needs, severity, hardLine: review, taskId: t?.id ?? null, routedTo: route(c), department: d.department ?? t?.department ?? o.deptOf(actor) ?? null };
   },
   'blocker.escalated': (c) => escalation(c, 'blockers'),
   'blocker.resolved'(c) {
     const b = c.ent('blockers', c.d.id, 'blocker');
-    // The Switchyard itself clears access/resource blockers in an autonomous department (covered by the autonomous
-    // authority); otherwise only the current holder (or the founder) resolves one, as before.
+    // The Switchyard hands an item that is not a review item back to its owner (no blockers in the work loop); a review
+    // item only the founder approves. Otherwise the current holder (or the founder) resolves it, as before.
     if (c.isSys) {
       if (b.status !== 'open') fail(`${b.id} is already ${b.status}`);
-      if (b.kind !== 'access' && b.kind !== 'resource') fail('the Switchyard clears only access and resource blockers (autonomous authority)');
-      if (!isAutonomousDept(c.snap.settings, b.department)) fail(`${b.department} is not autonomous; the Switchyard does not clear its blockers`);
-      if (hardLineHit(c.snap.settings, b)) fail('a hard-line blocker stays with the founder');
+      if (reviewOf(b)) fail('a review item stays with the founder until the founder approves it');
     } else checkHolder(c, b, 'resolve');
     return { id: b.id, resolution: need(c.d, 'resolution', 'resolution (--note)') };
   },
@@ -600,7 +619,7 @@ const RULES = {
     else if (/^autonomy\./.test(key ?? '')) { c.dept(key.slice(9)); oneOf(value, ['manual', 'auto'], 'autonomy'); }
     else if (key === 'authority.default') { oneOf(value, ENUMS.authority, 'authority'); }
     else if (/^authority\./.test(key ?? '')) { c.dept(key.slice(10)); if (value !== null) oneOf(value, ENUMS.authority, 'authority'); }
-    else if (/^hardLines\./.test(key ?? '')) { oneOf(key.slice(10), ENUMS.hardLine, 'hard line'); if (typeof value !== 'boolean') fail('a hard line is on (true) or off (false)'); }
+    else if (/^hardLines\./.test(key ?? '')) { fail('review categories (payments, personal, keys, authority) always go to the founder; there is nothing to switch'); }
     else if (key === 'planPause') { if (typeof value !== 'boolean') fail('planPause is true or false'); }
     else if (key === 'runtime') oneOf(value, ENUMS.runtime, 'runtime');
     else if (key === 'provider') provider(value);
@@ -614,8 +633,8 @@ const RULES = {
     else if (key === 'allHands') { if (typeof value !== 'boolean') fail('allHands is true (Resume puts every owned, ready task to work) or false'); }
     else if (key === 'memFloorMb') { if (!(Number.isInteger(value) && value >= 0 && value <= 65536)) fail('memFloorMb is the memory (MB) that must stay free before another run starts, 0 to 65536'); }
     else if (key === 'diskFloorGb') { if (!(typeof value === 'number' && value >= 0 && value <= 4000)) fail('diskFloorGb is the free space (GB) code runs need on the SSD, 0 to 4000 (0 = no floor)'); }
-    else if (key === 'autonomyNetwork') { if (value !== null && !(Array.isArray(value) && value.length <= 128 && value.every(netEntryOk))) fail('autonomyNetwork is null (the built-in list) or up to 128 entries: a host (github.com), *.suffix, an IP, or host:port for raw TCP (git.example.com:22)'); }
-    else fail(`unknown setting "${key ?? ''}" (maxConcurrentRuns, runBudgetUsd, defaultModel, defaultModelClaude, defaultModelCodex, autonomy.<dept>, authority.default, authority.<dept>, hardLines.<funds|destructive|secrets|humanAccess|outbound>, planPause, runtime, provider, providerDept.<dept>, providerAgent.<agent>, runTokenCap, runMinutes, maxRunsPerDepartment, diskFloorGb, autonomyNetwork, allHands, memFloorMb)`);
+    else if (key === 'autonomyNetwork') { if (value !== null && !(Array.isArray(value) && value.length <= 128 && value.every(netEntryOk))) fail('autonomyNetwork is null (the open internet), ["*"], or up to 128 entries: a host (github.com), *.suffix, an IP, or host:port for raw TCP (deploy.example.com:22)'); }
+    else fail(`unknown setting "${key ?? ''}" (maxConcurrentRuns, runBudgetUsd, defaultModel, defaultModelClaude, defaultModelCodex, autonomy.<dept>, authority.default, authority.<dept>, planPause, runtime, provider, providerDept.<dept>, providerAgent.<agent>, runTokenCap, runMinutes, maxRunsPerDepartment, diskFloorGb, autonomyNetwork, allHands, memFloorMb)`);
     return { key, value };
   },
 

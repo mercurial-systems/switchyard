@@ -30,6 +30,8 @@ function fakeLaunch(s, then = () => {}) {
 const finish = (s, id, data = {}) => s.put('system', 'run.finished', { id, exitCode: 0, ...data });
 const pump = (s, launch, extra = {}) => pumpRuns({ ...s.opts, launch, log: () => {}, ...extra });
 const queueOf = (s, id) => s.snap().queues.find((q) => q.id === id);
+/** An item that is not a review item, as older logs hold them (agents can no longer raise one): the Switchyard hands it back. */
+const oldItem = (s, taskId, summary = 'needs ssh to the build host') => s.put('system', 'blocker.raised', { taskId, kind: 'access', summary, needs: 'ssh', routedTo: 'wendell-ashby', source: 'older log', department: 'charts' }).id;
 
 test('queue rules: the founder only, eligible tasks filled in P0-first order, one open queue per department, transitions', () => {
   const s = fresh();
@@ -39,7 +41,7 @@ test('queue rules: the founder only, eligible tasks filled in P0-first order, on
   const dep = task(s, 'D waits on A', 'rowan-pike', { dependsOn: [a] });
   task(s, 'E nobody owns', null);
   const blocked = task(s, 'F blocked', 'thea-marsh');
-  s.put('thea-marsh', 'blocker.raised', { taskId: blocked, kind: 'access', summary: 'no access', needs: 'access' });
+  s.put('thea-marsh', 'blocker.raised', { taskId: blocked, kind: 'access', summary: 'the signing key', needs: 'the founder signs', hardLine: 'keys' });
   const own = task(s, 'G the founder owns', 'founder', { department: 'harbor' });
   s.put('founder', 'task.status', { id: task(s, 'H done', 'rowan-pike'), status: 'done', note: 'closed' });
   assert.deepEqual(eligibleTasks(s.snap(), 'charts').map((t) => t.id), [b, a, c], 'P0, then P1, P2; no owner, open deps and blockers left out');
@@ -182,7 +184,7 @@ async function drive(s, verdicts) {
     if (r.via === 'review') {
       const v = verdicts.shift() ?? 'approved';
       s.put(r.agentId, 'deliverable.reviewed', { id: r.deliverableId, verdict: v, note: v === 'approved' ? 'meets the criteria' : `fix point ${verdicts.length}` });
-    } else s.put(r.agentId, 'deliverable.submitted', { taskId: r.taskId, title: `pass ${snap.deliverables.length + 1}`, summary: 's', links: ['departments/charts/workspace/x.md'] });
+    } else if (r.via !== 'decide') s.put(r.agentId, 'deliverable.submitted', { taskId: r.taskId, title: `pass ${snap.deliverables.length + 1}`, summary: 's', links: ['departments/charts/workspace/x.md'] });
     finish(s, r.id);
   });
   for (let i = 0; i < 20; i++) { const n = runs.length; await pump(s, launch); if (runs.length === n) break; }
@@ -203,26 +205,26 @@ test('review chain: an agent reviewer is run next; changes re-run the owner with
   const p = workPrompt({ home: s.home, agent: snap.byId.agents.get('wendell-ashby'), task: snap.byId.tasks.get(a), review: dl });
   assert.match(p, new RegExp(`switchyard review ${dl.id} approve`)); assert.match(p, /done criteria/); assert.doesNotMatch(p, /switchyard deliver/);
   const w = workPrompt({ home: s.home, agent: snap.byId.agents.get('thea-marsh'), task: snap.byId.tasks.get(a) });
-  assert.match(w, /one --link per file you wrote/); assert.match(w, /do not guess/); assert.match(w, /switchyard decision request --task/);
+  assert.match(w, /one --link per file you wrote/); assert.match(w, /clear every obstacle yourself/); assert.match(w, /switchyard decision request --task/);
 });
 
-test(`review chain: after ${MAX_CHANGE_ROUNDS} change rounds the loop stops with a blocker for the executive`, async () => {
+test(`review chain: after ${MAX_CHANGE_ROUNDS} change rounds the executive decides how it ends (no blocker)`, async () => {
   const s = fresh();
   const a = task(s, 'A', 'thea-marsh');
   const q = startQueue({ ...s.opts, department: 'charts' });
   const runs = await drive(s, ['changes_requested', 'changes_requested', 'changes_requested', 'approved']);
-  assert.deepEqual(runs.map((r) => r.via), ['queue', 'review', 'rework', 'review', 'rework', 'review']);
-  const snap = s.snap(); const b = snap.blockers.find((x) => x.taskId === a);
-  assert.equal(b.routedTo, 'corinne-vale', 'the Charts executive'); assert.equal(b.raisedBy, 'system'); assert.match(b.source, new RegExp(`queue ${q.id}: D-`));
-  assert.match(b.summary, /review loop stopped after 2 change rounds/);
-  assert.equal(snap.byId.tasks.get(a).status, 'blocked');
-  assert.equal(snap.blockers.length, 1, 'raised once');
+  assert.deepEqual(runs.slice(0, 6).map((r) => r.via), ['queue', 'review', 'rework', 'review', 'rework', 'review']);
+  const snap = s.snap(); const d = snap.decisions.find((x) => x.refs?.taskId === a);
+  assert.equal(d.routedTo, 'corinne-vale', 'the Charts executive'); assert.match(d.source, new RegExp(`queue ${q.id}: D-`));
+  assert.match(d.title, /after 2 change rounds/);
+  assert.equal(snap.blockers.length, 0, 'no blocker');
+  assert.equal(snap.decisions.filter((x) => x.source === d.source).length, 1, 'asked once');
+  assert.match(queueOf(s, q.id).items[0].note, /executive/);
+  // (Supervised here, so the executive decides by hand; in an autonomous department a decide run does it.) The limit
+  // stands for this queue: deciding does not restart the loop on its own.
+  s.put('corinne-vale', 'decision.made', { id: d.id, choice: 'Accept it as it is and close the loop', rationale: 'good enough' });
   await pump(s, async () => assert.fail('nothing more runs'));
-  // Resolved by the executive: the loop does not restart on its own (the limit stands for this queue).
-  s.put('corinne-vale', 'blocker.resolved', { id: b.id, resolution: 'accepted as is; follow-up task filed' });
-  await pump(s, async () => assert.fail('nothing more runs'));
-  assert.equal(s.snap().blockers.length, 1);
-  assert.match(queueOf(s, q.id).items[0].note, /stopped after 2 change rounds/);
+  assert.equal(s.snap().decisions.filter((x) => x.source === d.source).length, 1);
 });
 
 test('stale queued runs are cancelled by the switchyard: the reviewer was busy and the founder reviewed it first', async () => {
@@ -294,19 +296,22 @@ test('autonomy: a plain run request in an autonomous department starts without t
   assert.equal(runs.length, 1); assert.equal(runs[0].id, req);
 });
 
-test('autonomy: access and resource blockers in an autonomous department are cleared by the Switchyard; the owner continues', async () => {
+test('autonomy: an item that is not a review item goes back to its owner, who continues; review items stay with the founder', async () => {
   const s = freshAuto();
   const a = task(s, 'A', 'thea-marsh');
-  const b = s.put('thea-marsh', 'blocker.raised', { taskId: a, kind: 'access', summary: 'needs write to docs-site', needs: 'write:docs-site' }).id;
+  refuses(() => s.put('thea-marsh', 'blocker.raised', { taskId: a, kind: 'access', summary: 'needs write to docs-site', needs: 'write:docs-site' }), /yours to clear/);
+  const b = oldItem(s, a, 'needs write to docs-site');
   assert.equal(s.snap().byId.tasks.get(a).status, 'blocked');
   const { runs, launch } = fakeLaunch(s);
   await pump(s, launch);
   const bl = s.snap().byId.blockers.get(b);
-  assert.equal(bl.status, 'resolved'); assert.equal(bl.resolvedBy, 'system'); assert.match(bl.resolution, /autonomous authority/);
-  assert.equal(s.snap().byId.tasks.get(a).status, 'in_progress', 'the task is unblocked');
-  // One already with the founder (an executive's own, or one the Switchyard raised for the founder) stays there.
-  const mine = s.put('corinne-vale', 'blocker.raised', { kind: 'access', summary: 'the registrar account', needs: 'The founder logs in' }).id;
-  const sys = s.put('system', 'blocker.raised', { kind: 'access', summary: 'domain parked', needs: 'The founder fixes the registrar', routedTo: 'founder', source: 'probe', department: 'charts' }).id;
+  assert.equal(bl.status, 'resolved'); assert.equal(bl.resolvedBy, 'system'); assert.match(bl.resolution, /yours to clear/);
+  assert.equal(s.snap().byId.tasks.get(a).status, 'in_progress', 'the task is back in production');
+  await pump(s, launch);
+  assert.ok(runs.some((r) => r.taskId === a && r.agentId === 'thea-marsh'), 'the owner continues');
+  // Review items stay with the founder: an executive's own, or one the Switchyard raised for the founder.
+  const mine = s.put('corinne-vale', 'blocker.raised', { kind: 'access', summary: 'the registrar account', needs: 'The founder logs in', hardLine: 'keys' }).id;
+  const sys = s.put('system', 'blocker.raised', { kind: 'access', summary: 'domain transfer', needs: 'The founder approves the transfer', routedTo: 'founder', source: 'probe', department: 'charts', hardLine: 'authority' }).id;
   await pump(s, launch);
   assert.deepEqual([mine, sys].map((id) => s.snap().byId.blockers.get(id).status), ['open', 'open']);
 });
@@ -348,7 +353,7 @@ async function busyCompany(s, launch) {
   const start = s.put('founder', 'run.requested', { agentId: 'marisol-trent', taskId: sw, via: 'start-work' }).id;
   const plain = s.put('corinne-vale', 'run.requested', { agentId: 'thea-marsh', taskId: a }).id;
   const qd = s.put('thea-marsh', 'decision.requested', { title: 'Which parser?', context: 'two ways', options: ['x', 'y'] }).id;
-  const bl = s.put('thea-marsh', 'blocker.raised', { taskId: c, kind: 'access', summary: 'needs ssh', needs: 'ssh to the build server' }).id;
+  const bl = oldItem(s, c);
   return { sw, a, b, c, start, plain, q, qd, bl, dl };
 }
 
@@ -384,7 +389,7 @@ test('a fresh log opens stopped: nothing starts or settles until the founder pre
   refuses(() => s.put('founder', 'queue.started', { department: 'charts' }), /Stopped/);
   const a = task(s, 'A', 'thea-marsh');
   const plain = s.put('corinne-vale', 'run.requested', { agentId: 'thea-marsh', taskId: a }).id;
-  const bl = s.put('thea-marsh', 'blocker.raised', { taskId: a, kind: 'resource', summary: 'a box', needs: 'a box' }).id;
+  const bl = oldItem(s, a, 'a box');
   const n = s.snap().events.length;
   const { runs, launch } = fakeLaunch(s);
   const w = await pump(s, launch);
@@ -408,7 +413,7 @@ test('master STOP during a pass: a start refused because the founder just stoppe
   assert.deepEqual(runs.map((r) => r.id), [req]);
 });
 
-test('autonomy: decide and unblock runs are bounded per item; the owner continues once the flow settles the item', async () => {
+test('autonomy: decide runs are bounded per item; the owner continues once the flow settles the item', async () => {
   const s = freshAuto();
   // A decision nobody settles: at most MAX_AUTONOMY_RUNS automatic runs, then it stays with the executive (no loop).
   const q = s.put('thea-marsh', 'decision.requested', { title: 'Which parser?', context: 'c', options: ['x', 'y'] }).id;
@@ -416,20 +421,20 @@ test('autonomy: decide and unblock runs are bounded per item; the owner continue
   for (let i = 0; i < MAX_AUTONOMY_RUNS + 3; i++) { await pump(s, launch); for (const r of runs.filter((x) => s.snap().byId.runs.get(x.id).live)) finish(s, r.id, { summary: 'ended without deciding' }); }
   assert.equal(runs.filter((r) => r.decisionId === q).length, MAX_AUTONOMY_RUNS);
   assert.equal(s.snap().byId.decisions.get(q).status, 'open');
-  // Start work on a task (not in a queue); the run raises an access blocker and ends; the Switchyard clears it and the owner
-  // gets one plain run that starts on its own (autonomous department).
+  // Start work on a task (not in a queue); an item that is not a review item lands on it; the Switchyard hands it back and
+  // the owner gets one plain run that starts on its own (autonomous department).
   const a = task(s, 'A', 'thea-marsh');
   s.put('founder', 'run.requested', { agentId: 'thea-marsh', taskId: a, via: 'start-work' });
   await pump(s, launch);
   const first = runs.at(-1); assert.equal(first.taskId, a);
-  const b = s.put('thea-marsh', 'blocker.raised', { taskId: a, kind: 'access', summary: 'needs ssh to the build server', needs: 'ssh' }).id;
+  const b = oldItem(s, a);
   finish(s, first.id);
-  await pump(s, launch);   // clears it
+  await pump(s, launch);   // hands it back
   assert.equal(s.snap().byId.blockers.get(b).resolvedBy, 'system');
   await pump(s, launch);   // the owner continues
   const cont = runs.at(-1);
   assert.ok(cont.id !== first.id && cont.agentId === 'thea-marsh' && cont.taskId === a && !cont.via, 'one plain run for the owner');
-  assert.match(cont.prompt, new RegExp(`${b} was cleared`));
+  assert.match(cont.prompt, new RegExp(`${b} \\("needs ssh to the build host"\\) came back to you`));
   finish(s, cont.id);
   const n = runs.length; await pump(s, launch); assert.equal(runs.length, n, 'only once');
   // The same task raises a decision; the executive's decide run decides it; the owner continues with the answer.
@@ -479,6 +484,7 @@ test('repos: one task at a time per repo folder, the SSD floor, the checkout bef
   const a = task(s, 'A', 'thea-marsh', { repos: ['charts-app'] });
   const b = task(s, 'B', 'rowan-pike', { repos: ['charts-app', 'sdk'] });
   const c = task(s, 'C', 'marisol-trent', { department: 'tides', repos: ['tides'] });
+  s.put('founder', 'settings.updated', { key: 'authority.harbor', value: 'supervised' });
   const ch = task(s, 'Chain', 'harriet-stone', { department: 'harbor', repos: ['harbor-core'] });   // supervised: Harbor
   for (const [agentId, taskId] of [['thea-marsh', a], ['rowan-pike', b], ['marisol-trent', c], ['harriet-stone', ch]]) s.put('founder', 'run.requested', { agentId, taskId, via: 'start-work' });
   const checkouts = []; const checkout = async (o) => { checkouts.push(`${o.taskId}:${o.repos.join('+')}`); return []; };
@@ -585,20 +591,20 @@ test('settled items: everything settled since the owner\'s last run goes in one 
   s.put('founder', 'run.requested', { agentId: 'thea-marsh', taskId: a, via: 'start-work' });
   await pump(s, launch);
   const first = runs.at(-1);
-  // During the run: a decision for the executive, and a technical blocker routed to the founder (who clears it).
+  // During the run: a decision for the executive, and an older item that is not a review item (handed back).
   const qd = s.put('thea-marsh', 'decision.requested', { title: 'Patch or rewrite?', context: 'c', options: ['patch', 'rewrite'], refs: { taskId: a } }).id;
   finish(s, first.id);
   await pump(s, launch);
   const dr = runs.find((r) => r.decisionId === qd);
   s.put('corinne-vale', 'decision.made', { id: qd, choice: 'patch', rationale: 'smaller '.repeat(400) }); finish(s, dr.id);
-  const b = s.put('thea-marsh', 'blocker.raised', { taskId: a, kind: 'access', summary: 'needs ssh to the build server', needs: 'ssh' }).id;
-  await pump(s, launch);   // the Switchyard clears the access blocker; the decision is decided: one run for both
+  const b = oldItem(s, a);
+  await pump(s, launch);   // the Switchyard hands the item back; the decision is decided: one run for both
   await pump(s, launch);
   const cont = runs.filter((r) => r.taskId === a && r.agentId === 'thea-marsh' && !r.via);
   assert.equal(cont.length, 1, 'one run, not one per settled item');
   const p = cont[0].prompt;
   assert.match(p, new RegExp(`^Since your last run on ${a}:\\n- ${qd}: decided by Corinne Vale\\n`));
-  assert.match(p, new RegExp(`- ${b}: blocker cleared by the Switchyard\\n  Your blocker ${b} was cleared`));
+  assert.match(p, new RegExp(`- ${b}: came back to you to clear\\n  ${b} \\("needs ssh to the build host"\\) came back to you`));
   assert.match(p, /switchyard handoff read H-[0-9a-f]{10}/, 'the long rationale by reference');
   assert.ok(p.length < 2000, `${p.length} chars`);
 });

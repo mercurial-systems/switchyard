@@ -18,8 +18,11 @@ import { proposalRequest, nextRoundAt } from '../core/rounds.mjs';
 import { hireForJob, jobsFor } from '../core/jobs.mjs';
 import { ensureDrive, drivePaths } from '../core/drive.mjs';
 import { listImports, importsDir } from '../core/intake.mjs';
+import { REVIEW, REVIEW_LABEL } from '../core/review.mjs';
+import { runFleet, runFleetPush, fleetMachines } from '../core/fleet.mjs';
+import { WORK_ROOT } from '../core/workdir.mjs';
 
-const HELP = `switchyard — Switchyard (the record of goals, tasks, reviews, decisions and blockers)
+const HELP = `switchyard — Switchyard (the record of goals, tasks, reviews and decisions)
 
 You act as $SWITCHYARD_AGENT_ID (The founder when unset). Add --json to any command for JSON output.
 Long lists come in pages (--page N) and long texts by reference (switchyard handoff read H-x); each output says how to get more.
@@ -71,19 +74,25 @@ Long lists come in pages (--page N) and long texts by reference (switchyard hand
   switchyard deliver T-x --title T --summary S --link <path|url> [--link ...] [--check "what ran: result"]
   switchyard review D-x approve|changes --note "..."
   switchyard decision request --title T --context C --option "..." --option "..." [--recommend "..."]
-                          [--if-no-decision "..."] [--severity S1-S4] [--task T-x] [--hard-line LINE]
+                          [--if-no-decision "..."] [--severity S1-S4] [--task T-x] [--review CATEGORY]
   switchyard decide Q-x --choice "..." --why "..."
-  switchyard block [--task T-x] --kind <${ENUMS.blockerKind.join('|')}> --summary "..." --needs "..." [--severity S1-S4] [--hard-line LINE]
+  switchyard review request --task T-x --review <${REVIEW.join('|')}> --summary "..." --needs "..."
+                                        send a task to the founder for review (only these four); you move on to your
+                                        next task and get this one back the moment it is approved
+  switchyard approve B-x --note "..."      approve a review item (the founder); the task goes back into production
   switchyard escalate <Q-x|B-x> [--note "..."]
-  switchyard resolve B-x --note "..."
-  switchyard state <idle|working|blocked|off> [--task T-x] [--note "..."]
+  switchyard fleet [<machine> '<command>']  run a command on a company machine, outside your sandbox (27 s; run long
+                                        work detached). Alone: lists the machines. Set up by the founder (bin/fleet)
+  switchyard fleet-push <machine> <repo>   put your committed task branch of <repo> on that machine to build or test it
+  switchyard state <idle|working|off> [--task T-x] [--note "..."]
   switchyard run request <agent> [--task T-x] [--note "..."]   queue a run for the app (The founder, executives, managers)
   switchyard autonomy action --kind <${ENUMS.autonomyActionKind.join('|')}> --summary "..." [--target "repo@branch | unit@host | ..."] [--run R-x]
                                         record a privileged step (autonomous departments; your live run by default)
   switchyard log [N] [--page P]             last N events (default 20, at most 100 a page; --page 2 the N before)
 
-Decisions and blockers go to your manager first (in an autonomous department, to its executive); the holder resolves
-or escalates one level. --hard-line <${ENUMS.hardLine.join('|')}> names a hard line the item touches: it goes to the founder.
+There are no blockers. Whatever stands in your way you clear yourself: another route, another tool or host, the docs,
+a teammate (switchyard say), or your own call. Only four things go to the founder for review: ${REVIEW.map((r) => `${r} (${REVIEW_LABEL[r]})`).join(', ')}.
+Decisions go to your executive (or manager), who decides; only a review category reaches the founder.
 A task is done only when its deliverable is approved.`;
 
 const OPTIONS = {
@@ -96,7 +105,7 @@ const OPTIONS = {
   check: { type: 'string', multiple: true }, context: { type: 'string' }, option: { type: 'string', multiple: true },
   recommend: { type: 'string' }, 'if-no-decision': { type: 'string' }, severity: { type: 'string' }, task: { type: 'string' },
   choice: { type: 'string' }, why: { type: 'string' }, kind: { type: 'string' }, needs: { type: 'string' },
-  'hard-line': { type: 'string' }, target: { type: 'string' }, run: { type: 'string' }, repo: { type: 'string', multiple: true },
+  'hard-line': { type: 'string' }, review: { type: 'string' }, target: { type: 'string' }, run: { type: 'string' }, repo: { type: 'string', multiple: true },
   section: { type: 'string' }, page: { type: 'string' }, since: { type: 'string' }, 'thread-page': { type: 'string' }, full: { type: 'boolean' },
   query: { type: 'string' }, limit: { type: 'string' },
   focus: { type: 'string' }, under: { type: 'string' }, name: { type: 'string' },
@@ -167,6 +176,11 @@ export function run(argv, env = process.env) {
     if (f.length <= n) return f;
     const { ref } = forwardBrief({ stateDir: snap.stateDir, text: String(text), budget: Math.floor(n / 4), label: 'cli' });
     return `${clip(f, n - 39)} [switchyard handoff read ${ref}]`;
+  };
+  // A review request (the four categories only; core/review.mjs). The record refuses anything else with what to do instead.
+  const raiseReview = () => {
+    const ev = write('blocker.raised', { taskId: v.task ? id(v.task) : undefined, kind: v.kind, summary: v.summary, needs: v.needs, severity: v.severity?.toUpperCase(), hardLine: v.review ?? v['hard-line'] });
+    return out(`${ev.data.id} is in review with ${o.who(ev.data.routedTo)} (${REVIEW_LABEL[ev.data.hardLine] ?? ev.data.hardLine})${ev.data.taskId ? `; ${ev.data.taskId} is in review. Move on to your next task now: it comes back to you the moment it is approved` : ''}.`, snap.byId.blockers.get(ev.data.id));
   };
   // A body within n chars keeping its lines (forwardBrief: the start, then the line to read it in full).
   const brief4 = (text, n) => forwardBrief({ stateDir: snap.stateDir, text: String(text ?? ''), budget: Math.floor(n / 4), label: 'cli' }).text;
@@ -252,7 +266,7 @@ export function run(argv, env = process.env) {
     case 'whoami': {
       const ib = inbox(snap, actor);
       const reports = ib.reports.map((r) => o.agents.get(r));
-      const counts = { tasks: ib.tasks.length, queue: ib.queue.length, reviews: ib.reviews.length, decisions: ib.decisions.length, blockers: ib.blockers.length, mentions: ib.mentions.length };
+      const counts = { tasks: ib.tasks.length, queue: ib.queue.length, reviews: ib.reviews.length, decisions: ib.decisions.length, inReview: ib.blockers.length, mentions: ib.mentions.length };
       const founderDept = snap.roster.departments.find((x) => x.executive === founder)?.id;
       const roleDir = `${snap.home}/${me ? me.dir : snap.roster.ceo.dir ?? 'ceo'}`;
       const where = { roleDir, resources: `${roleDir}/RESOURCES.md`, workspace: `${snap.home}/departments/${myDept ?? founderDept ?? snap.roster.departments[0]?.id}/workspace` };
@@ -266,7 +280,7 @@ export function run(argv, env = process.env) {
         `Direct reports (${reports.length}): ${reports.map((a) => `${a.name} (@${a.id}) — ${a.title}`).join('; ') || 'none'}`,
         `Role folder: ${info.roleDir}`,
         `Resources: ${info.resources} · department workspace ${info.workspace}`,
-        `Open: ${counts.tasks} tasks · ${counts.queue} in my queue · ${counts.reviews} reviews owed · ${counts.decisions} decisions · ${counts.blockers} blockers · ${counts.mentions} unread mentions`,
+        `Open: ${counts.tasks} tasks · ${counts.queue} in my queue · ${counts.reviews} reviews owed · ${counts.decisions} decisions · ${counts.inReview} review items · ${counts.mentions} unread mentions`,
       ), info);
     }
 
@@ -278,19 +292,20 @@ export function run(argv, env = process.env) {
         const line = (head, body = '') => { const room = LINE - head.length - 3; return body && room > 20 ? `${head} — ${short(body, room)}` : clip(head, LINE); };
         const render = ({ kind, item: x }) => {
           if (kind === 'decision') return line(`decision ${x.id} [${x.severity}] ${clip(flat(x.title), 70)} — from @${x.requestedBy}`, x.recommendation ? `recommends: ${x.recommendation}` : '');
-          if (kind === 'blocker') return line(`blocker ${x.id} [${x.severity}] ${x.kind} from @${x.raisedBy}${x.taskId ? ' on ' + x.taskId : ''}`, `${x.summary} — needs: ${x.needs}`);
+          if (kind === 'blocker') return line(`in review ${x.id} [${REVIEW_LABEL[x.hardLine] ?? 'review'}] from @${x.raisedBy}${x.taskId ? ' on ' + x.taskId : ''}`, `${x.summary} — needs: ${x.needs}`);
           if (kind === 'review') return line(`review ${x.id} for ${x.taskId} by @${x.submittedBy}: "${clip(flat(x.title), 80)}"`);
           if (kind === 'mention') return line(`mention ${x.id} ${x.ts.slice(5, 16).replace('T', ' ')} @${x.actor} ${x.channel}`, x.text);
           if (kind === 'task') return line(`task ${x.id} ${x.status} ${x.priority}: ${flat(x.title)}`);
           return line(`queue ${x.id} ${x.priority} unassigned: ${flat(x.title)}`);
         };
         const shown = ranked.slice(0, INBOX_MAX);
-        const counts = [plural(ib.tasks.length, 'task'), `${ib.queue.length} in my queue`, plural(ib.reviews.length, 'review'), plural(ib.decisions.length, 'decision'), plural(ib.blockers.length, 'blocker'), plural(ib.mentions.length, 'unread mention')];
+        const counts = [plural(ib.tasks.length, 'task'), `${ib.queue.length} in my queue`, plural(ib.reviews.length, 'review'), plural(ib.decisions.length, 'decision'), plural(ib.blockers.length, 'review item'), plural(ib.mentions.length, 'unread mention')];
         return out(lines(
           `Inbox for ${o.who(actor)}: ${counts.join(' · ')}`,
           shown.length ? shown.map(render) : 'Nothing waits on you.',
           ranked.length > shown.length ? `${ranked.length - shown.length} more: switchyard inbox --all` : null,
-          shown.length ? 'Next: switchyard task show <T-x> · review D-x approve|changes · decide Q-x · resolve|escalate B-x' : null,
+          ib.inReview?.length ? `In review with the founder (yours; they come back on approval): ${ib.inReview.map((t) => t.id).join(', ')}. Work your other tasks meanwhile.` : null,
+          shown.length ? 'Next: switchyard task show <T-x> · review D-x approve|changes · decide Q-x · approve|escalate B-x' : null,
         ), ib);
       }
       const sec = (title, xs, f) => [`${title} (${xs.length})`, ...(xs.length ? xs.map((x) => '  ' + f(x)) : ['  none']), ''];
@@ -300,7 +315,8 @@ export function run(argv, env = process.env) {
         ib.queue.length ? sec('Unassigned in my queue (assign with switchyard task assign)', ib.queue, taskLine) : [],
         sec('Reviews I owe (switchyard review D-x approve|changes --note)', ib.reviews, (d) => `${d.id} "${d.title}" for ${d.taskId} by @${d.submittedBy}`),
         sec('Decisions routed to me (switchyard decide | escalate)', ib.decisions, (q) => `${q.id} [${q.severity}] ${q.title} — from ${o.who(q.requestedBy)}${q.recommendation ? ` — recommends: ${q.recommendation}` : ''}`),
-        sec('Blockers routed to me (switchyard resolve | escalate)', ib.blockers, (b) => `${b.id} [${b.severity}] ${b.kind}: ${b.summary} — needs: ${b.needs} — from ${o.who(b.raisedBy)}${b.taskId ? ' on ' + b.taskId : ''}`),
+        sec('Review items routed to me (switchyard approve | escalate)', ib.blockers, (b) => `${b.id} [${REVIEW_LABEL[b.hardLine] ?? 'review'}]: ${b.summary} — needs: ${b.needs} — from ${o.who(b.raisedBy)}${b.taskId ? ' on ' + b.taskId : ''}`),
+        sec('My tasks in review (they come back to me on approval)', ib.inReview ?? [], taskLine),
         sec('Unread mentions', ib.mentions, (m) => `${m.id} ${m.ts.slice(0, 16)} @${m.actor} in ${m.channel}: ${m.text.split('\n')[0].slice(0, 120)}`),
         'Next: switchyard task show <T-x> for details.',
       ), ib);
@@ -529,6 +545,7 @@ export function run(argv, env = process.env) {
     }
 
     case 'review': {
+      if (sub === 'request') return raiseReview();
       const verdict = { approve: 'approved', approved: 'approved', changes: 'changes_requested', changes_requested: 'changes_requested' }[p[2]] ?? usage('verdict is approve or changes');
       const ev = write('deliverable.reviewed', { id: id(sub, 'deliverable id'), verdict, note: v.note });
       const t = snap.byId.tasks.get(ev.data.taskId);
@@ -539,7 +556,7 @@ export function run(argv, env = process.env) {
       if (sub !== 'request') usage('use: switchyard decision request --title ... --context ... --option ... --option ...');
       const ev = write('decision.requested', {
         title: req(v.title, '--title'), context: req(v.context, '--context'), options: v.option ?? [], recommendation: v.recommend,
-        ifNoDecision: v['if-no-decision'], severity: v.severity?.toUpperCase(), refs: v.task ? { taskId: id(v.task) } : {}, hardLine: v['hard-line'],
+        ifNoDecision: v['if-no-decision'], severity: v.severity?.toUpperCase(), refs: v.task ? { taskId: id(v.task) } : {}, hardLine: v.review ?? v['hard-line'],
       });
       return out(`Requested ${ev.data.id} [${ev.data.severity}]; routed to ${o.who(ev.data.routedTo)}`, snap.byId.decisions.get(ev.data.id));
     }
@@ -549,9 +566,23 @@ export function run(argv, env = process.env) {
       return out(`Decided ${ev.data.id}: ${ev.data.choice}`, snap.byId.decisions.get(ev.data.id));
     }
 
-    case 'block': {
-      const ev = write('blocker.raised', { taskId: v.task ? id(v.task) : undefined, kind: req(v.kind, '--kind'), summary: v.summary, needs: v.needs, severity: v.severity?.toUpperCase(), hardLine: v['hard-line'] });
-      return out(`Raised ${ev.data.id} [${ev.data.severity}]${ev.data.taskId ? ` on ${ev.data.taskId} (now blocked)` : ''}; routed to ${o.who(ev.data.routedTo)}`, snap.byId.blockers.get(ev.data.id));
+    case 'block': return raiseReview();   // the older name: the same review request
+
+    case 'fleet': {
+      if (!me) usage('fleet is for agents (the founder has a terminal)');
+      if (!sub) { const m = fleetMachines({ home: snap.home }); return out(m.length ? `Company machines: ${m.join(', ')}. switchyard fleet <machine> '<command>'` : 'This company has no machines set up for agents.', m); }
+      const r = runFleet({ home: snap.home, stateDir: snap.stateDir, actor, host: sub, cmd: p.slice(2).join(' ') });
+      return { text: [r.stdout, r.stderr].filter(Boolean).join(r.stdout && r.stderr ? '\n' : '') || `(no output, exit ${r.code})`, json: r, code: r.code };
+    }
+    case 'fleet-push': {
+      if (!me) usage('fleet-push is for agents');
+      const r = runFleetPush({ home: snap.home, stateDir: snap.stateDir, actor, host: sub, repo: p[2], workRoot: WORK_ROOT });
+      return { text: [r.stdout, r.stderr].filter(Boolean).join('\n') || `(exit ${r.code})`, json: r, code: r.code };
+    }
+    case 'approve': {
+      const ev = write('blocker.resolved', { id: id(sub, 'review item id (B-x)'), resolution: req(v.note, '--note') });
+      const b = snap.byId.blockers.get(ev.data.id);
+      return out(`Approved ${ev.data.id}${b.taskId ? `; ${b.taskId} goes back into production` : ''}`, b);
     }
 
     case 'escalate': {
@@ -562,7 +593,7 @@ export function run(argv, env = process.env) {
     }
 
     case 'resolve': {
-      const ev = write('blocker.resolved', { id: id(sub, 'blocker id'), resolution: req(v.note, '--note') });
+      const ev = write('blocker.resolved', { id: id(sub, 'review item id (B-x)'), resolution: req(v.note, '--note') });
       return out(`Resolved ${ev.data.id}`, snap.byId.blockers.get(ev.data.id));
     }
 
@@ -695,7 +726,7 @@ if (process.argv[1] && self()) {
     process.stderr.write(`switchyard: ${known ? e.message : e.stack}\n`);
     process.exitCode = known ? 1 : 2;
   };
-  const print = (r) => process.stdout.write((argv.includes('--json') ? JSON.stringify(r.json, null, 2) : r.text) + '\n');
+  const print = (r) => { process.stdout.write((argv.includes('--json') ? JSON.stringify(r.json, null, 2) : r.text) + '\n'); if (r.code) process.exitCode = r.code; };
   const first = argv.find((x) => !x.startsWith('-'));
   if (first === 'connections' || first === 'use' || first === 'browser' || first === 'export') runConnections(argv).then(print, fail);
   else { try { print(run(argv)); } catch (e) { fail(e); } }

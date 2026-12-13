@@ -69,7 +69,7 @@ test('blocked, stopped, failed and lost; 24 h window; Start work and resume orig
   const t3 = task('Charts keeper idle loop', 'charts', 'thea-marsh');
   const r1 = s.put('founder', 'run.requested', { agentId: 'yusra-birch', taskId: t1, via: 'start-work' });
   s.put('system', 'run.started', { id: r1.id, agentId: 'yusra-birch', taskId: t1, sessionId: 'c1', pid: process.pid, runtime: 'harness', provider: 'claude' });
-  const b = s.put('yusra-birch', 'blocker.raised', { taskId: t1, kind: 'access', summary: 'needs the server', needs: 'ssh' });
+  const b = s.put('yusra-birch', 'blocker.raised', { taskId: t1, kind: 'access', summary: 'needs the server', needs: 'ssh', hardLine: 'keys' });
   s.put('system', 'run.finished', { id: r1.id, exitCode: 0 });
   const r2 = s.put('founder', 'run.requested', { agentId: 'marisol-trent', taskId: t2, via: 'start-work' });
   s.put('system', 'run.started', { id: r2.id, agentId: 'marisol-trent', taskId: t2, sessionId: 'c2', pid: process.pid, runtime: 'harness' });
@@ -113,9 +113,9 @@ test('autonomy actions, authority, summary, filters and lanes', () => {
   const cards = sessionCards(snap, []);
   const c = card(cards, `cormac-hale/${t}`);
   assert.deepEqual(c.actions.map((a) => a.kind), ['code', 'deploy']);
-  assert.deepEqual(['buoys', 'tides', 'harbor'].map((d) => authorityOf(snap, d).mode), ['autonomous', 'supervised', 'supervised'], 'harbor is led by the founder: supervised until opted in');
-  const opted = { ...snap, settings: { ...snap.settings, authority: { default: 'autonomous', 'harbor': 'autonomous' } } };
-  assert.deepEqual([authorityOf(opted, 'harbor').mode, authorityOf(opted, 'harbor').note], ['autonomous', null]);
+  assert.deepEqual(['buoys', 'tides', 'harbor'].map((d) => authorityOf(snap, d).mode), ['autonomous', 'supervised', 'autonomous'], 'harbor is led by the founder and follows the autonomous default');
+  const opted = { ...snap, settings: { ...snap.settings, authority: { default: 'autonomous', 'harbor': 'supervised' } } };
+  assert.deepEqual([authorityOf(opted, 'harbor').mode, authorityOf(opted, 'harbor').note], ['supervised', null]);
   const nested = { ...snap, settings: { ...snap.settings, authority: { default: 'supervised', charts: 'autonomous' }, autonomyPaused: true } };
   assert.deepEqual([authorityOf(nested, 'charts').mode, authorityOf(nested, 'tides').mode, authorityOf(nested, 'charts').paused], ['autonomous', 'supervised', true]);
   // The card's tag and core's verdict are the same in every department, whatever is set.

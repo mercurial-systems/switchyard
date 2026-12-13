@@ -1,5 +1,5 @@
 import { castAuthor, useCastAuthor } from "./castAuthors";
-import { useCallback, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { VerityHarnessSystemMonitorStore } from "workbench-state";
 import {
     conversationFileChanges,
@@ -1582,7 +1582,7 @@ function openGroupFind(
  * sentence that only reads well for one kind of title.
  */
 function composerPlaceholder(groupName: string | undefined): string {
-    return groupName === undefined ? "Message Verity Harness…" : `Message Verity Harness in “${groupName}”…`;
+    return groupName === undefined ? "Message Switchyard…" : `Message Switchyard in “${groupName}”…`;
 }
 
 /**
@@ -3815,6 +3815,17 @@ function useComposerModelUsageWatch(
     return useMemo(() => (store ? verityHarnessComposerModelUsageWatch(store) : undefined), [store]);
 }
 
+/** Wide enough that the work-activity overlay leaves the conversation readable. */
+const ROOMY = "(min-width: 1500px)";
+function roomySubscribe(on: () => void): () => void {
+    const m = window.matchMedia(ROOMY);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+}
+function roomyNow(): boolean {
+    return window.matchMedia(ROOMY).matches;
+}
+
 function VerityHarnessWorkspaceSurface(props: VerityHarnessWorkspaceSurfaceProps) {
     const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage);
     const workspaceFocusedPane = useRef<AppShellFocusedPane>("workspace");
@@ -4152,9 +4163,14 @@ function VerityHarnessWorkspaceSurface(props: VerityHarnessWorkspaceSurfaceProps
         floatyChatId === undefined
             ? undefined
             : (props.spaces?.floatyKey(floatyChatId) ?? floatyChatId);
+    // In a narrow host (the Switchyard's Agent page and Review Room dock) the overlay panel would sit on the
+    // conversation, so there it starts closed and opens only when asked; a roomy window keeps it as before.
+    const roomy = useSyncExternalStore(roomySubscribe, roomyNow, () => true);
+    const [floatyAsked, setFloatyAsked] = useState<string | undefined>(undefined);
     const floatyShown =
         floatyKey !== undefined &&
         !panel.floatyCollapsed.has(floatyKey) &&
+        (roomy || floatyAsked === floatyKey) &&
         (floatyPlaces.length > 0 ||
             floatyOutputs.length > 0 ||
             floatyAgents.current.length > 0 ||
@@ -4957,6 +4973,7 @@ function VerityHarnessWorkspaceSurface(props: VerityHarnessWorkspaceSurfaceProps
                                 <WorkTabControls
                                     floatyOpen={floatyShown}
                                     onFloatyOpenChange={(open) => {
+                                        setFloatyAsked(open ? floatyKey : undefined);
                                         if (floatyKey !== undefined)
                                             props.workspace.panel.floatyCollapsedUpdate(
                                                 floatyKey,

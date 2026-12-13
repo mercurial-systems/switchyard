@@ -9,6 +9,8 @@ import { Avatar, Icon, StatusTag, Time } from "../components";
 import { navigate, type Route } from "../lib/routes";
 import { PRESENCE_LABEL, PRESENCE_STATUS, SEVERITY_STATUS, ceoItems, crossDeptTasks, deptStats, goalRollup, isPendingReview, openCounts, presenceOf, type DeptStats } from "../lib/select";
 import { useSnapshot } from "../lib/store";
+import { crossMessages, edges, linkItems } from "../lib/hub";
+import { pulse } from "../lib/townhall";
 import type { Department, Presence, Snapshot } from "../lib/types";
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -94,10 +96,10 @@ export default function SwitchyardMap() {
       <HQ s={s} box={L.hq} dept={hq} hoverProps={hoverProps} />
       <TitleBlock s={s} box={L.title} />
       <Legend box={L.legend} />
-      <Shared box={L.townhall} icon="townhall" name="Town Hall" route={{ name: "townhall" }} lines={townHallLines(s)} hoverProps={hoverProps} tip="Company goals, the founder's directives and executive reports." />
+      <Shared box={L.townhall} icon="townhall" name="Town Hall" route={{ name: "townhall" }} lines={townHallLines(s)} hoverProps={hoverProps} tip="How the company is doing, what each department reports, and what you ask of everyone." />
       <Shared box={L.review} icon="review" name="Review Room" route={{ name: "review" }} lines={reviewLines(s)} hoverProps={hoverProps} tip="Deliverables awaiting review, with their links and checks." />
       <Shared box={L.library} icon="library" name="Library" route={{ name: "library" }} lines={[["Company knowledge", null], ["Source inventory", null], ["Operating model · docs", null]]} hoverProps={hoverProps} tip="Company knowledge, the source inventory, the operating model and the product docs sites." />
-      <Shared box={L.hub} icon="hub" name="Coordination Hub" route={{ name: "hub" }} lines={hubLines(s)} hoverProps={hoverProps} tip="Cross-department tasks, handoffs and the hub channel." />
+      <Shared box={L.hub} icon="hub" name="Coordination Hub" route={{ name: "hub" }} lines={hubLines(s)} hoverProps={hoverProps} tip="Who works with whom across departments, what waits on another department, and the hub channel." />
     </svg>}
     {L && hover && <Tip L={L} hover={hover} />}
   </div>;
@@ -128,14 +130,14 @@ function DeptBuilding({ s, box, st, hoverProps, big }: { s: Snapshot; box: Box; 
   // presence dots: exec, managers, employees; wrap inside the card, "+N" when they do not fit
   // the blocker count takes the card's health colour (amber, or red for an open S1), so the dot and the count agree
   const blockers = st.openBlockers; const bcls = blockers ? `f-${st.health}` : "";
-  const left = `${st.openTasks} open`, right = pl(blockers, "blocker");
+  const left = `${st.openTasks} open`, right = `${blockers} in review`;
   const stacked = widthOf(left, 11, 500, true) + widthOf(right, 11, 500, true) + 12 > w - 24;   // narrow card: two count lines
   // the executive's character stands in the card's lower right when the card has room; the dots stop above it
   const cs = big ? 40 : 34; const ex = st.executive && h - (big ? 52 : 46) - (stacked ? 38 : 24) >= cs + 22 && w >= 150 ? st.executive : null;
   const top = y + (big ? 52 : 46), bottom = y + h - (stacked ? 38 : 24) - (ex ? cs + 2 : 0), step = 9, per = Math.max(1, Math.floor((w - 24 + (step - 6)) / step));
   const rowsFit = Math.max(1, Math.floor((bottom - top + (step - 6)) / step)); const cap = per * rowsFit;
   const shown = st.agents.length > cap ? st.agents.slice(0, cap - 1) : st.agents; const extra = st.agents.length - shown.length;
-  return <g className={`bldg ${st.health === "nogo" ? "nogo" : ""}`} tabIndex={0} role="button" aria-label={`${d.name}: ${st.openTasks} open tasks, ${blockers} blockers`} onClick={go(r)} onKeyDown={keyGo(r)} {...hoverProps(box, () => <DeptTip s={s} st={st} />)}>
+  return <g className={`bldg ${st.health === "nogo" ? "nogo" : ""}`} tabIndex={0} role="button" aria-label={`${d.name}: ${st.openTasks} open tasks, ${blockers} in review`} onClick={go(r)} onKeyDown={keyGo(r)} {...hoverProps(box, () => <DeptTip s={s} st={st} />)}>
     <rect className="box" x={x} y={y} width={w} height={h} rx={6} />
     <text className="nm" x={x + 12} y={y + (big ? 24 : 21)} style={{ fontSize: nameSize }}>{fit(d.name, w - 36, nameSize, 600)}</text>
     <circle className={`hd f-${st.health}`} cx={x + w - 14} cy={y + (big ? 19 : 17)} r={4} />
@@ -157,7 +159,7 @@ function DeptTip({ s, st }: { s: Snapshot; st: DeptStats }) {
       <span>Executive</span><b>{d.executive === s.founderId ? `${s.roster.ceo.name} (Founder)` : st.executive ? `${st.executive.name}` : "—"}</b>
       <span>Team</span><b>{st.agents.length} agents · {pr.working} working · {pr.blocked} blocked · {pr.in_review} in review</b>
       <span>Tasks</span><b>{st.openTasks} open · {st.blockedTasks} blocked · {st.inReview} in review</b>
-      <span>Blockers</span><b className={st.openBlockers ? `c-${SEVERITY_STATUS[st.worstBlocker ?? "S3"]}` : ""}>{st.openBlockers ? `${st.openBlockers} open (worst ${st.worstBlocker})` : "none"}</b>
+      <span>In review</span><b className={st.openBlockers ? `c-${SEVERITY_STATUS[st.worstBlocker ?? "S3"]}` : ""}>{st.openBlockers ? `${st.openBlockers} open (worst ${st.worstBlocker})` : "none"}</b>
       <span>Decisions</span><b>{st.openDecisions} pending</b>
       <span>Reviews</span><b>{st.pendingReviews} awaiting review</b>
     </div>
@@ -174,7 +176,7 @@ function HQ({ s, box, dept, hoverProps }: { s: Snapshot; box: Box; dept?: Depart
   const cn: Box = { x: inner.x, y: inner.y, w: box.w - 30 - ceoW, h: inner.h };
   const co: Box = { x: cn.x + cn.w + 10, y: inner.y, w: ceoW, h: inner.h };
   const r: Route = { name: "ceo" };
-  const cols: [string, number][] = [["decisions", ceo.decisions.length], ["blockers", ceo.blockers.length], ["reviews", ceo.reviews.length]];
+  const cols: [string, number][] = [["decisions", ceo.decisions.length], ["review", ceo.blockers.length], ["sign-off", ceo.reviews.length]];
   const cw = (co.w - 24) / 3;
   return <g>
     <rect className="block hq" x={box.x} y={box.y} width={box.w} height={box.h} rx={10} />
@@ -197,10 +199,10 @@ function CeoTip({ s }: { s: Snapshot }) {
   const c = ceoItems(s);
   return <>
     <div className="tip-h"><b>Founder's Office</b><span className="muted">{s.roster.ceo.name}</span></div>
-    <p className="tip-m">Only what is the founder's to decide reaches this room: decisions and blockers routed to the founder, reviews of executive work, the company goal roll-up and the department pulse.</p>
+    <p className="tip-m">Only what is the founder's to decide reaches this room: decisions, the sensitive reviews (payments, personal information, private keys, authority & upgrades), sign-off of executive work, the company goal roll-up and the department pulse.</p>
     <div className="tip-kv">
       <span>Decisions</span><b>{c.decisions.length} waiting</b>
-      <span>Blockers</span><b className={c.blockers.length ? "c-caution" : ""}>{c.blockers.length} escalated</b>
+      <span>Review</span><b className={c.blockers.length ? "c-caution" : ""}>{c.blockers.length} for you</b>
       <span>Reviews</span><b>{c.reviews.length} awaiting the founder</b>
       <span>Goals</span><b>{c.goals.length} company goals</b>
     </div>
@@ -211,8 +213,9 @@ function CeoTip({ s }: { s: Snapshot }) {
 // ------------------------------------------------------------------ shared buildings, title, legend
 type Line = [string, number | null];
 function townHallLines(s: Snapshot): Line[] {
-  const roll = goalRollup(s); const reports = ceoItems(s).reports;
-  return [[pl(roll.length, "company goal"), roll.length], [pl(s.directives.length, "directive"), s.directives.length], [reports.length ? `last report ${fmtShort(reports[reports.length - 1].ts)}` : "no reports yet", null]];   // reports are oldest first
+  // What the whole company hears: who is waiting on the founder, what got decided, what the executives last said.
+  const p = pulse(s); const reports = ceoItems(s).reports;
+  return [[`${p.waitingOnYou} waiting on you`, p.waitingOnYou], [pl(p.decidedMonth, "decision") + " · 30 days", null], [reports.length ? `last report ${fmtShort(reports[reports.length - 1].ts)}` : `${pl(goalRollup(s).length, "company goal")} · ${pl(s.directives.length, "directive")}`, null]];   // reports are oldest first
 }
 function reviewLines(s: Snapshot): Line[] {
   const pending = s.deliverables.filter(isPendingReview).length; const toAli = ceoItems(s).reviews.length;
@@ -220,10 +223,11 @@ function reviewLines(s: Snapshot): Line[] {
   return [[`${pending} awaiting review`, pending], [`${toAli} for the founder`, toAli], [`${approved} approved`, null]];
 }
 function hubLines(s: Snapshot): Line[] {
-  const cross = crossDeptTasks(s); const open = cross.filter((t) => !["done", "cancelled"].includes(t.status)).length;
-  const handoffs = s.tasks.reduce((n, t) => n + (t.handoffs?.length ?? 0), 0);
-  const msgs = s.messages.filter((m) => m.channel === "hub").length;
-  return [[pl(open, "cross-dept task"), open], [pl(handoffs, "handoff"), null], [pl(msgs, "hub message"), null]];
+  // The same reading as the Coordination Hub page (lib/hub.ts): pairs that work together, what waits across departments, cross talk.
+  const pairs = edges(linkItems(s)).filter((e) => e.strong > 0).length;
+  const waiting = linkItems(s).filter((i) => i.kind === "waits" || i.kind === "held").length;
+  const month = Date.now() - 30 * 86_400_000; const talk = crossMessages(s).filter((x) => Date.parse(x.m.ts) >= month).length;
+  return [[pl(pairs, "pair") + " working together", null], [`${waiting} waiting across departments`, waiting], [pl(talk, "message") + " between departments", null]];
 }
 const pl = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 function fmtShort(ts: string): string {
@@ -243,7 +247,7 @@ function Shared({ box, icon, name, route, lines, tip, hoverProps }: { box: Box; 
 
 function TitleBlock({ s, box }: { s: Snapshot; box: Box }) {
   const c = openCounts(s); const { x, y, w, h } = box; if (h < 40) return null;
-  const rows: string[] = [`${pl(s.roster.departments.length, "department")} · ${pl(c.agents, "agent")}`, `${c.working} working now`, `${pl(c.tasks, "open task")} · ${pl(c.blockers, "blocker")}`];
+  const rows: string[] = [`${pl(s.roster.departments.length, "department")} · ${pl(c.agents, "agent")}`, `${c.working} working now`, `${pl(c.tasks, "open task")} · ${c.blockers} in review`];
   const fitRows = Math.max(0, Math.floor((h - 46) / 16));
   return <g className="title-block">
     <text className="t1" x={x + w / 2} y={y + 24} textAnchor="middle">SWITCHYARD</text>
@@ -261,7 +265,7 @@ function Legend({ box }: { box: Box }) {
     {LEGEND.map((p, i) => item(`pd f-${PRESENCE_STATUS[p]}`, PRESENCE_LABEL[p], i, y + 28))}
     {h >= 112 && <>
       <text className="blabel" x={x + 4} y={y + 80}>DEPARTMENT HEALTH</text>
-      {([["go", "nothing stuck"], ["caution", "blocked / on the founder"], ["nogo", "S1 open"]] as const).map(([st, l], i) => item(`hd f-${st}`, l, i, y + 94, 3.5))}
+      {([["go", "nothing stuck"], ["caution", "in review / on the founder"], ["nogo", "S1 open"]] as const).map(([st, l], i) => item(`hd f-${st}`, l, i, y + 94, 3.5))}
     </>}
   </g>;
 }

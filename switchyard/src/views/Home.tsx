@@ -145,8 +145,8 @@ function NeedsYou({ s }: { s: Snapshot }) {
   return <>
     {decisions.length > 0 && <div className="hp-h">Decisions <i>{decisions.length}</i></div>}
     {decisions.map((q) => <button key={q.id} className="hp-row" onClick={open}><SevPill sev={q.severity} /><span className="hp-main"><b>{q.title}</b><i>{q.department ? deptName(s, q.department) : "company"} · <Time ts={q.createdAt} /></i></span></button>)}
-    {blockers.length > 0 && <div className="hp-h">Blockers <i>{blockers.length}</i></div>}
-    {blockers.map((b) => <button key={b.id} className="hp-row" onClick={open}><SevPill sev={b.severity} /><span className="hp-main"><b>{b.summary}</b><i>{deptName(s, b.department)} · <Time ts={b.createdAt} /></i></span></button>)}
+    {blockers.length > 0 && <div className="hp-h">In review <i>{blockers.length}</i></div>}
+    {blockers.map((b) => { const t = taskById(s, b.taskId); return <button key={b.id} className="hp-row" onClick={open} title={b.summary}><SevPill sev={b.severity} /><span className="hp-main"><b>{t?.title ?? b.needs ?? b.summary}</b><i>{b.kind} blocker · {deptName(s, b.department)} · <Time ts={b.createdAt} /></i></span></button>; })}
     {c.reviews.length > 0 && <div className="hp-h">Reviews <i>{c.reviews.length}</i></div>}
     {c.reviews.map((d) => <button key={d.id} className="hp-row" onClick={open}><Pill s="hold">review</Pill><span className="hp-main"><b>{d.title}</b><i><Time ts={d.createdAt} /></i></span></button>)}
     <button className="hp-more" onClick={open}>Open the Founder's Office<Icon name="chevron" size={12} /></button>
@@ -158,9 +158,9 @@ function PlanView({ s, p }: { s: Snapshot; p: Plan }) {
   const cell = (n: number | string, l: string, title: string, warn = false) => <div className="hp-stat" title={title}><b className={warn ? "c-nogo" : ""}>{n}</b><span>{l}</span></div>;
   return <>
     <div className="hp-stats">
-      {cell(p.ready.length, "ready now", "open tasks with an owner, no blocker and every dependency done")}
+      {cell(p.ready.length, "ready now", "open tasks with an owner, nothing in review and every dependency done")}
       {cell(p.waiting.length, "waiting", "open tasks whose dependencies are still open")}
-      {cell(p.held.length, "held", "no owner, a blocker, in review, or already queued or running")}
+      {cell(p.held.length, "held", "no owner, in review, awaiting sign-off, or already queued or running")}
       {cell(p.steps.length, "rounds", `${tasks} tasks at ${p.caps.total} runs at once and ${p.caps.perDept} per department`)}
       {p.cycles.length > 0 && cell(p.cycles.length, "loops", "tasks that wait on each other in a circle", true)}
     </div>

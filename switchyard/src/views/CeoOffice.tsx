@@ -7,8 +7,11 @@ import { Dot, Empty, Icon, KV, Panel, Pill, Tabs, TextArea, Time, ViewHead, Butt
 import { navigate } from "../lib/routes";
 import { HEALTH_STATUS, agentById, ceoItems, deptStats, nameOf, taskById } from "../lib/select";
 import { append, useSnapshot } from "../lib/store";
+import { REVIEW_SCOPE, reviewItems, reviewLabel } from "../lib/review";
 import type { Blocker, Decision, Deliverable, Snapshot } from "../lib/types";
 import { CompanyGoals } from "./ceo-goals";
+import { execRows } from "../lib/townhall";
+import "./ceo.css";
 import { DeliverableBody, DeptLink, ErrLine, EvidenceLink, ReviewForm, SevPill, Sources, TaskLink, TaskPill, Who, bySeverityThenAge, clip, deptName, plural, useAct } from "./ceo-kit";
 import { AccessPanel, AutonomyPanel, DirectiveForm, DirectiveList, KillSwitch, SettingsPanel } from "./ceo-levers";
 
@@ -19,20 +22,20 @@ export default function CeoOffice() {
   const reviews = [...c.reviews].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const s1 = [...decisions, ...blockers].some((x) => x.severity === "S1");
   const [tab, setTab] = useState("directive");
-  const led = s.roster.departments.filter((d) => d.executive === s.founderId);
-  const parts = [decisions.length && plural(decisions.length, "decision"), blockers.length && plural(blockers.length, "blocker"), reviews.length && plural(reviews.length, "review")].filter(Boolean);
+  const parts = [decisions.length && plural(decisions.length, "decision"), blockers.length && reviewItems(blockers.length), reviews.length && `${reviews.length} to sign off`].filter(Boolean);
   return <div className="view">
-    <ViewHead title="Founder's Office" sub={c.count ? `Waiting on you: ${parts.join(", ")}` : "Nothing needs you right now"} right={<span className="row nowrap" style={{ gap: 12 }}><KillSwitch small from="the Founder's Office" /><span className="muted small">{s.roster.ceo.name} · {s.roster.ceo.title}{led.length > 0 && ` · executive of ${led.map((d) => d.name).join(", ")}`}</span></span>} />
+    <ViewHead title="Founder's Office" sub={c.count ? `Waiting on you: ${parts.join(", ")}` : "Nothing needs you right now"} right={<span className="row nowrap" style={{ gap: 12 }}><KillSwitch small from="the Founder's Office" /><span className="muted small">{s.roster.ceo.name} · {s.roster.ceo.title}{(() => { const led = s.roster.departments.filter((d) => d.executive === s.founderId).map((d) => d.name); return led.length ? ` · leads ${led.join(", ")}` : ""; })()}</span></span>} />
 
     <button className="vb-calm vb-asst" onClick={() => navigate({ name: "home" })} title="Open the chat with your assistant"><Icon name="spark" size={16} /><span className="grow">Talk it through with your assistant: it knows your decisions, your inbox, every task and the work plan. It proposes, you apply.</span><span className="c-data">Open the chat</span><Icon name="chevron" size={13} /></button>
 
     {c.count === 0
-      ? <div className="vb-calm"><Dot s="go" />Nothing needs you right now. No decision, blocker or review is waiting on you; everything else stays with the departments.</div>
+      ? <div className="vb-calm"><Dot s="go" />Nothing needs you right now. No decision, review or sign-off is waiting on you. Only payments, personal information, private keys, and authority & upgrades come here; the agents clear everything else themselves.</div>
       : <Panel title="Needs you" status={s1 ? "nogo" : undefined} right={<span>{plural(c.count, "item")}</span>}>
         <div className="col gap-l">
           <Group label="Decisions" n={decisions.length} none="No decision is waiting on you.">{decisions.map((q) => <DecisionItem key={q.id} q={q} />)}</Group>
-          <Group label="Blockers escalated to you" n={blockers.length} none="No blocker is waiting on you.">{blockers.map((b) => <BlockerItem key={b.id} b={b} />)}</Group>
-          <Group label="Reviews" n={reviews.length} none="No deliverable is waiting for your review.">{reviews.map((d) => <ReviewItem key={d.id} d={d} />)}</Group>
+          <Group label="Needs your review" hint={REVIEW_SCOPE} n={blockers.length} none="Nothing sensitive is waiting on you.">{blockers.map((b) => <BlockerItem key={b.id} b={b} />)}</Group>
+          {c.handBack.length > 0 && <div className="muted small">{plural(c.handBack.length, "older item")} from before review ({c.handBack.map((b) => b.id).join(", ")}) {c.handBack.length === 1 ? "is not a review item and goes" : "are not review items and go"} back to {c.handBack.length === 1 ? "its owner" : "their owners"} to clear {s.settings.autonomyPaused ? "when you press Resume" : "now"}.</div>}
+          <Group label="Work to sign off" n={reviews.length} none="No deliverable is waiting for your sign-off.">{reviews.map((d) => <ReviewItem key={d.id} d={d} />)}</Group>
         </div>
       </Panel>}
 
@@ -41,9 +44,9 @@ export default function CeoOffice() {
       <Panel title="Recently approved" right={<span>accepted by an executive or by you</span>}><Approved /></Panel>
     </div>
 
-    <Panel title="Department pulse" right={<span>health is the Switchyard verdict: red = open S1 item; amber = open blocker, blocked task or a decision with you</span>}><Pulse /></Panel>
+    <Panel title="Department pulse" right={<span>what needs attention first · red: an S1 item is open · amber: something in review or a decision with you</span>}><Pulse /></Panel>
 
-    <Panel title="Answers in the Harness" right={<span>what sessions asked, and what you answered (harness.approval)</span>}><Approvals /></Panel>
+    <Panel title="Answers in the Harness" right={<span>what sessions asked you, and what you answered</span>}><Approvals /></Panel>
 
     {s.autonomyActions.length > 0 && <Panel title="Autonomy actions" right={<span>privileged steps autonomous runs took — code, merges, deploys, server actions, grants, decisions</span>}><AutonomyActions /></Panel>}
 
@@ -58,9 +61,10 @@ export default function CeoOffice() {
   </div>;
 }
 
-function Group({ label, n, none, children }: { label: string; n: number; none: string; children: ReactNode }) {
+function Group({ label, hint, n, none, children }: { label: string; hint?: string; n: number; none: string; children: ReactNode }) {
   return <div className="col gap-s">
     <span className="label">{label} {n > 0 && <span className="mono" style={{ letterSpacing: 0 }}>· {n}</span>}</span>
+    {hint && <span className="muted small">{hint}</span>}
     {n ? <div className="col gap-s">{children}</div> : <span className="muted small">{none}</span>}
   </div>;
 }
@@ -109,22 +113,22 @@ function DecisionItem({ q }: { q: Decision }) {
   </details>;
 }
 
-// ------------------------------------------------------------------ blockers
+// ------------------------------------------------------------------ review (blocker records)
 function BlockerItem({ b }: { b: Blocker }) {
   const s = useSnapshot(); const { err, act } = useAct(); const [note, setNote] = useState("");
   const t = taskById(s, b.taskId);
   const resolve = () => act(() => append("blocker.resolved", { id: b.id, resolution: note.trim() }));
-  // "Send back": core has no downward routing, so the founder resolves the blocker with a direction and tells the raiser and
+  // "Send back": core has no downward routing, so the founder settles the review with their direction and tells the raiser and
   // whoever escalated it, on the task thread (else the department channel).
   const sendBack = () => act(async () => {
     const n = note.trim(); if (!n) throw new Error("write the direction you are sending back");
     await append("blocker.resolved", { id: b.id, resolution: `Sent back by the founder with direction: ${n}` });
     const channel = b.taskId ? `task:${b.taskId}` : b.department ? `dept:${b.department}` : null;
     const who = [...new Set([b.raisedBy, ...b.history.filter((h) => h.type === "blocker.escalated").map((h) => h.actor)])].filter((id) => agentById(s, id));
-    if (channel) await append("message.posted", { channel, text: `${who.map((id) => `@${id}`).join(" ")} Blocker ${b.id} is sent back to you with direction: ${n}`.trim(), refs: { blockerId: b.id, ...(b.taskId ? { taskId: b.taskId } : {}) } });
+    if (channel) await append("message.posted", { channel, text: `${who.map((id) => `@${id}`).join(" ")} Review ${b.id} is sent back to you with direction: ${n}`.trim(), refs: { blockerId: b.id, ...(b.taskId ? { taskId: b.taskId } : {}) } });
   });
   return <details className="vb-item">
-    <summary><span className="vb-sum"><SevPill sev={b.severity} /><Pill>{b.kind}</Pill><span className="t">{b.summary}</span><span className="m">{deptName(s, b.department)} · <Time ts={b.createdAt} /></span></span></summary>
+    <summary><span className="vb-sum ceo-sum"><SevPill sev={b.severity} /><span className="ceo-two"><span className="t">{t?.title ?? b.needs ?? b.summary}</span><span className="d"><span className="ceo-kind">{reviewLabel(b)}</span>{clip(b.summary.replace(/^B-[A-Z0-9]{6}('s)?\s*/, ""), 220)}</span></span><span className="m">{deptName(s, b.department)} · <Time ts={b.createdAt} /></span></span></summary>
     <div className="vb-body">
       <KV plain rows={[
         ["Needs", <b style={{ fontWeight: 500, color: "var(--fg)" }}>{b.needs}</b>],
@@ -133,9 +137,9 @@ function BlockerItem({ b }: { b: Blocker }) {
         ...(t ? [["Task", <span><TaskLink id={t.id} full /> <TaskPill status={t.status} /></span>] as [string, ReactNode]] : []),
         ...(b.escalations ? [["Escalated", <div className="col gap-s">{escalationNotes(s, b)}</div>] as [string, ReactNode]] : []),
       ]} />
-      <TextArea rows={2} placeholder="What you granted or decided (resolve), or your direction (send back)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <TextArea rows={2} placeholder="What you approved or decided, or your direction (send back)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="row">
-        <Button tier="write" icon="check" disabled={!note.trim()} onClick={resolve} title="close the blocker with this resolution; a blocked task returns to in progress">Resolve</Button>
+        <Button tier="write" icon="check" disabled={!note.trim()} onClick={resolve} title="approve it with this note; the task goes back to its owner and into the work">Approve &amp; return to work</Button>
         <Button tier="write" icon="back" disabled={!note.trim()} onClick={sendBack} title="close it with your direction and post the direction to the task thread">Send back with direction</Button>
         <span className="muted tiny mono">{b.id}</span>
       </div>
@@ -201,23 +205,31 @@ function healthWhy(s: Snapshot, id: string) {
   const parts = [
     open.filter((x) => x.severity === "S1").length && plural(open.filter((x) => x.severity === "S1").length, "open S1 item"),
     open.filter((x) => x.severity === "S2").length && plural(open.filter((x) => x.severity === "S2").length, "open S2 item"),
-    st.openBlockers && plural(st.openBlockers, "open blocker"), st.blockedTasks && plural(st.blockedTasks, "blocked task"),
+    st.openBlockers && `${st.openBlockers} in review`, st.blockedTasks && `${plural(st.blockedTasks, "task")} in review`,
     s.decisions.filter((q) => q.status === "open" && q.department === id && q.routedTo === s.founderId).length && "a decision waiting on you",
   ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "no open S1/S2 items, blockers or blocked tasks";
+  return parts.length ? parts.join(" · ") : "no open S1/S2 items and nothing in review";
 }
 function Pulse() {
-  const s = useSnapshot();
-  const num = (n: number, cls = "") => <td className={`num fit ${n ? cls : "muted"}`}>{n}</td>;
-  return <table className="dense vb-t"><thead><tr><th className="fit" /><th className="fit">Department</th><th className="fit">Executive</th><th>Latest report</th><th className="num fit">Open</th><th className="num fit">Blocked</th><th className="num fit">Review</th><th className="num fit">Blockers</th><th className="num fit">Decisions</th></tr></thead><tbody>
-    {s.ceo.pulse.map((p) => { const st = deptStats(s, p.department); const contra = p.statedHealth && p.statedHealth !== p.health; return <tr key={p.department} className="click" onClick={() => navigate({ name: "dept", id: p.department })} title={`${p.name}: ${healthWhy(s, p.department)}`}>
-      <td className="fit"><Dot s={HEALTH_STATUS[p.health]} title={`${p.health}: ${healthWhy(s, p.department)}`} /></td>
-      <td className="fit" style={{ color: "var(--fg)" }}>{p.name}</td>
-      <td className="fit">{p.executive === s.founderId ? "you" : nameOf(s, p.executive)}</td>
-      <td className="x" title={p.report?.text}>{p.report
-        ? <>{contra && <Pill s={HEALTH_STATUS[p.statedHealth!]} title="the health the executive stated in the report differs from the Switchyard verdict">says {p.statedHealth}</Pill>} {excerpt(p.report.text)} <span className="muted">· <Time ts={p.report.ts} /></span></>
-        : <span className="muted">no report yet</span>}</td>
-      {num(st.openTasks)}{num(st.blockedTasks, "c-nogo")}{num(st.inReview)}{num(st.openBlockers)}{num(st.openDecisions)}
-    </tr>; })}
-  </tbody></table>;
+  const s = useSnapshot(); const [all, setAll] = useState(false);
+  const rows = new Map(execRows(s).map((r) => [r.dept, r]));
+  const order = [...s.ceo.pulse].sort((x, y) => (rows.get(y.department)?.attention ?? 0) - (rows.get(x.department)?.attention ?? 0) || x.name.localeCompare(y.name));
+  const quiet = order.filter((p) => (rows.get(p.department)?.attention ?? 0) === 0).length;
+  const shown = all || order.length <= 10 ? order : order.slice(0, Math.max(8, order.length - quiet));
+  const num = (n: number, cls = "") => <td className={`num fit ${n ? cls : "ceo-zero"}`}>{n || "–"}</td>;
+  return <div className="col gap-s">
+    <table className="dense vb-t ceo-pulse"><thead><tr><th className="fit" /><th className="fit">Department</th><th className="fit">Executive</th><th>Latest</th><th className="num fit">Open</th><th className="num fit">In review</th><th className="num fit">Sign-off</th><th className="num fit">Review items</th><th className="num fit">Decisions</th></tr></thead><tbody>
+      {shown.map((p) => { const st = deptStats(s, p.department); const r = rows.get(p.department); const contra = p.statedHealth && p.statedHealth !== p.health; return <tr key={p.department} className="click" onClick={() => navigate({ name: "dept", id: p.department })} title={`${p.name}: ${healthWhy(s, p.department)}`}>
+        <td className="fit"><Dot s={HEALTH_STATUS[p.health]} title={`${p.health}: ${healthWhy(s, p.department)}`} /></td>
+        <td className="fit" style={{ color: "var(--fg)" }}>{p.name}</td>
+        <td className="fit">{p.executive === s.founderId ? "you" : nameOf(s, p.executive)}</td>
+        <td className="x" title={p.report?.text}>{p.report
+          ? <>{contra && <Pill s={HEALTH_STATUS[p.statedHealth!]} title="the health the executive stated in the report differs from the Switchyard verdict">says {p.statedHealth}</Pill>} {excerpt(p.report.text)} <span className="muted">· <Time ts={p.report.ts} /></span></>
+          : <span className="ceo-latest">{healthWhy(s, p.department).replace(/^no open S1\/S2 items and nothing in review$/, "all clear")}<span className="muted">{r?.lastActive ? <> · active <Time ts={r.lastActive} /></> : " · no activity yet"}{r ? ` · ${plural(r.people, "person", "people")}` : ""}</span></span>}</td>
+        {num(st.openTasks)}{num(st.blockedTasks, "c-caution")}{num(st.inReview)}{num(st.openBlockers)}{num(st.openDecisions)}
+      </tr>; })}
+    </tbody></table>
+    {shown.length < order.length && <button className="ceo-more" onClick={() => setAll(true)}>Show the {order.length - shown.length} quiet {order.length - shown.length === 1 ? "department" : "departments"}</button>}
+    {all && order.length > 10 && <button className="ceo-more" onClick={() => setAll(false)}>Show only what needs attention</button>}
+  </div>;
 }

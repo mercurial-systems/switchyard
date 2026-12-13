@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 export interface MemoryFeed { id: string; connection: string; tool: string; label: string; args: Record<string, unknown> }
 export interface MemoryApp { id: string; name: string; tools: { name: string; description: string }[] }
 export interface MemoryState { chat: boolean; feeds: MemoryFeed[]; running: boolean; lastError: string | null; apps: MemoryApp[] }
-export interface ReviewCounts { items: number; added: number; merged: number; rewritten: number; retired: number; repeats: number }
+export interface ReviewCounts { items: number; added: number; merged: number; rewritten: number; retired: number; repeats: number; tidy?: boolean; lessons?: number; note?: string }
 
 interface MemoryBridge { memory: (op: string, arg?: unknown) => Promise<unknown>; onMemory: (cb: () => void) => () => void }
 const m = (): MemoryBridge | null => { const w = (window as unknown as { switchyard?: Partial<MemoryBridge> }).switchyard; return w?.memory && w.onMemory ? (w as MemoryBridge) : null; };

@@ -1,0 +1,56 @@
+/* Department org chart: founder -> executive -> managers -> their teams, joined by hairlines. */
+.org { display: flex; flex-direction: column; gap: var(--s4); }
+.org-sum { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 12.5px; color: var(--fg-2); }
+.org-sum b { color: var(--fg); font-weight: 600; margin-right: 4px; font-variant-numeric: tabular-nums; }
+.org-tree { display: flex; flex-direction: column; align-items: center; overflow-x: auto; padding: var(--s3) var(--s2) var(--s4); border: 1px solid var(--hair-2); border-radius: var(--radius); background: radial-gradient(1200px 300px at 50% 0, rgba(120, 140, 255, .05), transparent 70%), rgba(8, 11, 16, .72); }
+.org-level { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.org-level.wide { align-self: stretch; }
+.org-lab { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--fg-3); font-weight: 600; }
+.org-stem { width: 1px; height: 22px; background: var(--hair-4, rgba(255, 255, 255, .22)); }
+.org-top, .org-node { display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; outline: none; border: 1px solid var(--hair-2); background: var(--ink-2); border-radius: 12px; transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease), transform var(--fast) var(--ease); }
+.org-top:hover, .org-node:hover { border-color: var(--hair-4, rgba(255, 255, 255, .22)); background: var(--ink-3); }
+.org-top:focus-visible, .org-node:focus-visible { border-color: var(--ice-line); }
+.org-top { padding: 8px 16px 8px 9px; }
+.org-you { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 13px; color: var(--ink-0, #000); background: linear-gradient(135deg, #f3e7c6, #c9b37a); }
+.org-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.org-who b { font-size: 13px; font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-who span { font-size: 11.5px; color: var(--fg-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-who em { font-style: normal; font-size: 11px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-state { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; padding-left: 6px; }
+.org-node.k-exec { padding: 12px 18px 12px 12px; min-width: 360px; border-color: rgba(160, 140, 255, .35); background: linear-gradient(rgba(140, 120, 255, .08), rgba(140, 120, 255, .02)), var(--ink-2); }
+.org-node.k-exec .org-who b { font-size: 15px; }
+.org-node.k-mgr { padding: 10px 12px 10px 10px; width: 100%; border-color: rgba(255, 255, 255, .13); }
+.org-node.k-emp { padding: 6px 10px 6px 8px; border-color: transparent; background: transparent; border-radius: 9px; }
+.org-node.k-emp:hover { background: var(--ink-2); border-color: var(--hair-2); }
+.org-node.k-emp .org-who b { font-size: 12.5px; font-weight: 500; }
+.org-node.k-emp .org-who span { font-size: 11px; color: var(--fg-2); }
+/* managers side by side, a bus line joining them to the executive's stem */
+.org-cols { display: grid; gap: 0 var(--s3); width: 100%; }
+.org-col { position: relative; display: flex; flex-direction: column; gap: 6px; padding-top: 18px; min-width: 0; }
+.org-col::before, .org-col::after { content: ""; position: absolute; top: 0; height: 1px; width: calc(50% + var(--s3) / 2); background: var(--hair-4, rgba(255, 255, 255, .22)); }
+.org-col::before { left: calc(var(--s3) / -2); }
+.org-col::after { right: calc(var(--s3) / -2); }
+.org-col:first-child::before, .org-col:last-child::after { display: none; }
+.org-cols[data-n="1"] .org-col::before, .org-cols[data-n="1"] .org-col::after { display: none; }
+.org-col > .org-node.k-mgr { position: relative; }
+.org-col > .org-node.k-mgr::before { content: ""; position: absolute; left: 50%; top: -19px; width: 1px; height: 18px; background: var(--hair-4, rgba(255, 255, 255, .22)); }
+/* a manager's team: a rail down the left with a tick to each person */
+.org-team { position: relative; display: flex; flex-direction: column; gap: 1px; margin-left: 22px; padding-left: 14px; }
+.org-team::before { content: ""; position: absolute; left: 0; top: -6px; bottom: 18px; width: 1px; background: var(--hair-3, rgba(255, 255, 255, .14)); }
+.org-team > .org-node { position: relative; }
+.org-team > .org-node::before { content: ""; position: absolute; left: -14px; top: 50%; width: 12px; height: 1px; background: var(--hair-3, rgba(255, 255, 255, .14)); }
+.org-others { display: flex; flex-direction: column; gap: 4px; padding: var(--s3); border: 1px dashed var(--hair-2); border-radius: var(--radius); }
+.org-rows { width: 100%; }
+.org-row { position: relative; width: 100%; }
+/* more than three managers: rows hang off a spine on the left, so no line runs through anyone's card */
+.org-rows.multi .org-row { padding-left: 22px; }
+.org-rows.multi .org-row.next { padding-top: var(--s5, 28px); }
+.org-rows.multi .org-row::after { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; width: 1px; background: var(--hair-4, rgba(255, 255, 255, .22)); }
+.org-rows.multi .org-row:last-child::after { bottom: auto; height: var(--s5, 28px); }
+.org-rows.multi .org-row:first-child:last-child::after { display: none; }
+.org-rows.multi .org-row:first-child::after { top: 0; }
+.org-rows.multi .org-row:last-child:not(.next)::after { height: 1px; }
+.org-rows.multi .org-col:first-child::before { display: block; left: -14px; width: calc(50% + 14px); }
+.org-rows.multi .org-cols[data-n="1"] .org-col::after { display: none; }
+.org-rows.multi .org-cols[data-n="1"] .org-col::before { display: block; }
+.org-node .org-who { flex: 1; }

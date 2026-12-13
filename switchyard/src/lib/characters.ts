@@ -8,7 +8,7 @@ import type { Agent, Level, Presence } from "./types";
 
 export type Accessory = "glasses" | "headset" | "antenna" | "cap" | "bowtie" | "sprout" | "none";
 /** What the character is doing: presence, plus "talking" while one of the agent's runs streams output in this app. */
-export type Mood = "idle" | "busy" | "talking" | "review" | "blocked" | "off";
+export type Mood = "idle" | "busy" | "talking" | "review" | "off";   // no sad, worried or stressed faces: a blocked agent stays calm
 export type Frame = "open" | "blink" | "talk";
 export const FRAMES: Frame[] = ["open", "blink", "talk"];
 
@@ -102,7 +102,7 @@ export function characterFor(agent: Pick<Agent, "id" | "title" | "department" | 
   };
 }
 
-export const MOOD_OF: Record<Presence, Mood> = { working: "busy", in_review: "review", blocked: "blocked", idle: "idle", off: "off" };
+export const MOOD_OF: Record<Presence, Mood> = { working: "busy", in_review: "review", blocked: "idle", idle: "idle", off: "off" };
 
 /** One still frame as a small SVG (the Workbench shows these as images): open, blink (eyes shut) or talk (mouth open). */
 export function svgFor(c: Character, frame: Frame = "open"): string {

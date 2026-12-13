@@ -104,24 +104,24 @@ test('cli: two-department task with handoff; blocker and decision routed up to t
   assert.match(switchyard('corinne-vale', 'task', 'show', t.id), /Handoffs:\n.*tides -> charts: Charts owns the pages/);
   assert.match(switchyard('corinne-vale', 'task', 'list', '--dept', 'charts'), new RegExp(t.id));
 
-  const b = json('thea-marsh', 'block', '--kind', 'access', '--summary', 'npm test needs write access', '--needs', 'write:product-docs', '--severity', 's2');
-  assert.equal(b.routedTo, 'wendell-ashby');
-  fails(/only they \(or the founder\)/, 'corinne-vale', 'escalate', b.id);
-  assert.match(switchyard('wendell-ashby', 'escalate', b.id, '--note', 'access is above me'), /to Corinne Vale/);
-  assert.match(switchyard('corinne-vale', 'escalate', b.id), /to Maya Okafor \(@founder\)/);
-  assert.match(switchyard(null, 'inbox'), new RegExp(`\\nblocker ${b.id} \\[S2\\] access from @thea-marsh — npm test needs write access`));
-  assert.match(switchyard(null, 'inbox', '--all'), new RegExp(`Blockers routed to me[^\\n]*\\(1\\)\\n  ${b.id}`));
-  assert.match(switchyard(null, 'resolve', b.id, '--note', 'granted for the docs repo'), /Resolved/);
+  // No blockers: only the four review categories go to the founder; anything else is the agent's to clear.
+  fails(/yours to clear/, 'thea-marsh', 'block', '--kind', 'access', '--summary', 'npm test needs write access', '--needs', 'write:product-docs');
+  const b = json('thea-marsh', 'review', 'request', '--review', 'keys', '--summary', 'npm test needs the deploy key', '--needs', 'the founder runs the keyed step', '--severity', 's2');
+  assert.equal(b.routedTo, 'founder'); assert.equal(b.hardLine, 'keys');
+  fails(/already with the founder/, null, 'escalate', b.id);
+  assert.match(switchyard(null, 'inbox'), new RegExp(`\\nin review ${b.id} \\[Private keys\\] from @thea-marsh — npm test needs the deploy key`));
+  assert.match(switchyard(null, 'inbox', '--all'), new RegExp(`Review items routed to me[^\\n]*\\(1\\)\\n  ${b.id}`));
+  assert.match(switchyard(null, 'approve', b.id, '--note', 'ran the keyed step'), /Approved/);
 
   const q = json('rowan-pike', 'decision', 'request', '--title', 'Build the Routing Engine?', '--context', 'No Routing code exists.', '--option', 'Build', '--option', 'Defer', '--recommend', 'Build', '--if-no-decision', 'Routing stays an idea');
   assert.equal(q.routedTo, 'odette-finch');
   switchyard('odette-finch', 'escalate', q.id);
-  switchyard('corinne-vale', 'escalate', q.id);
-  fails(/already with the founder/, null, 'escalate', q.id);
-  assert.match(switchyard(null, 'brief'), new RegExp(`${q.id} \\[S3\\] Build the Routing Engine\\? — from Rowan Pike`));
-  assert.match(switchyard(null, 'decide', q.id, '--choice', 'Build', '--why', 'Charts needs Routing'), /Decided/);
-  assert.equal(json(null, 'inbox').decisions.length, 0);
-  const cq = json('tobias-keane', 'decision', 'request', '--title', 'Re-pin CCC', '--context', 'stale ids', '--option', 'yes', '--option', 'no');
+  fails(/yours to decide/, 'corinne-vale', 'escalate', q.id);
+  assert.match(switchyard('corinne-vale', 'decide', q.id, '--choice', 'Build', '--why', 'Charts needs Routing'), /Decided/);
+  assert.equal(json('corinne-vale', 'inbox').decisions.length, 0);
+  // An agent who reports to the founder decides its own non-review calls; a review category still reaches the founder.
+  fails(/yours to decide/, 'tobias-keane', 'decision', 'request', '--title', 'Re-pin CCC', '--context', 'stale ids', '--option', 'yes', '--option', 'no');
+  const cq = json('tobias-keane', 'decision', 'request', '--title', 'Upgrade the CCC program', '--context', 'new build', '--option', 'yes', '--option', 'no', '--review', 'authority');
   assert.equal(cq.routedTo, 'founder');
 
   assert.match(switchyard('corinne-vale', 'run', 'request', 'rowan-pike'), /Queued run R-/);
@@ -175,11 +175,11 @@ test('cli: compact task show pages the thread and sends long texts by reference;
 
 test('cli: compact inbox is capped at 20 one-line items, most urgent first; --all has everything', () => {
   for (let i = 1; i <= 24; i++) s.put('thea-marsh', 'message.posted', { channel: 'dept:charts', text: `@rowan-pike ping ${i} ` + 'x'.repeat(i === 24 ? 600 : 10), refs: {}, kind: 'message' });
-  s.put('thea-marsh', 'blocker.raised', { kind: 'access', summary: 'need the charts docs repo', needs: 'write:docs', severity: 'S1' });
-  const wendell = switchyard('wendell-ashby', 'inbox').split('\n');
-  assert.match(wendell[1], /^blocker B-\S+ \[S1\] access from @thea-marsh/, 'an S1 blocker comes first');
+  s.put('thea-marsh', 'blocker.raised', { kind: 'access', summary: 'need the charts signing key', needs: 'the founder signs', severity: 'S1', hardLine: 'keys' });
+  const founder = switchyard(null, 'inbox').split('\n');
+  assert.match(founder[1], /^in review B-\S+ \[Private keys\] from @thea-marsh/, 'an S1 review item comes first');
   const out = switchyard('rowan-pike', 'inbox');
-  const rows = out.split('\n').filter((l) => /^(task|queue|review|decision|blocker|mention) /.test(l));
+  const rows = out.split('\n').filter((l) => /^(task|queue|review|decision|in review|mention) /.test(l));
   assert.equal(rows.length, 20);
   assert.ok(rows.every((l) => l.length <= 160), 'each line is at most 160 chars');
   assert.match(rows[0], /ping 24 x+… \[switchyard handoff read H-[0-9a-f]{10}\]$/, 'newest first; a long body by reference');

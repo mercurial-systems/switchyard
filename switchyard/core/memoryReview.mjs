@@ -61,7 +61,7 @@ export function chatItems(lines, since, founderId) {
 export function capItems(items, max = MAX_ITEMS) { return [...items].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(-max); }
 
 /** The model's instructions and material. */
-export function reviewPrompt(snap, items) {
+export function reviewPrompt(snap, items, { tidy = false } = {}) {
   const r = snap.roster;
   const lessons = active(snap).slice(-MAX_LESSONS);
   const depts = r.departments.map((d) => `- ${d.id}: ${d.name}${d.mission ? ` — ${clip(d.mission, 120)}` : ''}`).join('\n');
@@ -70,7 +70,7 @@ export function reviewPrompt(snap, items) {
   const I = items.map((x) => `${x.ref} | ${x.at.slice(0, 16)} | ${x.whoName} | ${x.where}: ${x.text}`).join('\n') || '(nothing new)';
   return `You keep the company memory for ${r.company || 'this company'}: a company whose work is done by AI agents organised in departments, led by its founder. Memory is a short list of lessons. A lesson is one sentence, an instruction a colleague doing this kind of work should follow. Every agent reads the lessons that apply to it before it works.
 
-Your job in this review:
+${tidy ? 'Nothing new has been said or decided since the last review. The founder asked for a review anyway, so this is a TIDY PASS over the current lessons: add nothing, and do steps 2 to 5 carefully. Read every lesson against every other. Leave a lesson alone when it is already clear, true and unique; only change what is worth changing. Say in the note what you looked at and what (if anything) you changed.\n\n' : ''}Your job in this review:
 1. ADD lessons from the new items, only for knowledge that will matter again: how work is done here, mistakes to avoid, facts about internal systems, tools, customers or projects that cannot be guessed, and what a particular person wants. Most items hold nothing worth keeping (one-off requests, status updates, chit-chat, what any capable employee would do anyway): expect to skip about five in six. Never invent anything that is not in the items or lessons.
 2. MERGE existing lessons that say the same thing into one (keep the older id; give the merged wording).
 3. REWRITE lessons marked RAW (a reviewer's own words on one piece of work) into a general rule anyone could follow, keeping the meaning. Rewrite any lesson that is unclear.

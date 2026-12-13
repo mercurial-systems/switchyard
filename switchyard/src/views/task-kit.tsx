@@ -7,8 +7,10 @@ import { api } from "../lib/api";
 import { navigate, openTask } from "../lib/routes";
 import { PRESENCE_LABEL, PRESENCE_STATUS, SEVERITY_STATUS, agentById, channelMessages, nameOf, presenceOf, taskById } from "../lib/select";
 import { append, useSnapshot } from "../lib/store";
+import { reviewLabel } from "../lib/review";
 import type { Blocker, Decision, Deliverable, Message, Refs, Snapshot, Status, Task, TaskStatus } from "../lib/types";
 import { MOD_ENTER } from "../os";
+import "./task-kit.css";
 
 
 // ------------------------------------------------------------------ inline errors
@@ -25,8 +27,8 @@ export const write = (type: string, data: Record<string, unknown>) => append(typ
 
 // ------------------------------------------------------------------ status words
 export const TASK_STATUS: Record<TaskStatus, { label: string; s: Status | "data" }> = {
-  todo: { label: "todo", s: "unknown" }, in_progress: { label: "in progress", s: "data" }, blocked: { label: "blocked", s: "nogo" },
-  in_review: { label: "in review", s: "hold" }, done: { label: "done", s: "go" }, cancelled: { label: "cancelled", s: "unknown" },
+  todo: { label: "todo", s: "unknown" }, in_progress: { label: "in progress", s: "data" }, blocked: { label: "in review", s: "caution" },
+  in_review: { label: "awaiting sign-off", s: "hold" }, done: { label: "done", s: "go" }, cancelled: { label: "cancelled", s: "unknown" },
 };
 export const BOARD: TaskStatus[] = ["todo", "in_progress", "blocked", "in_review", "done"];
 export function TaskPill({ st }: { st: TaskStatus }) { const x = TASK_STATUS[st] ?? TASK_STATUS.todo; return <Pill s={x.s}>{x.label}</Pill>; }
@@ -171,21 +173,21 @@ export function DeliverableCard({ d, s, showTask }: { d: Deliverable; s: Snapsho
 
 export function BlockerCard({ b, s, showTask = true }: { b: Blocker; s: Snapshot; showTask?: boolean }) {
   const [note, setNote] = useState(""); const { err, run } = useAct();
-  return <div className="item" data-sy-id="blocker" data-blocker={b.id} style={{ flexDirection: "column", gap: 6 }}>
+  return <div className={`item tk-blk ${b.status === "open" ? "open" : "done"}`} data-sy-id="blocker" data-blocker={b.id} style={{ flexDirection: "column", gap: 6 }}>
     <div className="row nowrap" style={{ width: "100%" }}>
-      <StatusTag s={b.status === "open" ? SEVERITY_STATUS[b.severity] : "unknown"} label={b.status === "open" ? b.severity : "resolved"} /><Pill>{b.kind} blocker</Pill>
+      <StatusTag s={b.status === "open" ? SEVERITY_STATUS[b.severity] : "unknown"} label={b.status === "open" ? b.severity : "returned"} /><Pill s={b.hardLine && b.status === "open" ? "caution" : undefined}>{reviewLabel(b)}</Pill>
       <span className="right mono dim">{b.id}</span>
     </div>
-    <b className="va-title">{b.summary}</b>
+    <p className="tk-blk-sum" title={b.summary}>{b.summary}</p>
     <div className="va-sub"><b style={{ fontWeight: 500, color: "var(--fg-1)" }}>Needs:</b> {b.needs}</div>
     <div className="va-meta">
       <span>raised by <Who id={b.raisedBy} s={s} /></span><span>·</span><span>with <Who id={b.routedTo} s={s} />{b.escalations ? ` (escalated ${b.escalations}×)` : ""}</span>
       {showTask && b.taskId && <><span>·</span><TaskLink id={b.taskId} s={s} /></>}<span>·</span><Time ts={b.createdAt} />
     </div>
-    {b.status === "resolved" && <div className="va-sub">Resolved by {nameOf(s, b.resolvedBy)} <Time ts={b.resolvedAt} />: {b.resolution}</div>}
+    {b.status === "resolved" && <div className="va-sub">Approved by {nameOf(s, b.resolvedBy)} <Time ts={b.resolvedAt} />: {b.resolution}</div>}
     {b.status === "open" && <div className="row nowrap" style={{ width: "100%" }}>
-      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="How it was resolved" style={{ flex: 1, minWidth: 0 }} />
-      <Button tier="write" onClick={run(() => write("blocker.resolved", { id: b.id, resolution: note.trim() }))}>Resolve</Button>
+      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="What you approved or decided" style={{ flex: 1, minWidth: 0 }} />
+      <Button tier="write" onClick={run(() => write("blocker.resolved", { id: b.id, resolution: note.trim() }))}>Approve &amp; return to work</Button>
     </div>}
     <Err err={err} />
   </div>;

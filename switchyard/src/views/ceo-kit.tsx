@@ -29,7 +29,7 @@ const SEV: Record<Severity, number> = { S1: 1, S2: 2, S3: 3, S4: 4 };
 /** Worst severity first, then oldest first (the longest wait on top). */
 export const bySeverityThenAge = (a: { severity: Severity; createdAt: string }, b: { severity: Severity; createdAt: string }) =>
   SEV[a.severity] - SEV[b.severity] || a.createdAt.localeCompare(b.createdAt);
-export const SevPill = ({ sev }: { sev: Severity }) => <Pill s={SEVERITY_STATUS[sev]} title={{ S1: "S1: production, funds, security or a user-facing outage at risk", S2: "S2: blocks a goal or commitment", S3: "S3: blocks a task", S4: "S4: inconvenience" }[sev]}>{sev}</Pill>;
+export const SevPill = ({ sev }: { sev: Severity }) => <Pill s={SEVERITY_STATUS[sev]} title={{ S1: "S1: production, funds, security or a user-facing outage at risk", S2: "S2: holds up a goal or commitment", S3: "S3: holds up a task", S4: "S4: inconvenience" }[sev]}>{sev}</Pill>;
 /** The one task-status chip (task-kit's colours), under this kit's prop name. */
 export const TaskPill = ({ status }: { status: TaskStatus }) => <KitTaskPill st={status} />;
 export const deptName = (s: Snapshot, id?: string | null) => (id ? deptById(s, id)?.name ?? id : "—");
@@ -98,7 +98,7 @@ export function DeliverableBody({ d }: { d: Deliverable }) {
         {d.checks.length ? <ul className="vb-crit">{d.checks.map((c, i) => <li key={i}>{c}</li>)}</ul> : <span className="muted small">none recorded</span>}
       </div>
       <div className="col">
-        <span className="label">Done criteria · <TaskLink id={d.taskId} /></span>
+        <span className="label">Done criteria</span>
         {t ? <>
           <div className="small" style={{ color: "var(--fg-1)" }}>{t.outcome}</div>
           <ol className="vb-crit">{t.doneCriteria.map((c, i) => <li key={i}>{c}</li>)}</ol>

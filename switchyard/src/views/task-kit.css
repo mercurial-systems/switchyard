@@ -1,0 +1,6 @@
+/* Blocker cards (task drawer, department, agent): the blocker's words read as text, not a bold wall; resolved ones step back. */
+.tk-blk-sum { margin: 0; font-size: 13px; line-height: 1.5; color: var(--fg); font-weight: 450; }
+.tk-blk.done { opacity: .72; }
+.tk-blk.done .tk-blk-sum { color: var(--fg-1); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tk-blk.done:hover { opacity: 1; }
+.tk-blk.done:hover .tk-blk-sum { -webkit-line-clamp: unset; }

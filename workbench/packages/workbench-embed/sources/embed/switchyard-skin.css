@@ -1,0 +1,232 @@
+/* Switchyard skin for the embedded Workbench.
+ *
+ * Looks only: the beUI chat-app layout (one flat surface, hairline dividers, 56px header, soft
+ * 10-12px rows, a 24px-radius composer in a centred column, pill controls, 16px cards) in the
+ * Switchyard's own palette and type (theme.css in the app: black inks, warm off-white text,
+ * cream accent, Aeonik + JetBrains Mono). Nothing here changes what the Workbench does; every
+ * rule restyles an element the Workbench already draws. Loaded after workbench-ui's styles, and
+ * scoped under .verity-theme-dark so it wins without !important.
+ */
+
+@font-face { font-family: "Switchyard Aeonik"; src: url("./fonts/aeonik-regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Switchyard Aeonik"; src: url("./fonts/aeonik-medium.woff2") format("woff2"); font-weight: 500 700; font-display: block; }
+@font-face { font-family: "Switchyard Mono"; src: url("./fonts/jetbrains-mono-regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Switchyard Mono"; src: url("./fonts/jetbrains-mono-medium.woff2") format("woff2"); font-weight: 500 700; font-display: block; }
+
+/* ---------------------------------------------------------------- tokens */
+.verity-theme-scope.verity-theme-dark,
+.verity-theme-dark .verity-theme-dark {
+    --sy-bg: #0b0b0b;          /* the one surface (beUI bg-background) */
+    --sy-raise: #131313;       /* inputs, bubbles */
+    --sy-row: #1a1a1a;         /* active row (beUI rgb(28,28,28)) */
+    --sy-hover: rgb(255 255 255 / 0.04);
+    --sy-hair: rgb(255 255 255 / 0.06);
+    --sy-hair-2: rgb(255 255 255 / 0.1);
+    --sy-fg: #edece8;
+    --sy-fg-1: #b8b7b2;
+    --sy-fg-2: #8a8984;
+    --sy-cream: #ece7dc;
+
+    --verity-font-ui: "Switchyard Aeonik", "verity Figtree", system-ui, sans-serif;
+    --verity-font-mono: "Switchyard Mono", "verity Mono", ui-monospace, monospace;
+    --verity-radius-sm: 10px;
+    --verity-radius-md: 16px;
+    --verity-radius-shell: 16px;
+
+    --text: var(--sy-fg);
+    --text-secondary: var(--sy-fg-2);
+    --text-link: #a9cff7;
+    --success: #7cc768;
+    --surface: var(--sy-bg);
+    --surface-high: var(--sy-bg);
+    --surface-highest: var(--sy-row);
+    --surface-ripple: var(--sy-hover);
+    --surface-pressed: var(--sy-row);
+    --surface-selected: var(--sy-row);
+    --groupped-background: var(--sy-bg);
+    --header-background: var(--sy-bg);
+    --header-tint-secondary: var(--sy-fg-2);
+    --divider: var(--sy-hair);
+    --modal-border: var(--sy-hair-2);
+    --input-background: var(--sy-raise);
+    --input-placeholder: var(--sy-fg-2);
+    --sidebar-search-background: var(--sy-raise);
+    --sidebar-search-border: var(--sy-hair);
+    --user-message-background: var(--sy-row);
+    --user-message-text: var(--sy-fg);
+    --agent-message-text: var(--sy-fg);
+    --agent-event-text: var(--sy-fg-2);
+    --button-primary-background: var(--sy-cream);
+    --button-primary-tint: #0a0a0a;
+    --button-primary-disabled: #3a3937;
+    --fab-background: var(--sy-cream);
+    --fab-icon: #0a0a0a;
+    --overlay-backdrop: rgb(0 0 0 / 0.72);
+    --shadow-floating: rgb(0 0 0 / 0.6);
+    --git-added-text: #7cc768;
+    --git-removed-text: #ec5a3e;
+}
+
+.verity-theme-dark {
+    font-family: var(--verity-font-ui);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ---------------------------------------------------------------- the page and the session header */
+html, body, #root { background: var(--sy-bg, #0b0b0b); }
+
+.workbench-embed-focus {
+    height: 56px;
+    gap: 10px;
+    padding: 0 12px 0 8px;
+    border-bottom: 1px solid var(--sy-hair, rgb(255 255 255 / 0.06));
+    background: var(--sy-bg, #0b0b0b);
+    font: 500 14px/20px var(--verity-font-ui);
+    letter-spacing: -0.005em;
+}
+.workbench-embed-focus .verity-button[data-variant="ghost"] { color: var(--sy-fg-2, #8a8984); border-radius: 999px; }
+.workbench-embed-focus .verity-button[data-variant="ghost"]:hover { color: var(--sy-fg, #edece8); background: var(--sy-hover); }
+.workbench-embed-focus .verity-button[data-variant="secondary"] {
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--sy-hair-2, rgb(255 255 255 / 0.1));
+    color: var(--sy-fg, #edece8);
+    font-weight: 500;
+}
+.workbench-embed-focus .verity-button[data-variant="secondary"]:hover { background: var(--sy-hover); }
+
+/* ---------------------------------------------------------------- shell: sidebar, main, side panel */
+.verity-theme-dark .workbench-app-shell__sidebar { background: var(--sy-bg); box-shadow: inset -1px 0 var(--sy-hair); }
+.verity-theme-dark .workbench-app-shell__main { background: var(--sy-bg); }
+.verity-theme-dark .workbench-app-shell__resize-line { background: var(--sy-hair); }
+.verity-theme-dark .workbench-app-shell__sidebar-controls-rule { background: var(--sy-hair); }
+
+.verity-theme-dark .verity-sidebar { background: var(--sy-bg); }
+.verity-theme-dark .verity-sidebar__section-label {
+    font-family: var(--verity-font-ui);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--sy-fg-2);
+}
+.verity-theme-dark .verity-sidebar__item {
+    border-radius: 10px;
+    color: var(--sy-fg-1);
+    font-size: 13.5px;
+    font-weight: 400;
+}
+.verity-theme-dark .verity-sidebar__item:hover { background: var(--sy-hover); color: var(--sy-fg); }
+.verity-theme-dark .verity-sidebar__item[data-active] { background: var(--sy-row); color: var(--sy-fg); font-weight: 500; }
+.verity-theme-dark .verity-sidebar__item-label { font-weight: inherit; }
+/* Line counts stay one hover away instead of a column of numbers down every row. */
+.verity-theme-dark .verity-sidebar__item-change-stats { opacity: 0; transition: opacity 120ms ease; }
+.verity-theme-dark .verity-sidebar__item:hover .verity-sidebar__item-change-stats,
+.verity-theme-dark .verity-sidebar__item[data-active] .verity-sidebar__item-change-stats { opacity: 0.85; }
+.verity-theme-dark .verity-sidebar__item .verity-avatar { border-radius: 999px; }
+.verity-theme-dark .verity-sidebar__footer,
+.verity-theme-dark .verity-sidebar-footer { box-shadow: inset 0 1px var(--sy-hair); background: var(--sy-bg); }
+.verity-theme-dark .verity-sidebar__profile { border-radius: 12px; }
+.verity-theme-dark .verity-sidebar__profile:hover { background: var(--sy-hover); }
+
+/* the search field at the top of the sidebar */
+.verity-theme-dark .verity-sidebar__header .verity-button,
+.verity-theme-dark .verity-sidebar__compose { border-radius: 12px; }
+
+/* ---------------------------------------------------------------- tabs */
+.verity-theme-dark .verity-tabbed-pane__bar { background: var(--sy-bg); box-shadow: inset 0 -1px var(--sy-hair); }
+.verity-theme-dark .verity-tabs__tab { color: var(--sy-fg-2); font-weight: 500; letter-spacing: -0.005em; }
+.verity-theme-dark .verity-tabs__tab:hover { color: var(--sy-fg-1); }
+.verity-theme-dark .verity-tabs__tab[data-active] { color: var(--sy-fg); }
+.verity-theme-dark .verity-tabs__tab-underline { background: var(--sy-cream); height: 1.5px; border-radius: 2px; }
+.verity-theme-dark .verity-work-tab-controls__toggle { border-radius: 999px; }
+
+/* ---------------------------------------------------------------- the conversation */
+.verity-theme-dark .verity-conversation,
+.verity-theme-dark .verity-message-list,
+.verity-theme-dark .verity-message-list__viewport { background: var(--sy-bg); }
+.verity-theme-dark .verity-message[data-own] .verity-message__body {
+    border-radius: 20px;
+    border-end-end-radius: 6px;
+    box-shadow: inset 0 0 0 1px var(--sy-hair);
+}
+.verity-theme-dark .verity-message__author { font-weight: 500; color: var(--sy-fg); }
+.verity-theme-dark .verity-message__time,
+.verity-theme-dark .verity-message__aside-time { color: var(--sy-fg-2); }
+.verity-theme-dark .verity-turn-summary { color: var(--sy-fg-2); }
+
+/* tool and activity rows read as quiet cards (beUI rounded-2xl, border-border/60) */
+.verity-theme-dark .verity-harness-activity {
+    border-radius: 16px;
+    box-shadow: inset 0 0 0 1px var(--sy-hair);
+    background: rgb(255 255 255 / 0.015);
+}
+.verity-theme-dark .verity-harness-activity-row,
+.verity-theme-dark .verity-harness-trace-row { border-radius: 12px; }
+.verity-theme-dark .verity-harness-activity-row:hover,
+.verity-theme-dark .verity-harness-trace-row:hover { background: var(--sy-hover); }
+.verity-theme-dark .verity-harness-working-status { color: var(--sy-fg-2); }
+
+/* code */
+.verity-theme-dark .verity-message__body code,
+.verity-theme-dark .verity-message__body pre {
+    font-family: var(--verity-font-mono);
+    font-size: 0.88em;
+}
+.verity-theme-dark .verity-message__body :not(pre) > code {
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: rgb(255 255 255 / 0.06);
+    box-shadow: inset 0 0 0 1px var(--sy-hair);
+}
+.verity-theme-dark .verity-message__body pre,
+.verity-theme-dark .verity-code-block {
+    border-radius: 14px;
+    background: #080808;
+    box-shadow: inset 0 0 0 1px var(--sy-hair);
+}
+
+/* ---------------------------------------------------------------- the composer (beUI: rounded-3xl, border/80, p-2) */
+.verity-theme-dark .verity-conversation__dock { background: linear-gradient(to bottom, transparent, var(--sy-bg) 28px); }
+.verity-theme-dark .verity-composer__surface {
+    border-radius: 24px;
+    border: 1px solid var(--sy-hair-2);
+    background: var(--sy-raise);
+    box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.9);
+}
+.verity-theme-dark .verity-composer__surface:focus-within { border-color: rgb(237 236 232 / 0.25); }
+.verity-theme-dark .verity-composer__textarea { font-size: 14.5px; line-height: 1.5; }
+.verity-theme-dark .verity-composer__textarea::placeholder { color: var(--sy-fg-2); }
+.verity-theme-dark .verity-composer__toolbar .verity-button,
+.verity-theme-dark .verity-composer-model-control__trigger,
+.verity-theme-dark .verity-harness-control__trigger { border-radius: 999px; }
+.verity-theme-dark .verity-composer-model-control__trigger,
+.verity-theme-dark .verity-harness-control__trigger { color: var(--sy-fg-2); font-size: 12.5px; }
+.verity-theme-dark .verity-composer-model-control__trigger:hover,
+.verity-theme-dark .verity-harness-control__trigger:hover { background: var(--sy-hover); color: var(--sy-fg); }
+.verity-theme-dark .verity-composer__send.verity-button { background: var(--sy-cream); color: #0a0a0a; }
+.verity-theme-dark .verity-composer__send.verity-button:disabled,
+.verity-theme-dark .verity-composer__send.verity-button[aria-disabled="true"] { background: #2a2a28; color: #77756f; }
+.verity-theme-dark .verity-composer-footer-bar { color: var(--sy-fg-2); font-size: 12px; }
+.verity-theme-dark .verity-context-meter__track { background: rgb(255 255 255 / 0.08); border-radius: 999px; }
+.verity-theme-dark .verity-context-meter__fill { background: var(--sy-cream); border-radius: 999px; }
+
+/* ---------------------------------------------------------------- floating panels, menus, tooltips */
+.verity-theme-dark .verity-work-floaty {
+    border: 1px solid var(--sy-hair-2);
+    border-radius: 16px;
+    background: rgb(14 14 14 / 0.94);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 18px 50px -20px rgb(0 0 0 / 0.9);
+}
+.verity-theme-dark .verity-tooltip__bubble { border-radius: 8px; background: #1c1c1c; box-shadow: inset 0 0 0 1px var(--sy-hair-2); color: var(--sy-fg); }
+.verity-theme-dark .verity-key-cap { border-radius: 6px; }
+
+/* ---------------------------------------------------------------- buttons */
+.verity-theme-dark .verity-button[data-variant="primary"] { border-radius: 999px; background: var(--sy-cream); color: #0a0a0a; }
+.verity-theme-dark .verity-button[data-variant="secondary"] { border-radius: 999px; }
+.verity-theme-dark .verity-button[data-variant="ghost"] { border-radius: 10px; }
+
+/* ---------------------------------------------------------------- empty state */
+.verity-theme-dark .verity-empty-state__title { font-weight: 500; letter-spacing: -0.01em; color: var(--sy-fg); }
+.verity-theme-dark .verity-empty-state__description { color: var(--sy-fg-2); }

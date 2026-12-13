@@ -1,7 +1,7 @@
 {
   "name": "switchyard",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "description": "Switchyard: a company of AI agents, organised like a real one, on your own computer.",
   "main": "electron/main.cjs",
@@ -80,7 +80,7 @@
       "entitlementsInherit": "build/entitlements.mac.plist",
       "minimumSystemVersion": "12.0",
       "extendInfo": {
-        "NSHumanReadableCopyright": "\u00a9 Mercurial Systems",
+        "NSHumanReadableCopyright": "© Mercurial Systems",
         "LSApplicationCategoryType": "public.app-category.productivity"
       },
       "extraResources": [

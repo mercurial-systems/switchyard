@@ -6,7 +6,6 @@ import { deptAgents, nameOf } from "../lib/select";
 import { append, stopAll, useSnapshot } from "../lib/store";
 import { authorityOf, capNow } from "../lib/work";
 import { useProviderOptions } from "../lib/models";
-import type { HardLine } from "../lib/types";
 import { DeptLink, ErrLine, SevPill, Who, plural, useAct } from "./ceo-kit";
 import { SignIns } from "./harness-kit";
 
@@ -51,7 +50,7 @@ export function AccessPanel() {
         {s.roster.departments.map((d) => <optgroup key={d.id} label={d.name}>{deptAgents(s, d.id).map((a) => <option key={a.id} value={a.id}>{a.name} — {a.title}</option>)}</optgroup>)}
       </select></Field>
       <Field label="Scope" hint="write:<repo or absolute path> or bash:<command pattern>"><input value={scope} onChange={(e) => setScope(e.target.value)} placeholder="write:docs" /></Field>
-      <Field label="Why" hint="Recorded with the grant."><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="wording-only fix, blocker B-…" /></Field>
+      <Field label="Why" hint="Recorded with the grant."><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="wording-only fix, review B-…" /></Field>
     </div>
     <div className="row"><Button tier="write" disabled={!agent || !scope.trim()} onClick={grant}>Grant scope</Button><span className="muted tiny">Default access is read-only on company code. Grants are recorded and revocable.</span></div>
     <ErrLine err={err} />
@@ -138,7 +137,13 @@ export function SettingsPanel() {
   </div>;
 }
 
-// ---------------------------------------------------------------- autonomy (authority, hard lines, the master STOP)
+// ---------------------------------------------------------------- autonomy (authority, review, the master STOP)
+const REVIEW_KINDS = [
+  { key: "payments", label: "Payments", help: "Payment details, charges, transfers, moving funds or the treasury." },
+  { key: "personal", label: "Personal info", help: "Your personal information, or anyone's private data." },
+  { key: "keys", label: "Private keys", help: "Reading, using, printing or rotating a private key, password or token." },
+  { key: "authority", label: "Authority & upgrades", help: "Upgrading production (a chain, program or contract), changing who controls something, arming a timelock." },
+];
 /** The master STOP's control where a view needs it (Founder's Office, Review Room): the same switch as the top bar's STOP. Stop
  * all sessions stops every session in every department at once (no confirmation); Resume lets work start again. */
 export function KillSwitch({ small, from }: { small?: boolean; from: "the Founder's Office" | "the Review Room" }) {
@@ -155,22 +160,15 @@ export function KillSwitch({ small, from }: { small?: boolean; from: "the Founde
 export function AutonomyPanel() {
   const s = useSnapshot(); const st = s.settings; const { err, act } = useAct();
   const save = (key: string, value: unknown) => act(() => append("settings.updated", { key, value }));
-  const HARD: { key: HardLine; label: string; help: string }[] = [
-    { key: "funds", label: "Funds & keys", help: "Moving money or tokens, the treasury, or any key that controls funds or deployments." },
-    { key: "destructive", label: "Destructive", help: "Deleting data or backups, wiping environments, force-pushes, history rewrites." },
-    { key: "secrets", label: "Secrets", help: "Printing, copying, exporting or rotating secrets or credentials (using a configured login to work is fine)." },
-    { key: "humanAccess", label: "Human access", help: "Changing which humans can access anything." },
-    { key: "outbound", label: "Outbound", help: "Sending, posting, publishing, applying or signing up anywhere outside the company on its behalf: DMs, emails, X/Discord/Telegram posts, applications, forms." },
-  ];
   return <div className="col gap-m">
     <div className="col gap-s">
       <span className="label">Stop all sessions</span>
-      <span className="muted tiny">The same switch as STOP in the top bar. When stopped, every live session in every department stops (autonomous or supervised), the queues hold, and nothing starts or settles on its own — not Start work, Start fixing, reviews, reworks, decisions, unblocks or resumes — until you press Resume.</span>
+      <span className="muted tiny">The same switch as STOP in the top bar. When stopped, every live session in every department stops (autonomous or supervised), the queues hold, and nothing starts or settles on its own — not Start work, Start fixing, reviews, reworks, decisions, cleared reviews or resumes — until you press Resume.</span>
       <KillSwitch from="the Founder's Office" />
     </div>
     <div className="col gap-s">
       <span className="label">Authority</span>
-      <span className="muted tiny">Autonomous: the department decides and acts to the final deliverable without waiting for you — its executive settles decisions and blockers, access/resource blockers clear themselves, and runs get the full-access profile. Supervised: decisions and blockers come to you.</span>
+      <span className="muted tiny">Autonomous: the department decides and acts to the final deliverable without waiting for you — its executive settles decisions, agents clear their own obstacles and move on, and runs reach the open internet and the company machines. Only payments, personal information, private keys, and authority & upgrades come to you for review. Supervised: decisions and review items come to you as today.</span>
       <div className="row nowrap" style={{ gap: 12 }}><span className="small" style={{ width: 170, color: "var(--fg)" }}>Company default</span>
         <Select value={st.authority.default ?? "autonomous"} onChange={(v) => { if (v !== st.authority.default) void save("authority.default", v).catch(() => {}); }} options={[{ value: "autonomous", label: "autonomous" }, { value: "supervised", label: "supervised" }]} />
         <span className="muted tiny">Applies to every department unless overridden below. A department you lead yourself stays supervised until you set it to autonomous.</span></div>
@@ -180,12 +178,11 @@ export function AutonomyPanel() {
       </div>; })}</div>
     </div>
     <div className="col gap-s">
-      <span className="label">Hard lines — stay with you even in an autonomous department</span>
-      <span className="muted tiny">On: an autonomous department must escalate this to you instead of doing it. Off: you let autonomous departments cross this line on their own. These are dangerous; leave them on unless you mean it.</span>
-      <div className="grid g2" style={{ gap: "6px 24px" }}>{HARD.map((h) => { const on = st.hardLines[h.key] !== false; return <div key={h.key} className="row nowrap" style={{ justifyContent: "space-between", gap: 10 }} title={h.help}>
-        <span className="small ellipsis" style={{ color: on ? "var(--fg)" : "var(--caution)" }}>{h.label}</span>
-        <Select value={on ? "on" : "off"} onChange={(x) => { const next = x === "on"; if (next !== on) void save(`hardLines.${h.key}`, next).catch(() => {}); }} options={[{ value: "on", label: "Founder only" }, { value: "off", label: "autonomous may" }]} />
-      </div>; })}</div>
+      <span className="label">Review — always yours, in every department</span>
+      <span className="muted tiny">Agents clear everything else themselves. These four wait for you: the agent does the work up to the line, sends it to review and moves on; the task comes back to it the moment you approve.</span>
+      <div className="grid g2" style={{ gap: "6px 24px" }}>{REVIEW_KINDS.map((h) => <div key={h.key} className="row nowrap" style={{ gap: 10 }} title={h.help}>
+        <span className="small" style={{ color: "var(--fg)" }}>{h.label}</span><span className="muted tiny ellipsis">{h.help}</span>
+      </div>)}</div>
     </div>
     <ErrLine err={err} />
   </div>;

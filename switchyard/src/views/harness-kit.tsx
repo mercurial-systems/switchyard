@@ -22,8 +22,11 @@ export function HarnessFrame({ hash, height, className = "" }: { hash: string; h
       let b: { x: number; y: number; width: number; height: number } | null = null;
       if (el && stage && !document.querySelector(".scrim, .palette, [data-overlay]")) {
         // Inside the frame's hairline, so the Switchyard outlines the Workbench instead of the view covering the outline.
+        // getBoundingClientRect is in on-screen px, but clientLeft/clientWidth are layout px before the app's CSS zoom
+        // (theme.css html { zoom: .78 }): scale them, or the view comes out 1/0.78 too big and spills over the page.
         const o = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
-        const r = { left: o.left + el.clientLeft, top: o.top + el.clientTop, right: o.left + el.clientLeft + el.clientWidth, bottom: o.top + el.clientTop + el.clientHeight };
+        const k = el.offsetWidth ? o.width / el.offsetWidth : 1;
+        const r = { left: o.left + el.clientLeft * k, top: o.top + el.clientTop * k, right: o.left + (el.clientLeft + el.clientWidth) * k, bottom: o.top + (el.clientTop + el.clientHeight) * k };
         const x = Math.max(r.left, s.left), y = Math.max(r.top, s.top), w = Math.min(r.right, s.right) - x, h = Math.min(r.bottom, s.bottom) - y;
         if (w >= 240 && h >= 120) b = { x, y, width: w, height: h };
       }

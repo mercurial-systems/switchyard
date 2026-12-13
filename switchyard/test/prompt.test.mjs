@@ -26,7 +26,7 @@ test('system block: role card + core rules + workbench + on-demand reading, the 
   const a = systemBlock({ home: s.home, agent: thea, roster }), b = systemBlock({ home: s.home, agent: thea, roster });
   assert.equal(a, b, 'byte-identical across runs (prompt caching)');
   assert.equal(identityBlock({ home: s.home, agent: thea, roster }), a, 'identityBlock is a thin wrapper');
-  for (const want of ['You are Thea Marsh', '@thea-marsh', 'Wendell Ashby (@wendell-ashby)', 'Company rules: the core', 'company/RULES.md', 'switchyard kb toc', 'switchyard prior', '--hard-line']) assert.ok(a.includes(want), `system block has ${want}`);
+  for (const want of ['You are Thea Marsh', '@thea-marsh', 'Wendell Ashby (@wendell-ashby)', 'Company rules: the core', 'company/RULES.md', 'switchyard kb toc', 'switchyard prior', '--review']) assert.ok(a.includes(want), `system block has ${want}`);
   assert.ok(a.includes(ON_DEMAND));
   assert.doesNotMatch(a, /\d{4}-\d{2}-\d{2}T\d{2}:/, 'no timestamps');
   assert.ok(tok(a) <= 2300, `system block ~${tok(a)} tokens`);
@@ -52,13 +52,14 @@ test('RULES-CORE.md: the home\'s own copy is used; a home without one gets a poi
   const core = readFileSync(join(s.home, 'company', 'RULES-CORE.md'), 'utf8');
   assert.ok(core.length <= 2400, `${core.length} chars`);
   assert.match(core, /company\/RULES\.md is the full text and wins/);
-  assert.equal(rulesCore(s.home), core.trim());
+  for (const l of core.split('\n').filter((x) => x.startsWith('- '))) assert.match(l, /\((intro|Authority|Review|[A-E]\.\d[\w.,\- ]*)\)$/, l);
+  assert.equal(rulesCore(s.home), core.trim(), 'the home\'s own copy');
   assert.match(rulesCore(join(s.home, 'no-such-company')), /company\/RULES\.md/);
 });
 
 test('new session: compact steps, CONTEXT.md only, essential commands; resumed: only what changed', () => {
   const first = workPrompt(opts({ task: task(), snap: s.snap() }));
-  for (const want of [`switchyard task show ${t.id}`, `switchyard deliver ${t.id}`, `switchyard block --task ${t.id}`, `switchyard decision request --task ${t.id}`, 'memory/CONTEXT.md', 'memory/WORKLOG.md', 'one --link per file you wrote', 'do not guess']) assert.ok(first.includes(want), `first prompt has ${want}`);
+  for (const want of [`switchyard task show ${t.id}`, `switchyard deliver ${t.id}`, `switchyard review request --task ${t.id}`, `switchyard decision request --task ${t.id}`, 'memory/CONTEXT.md', 'memory/WORKLOG.md', 'one --link per file you wrote', 'clear every obstacle yourself']) assert.ok(first.includes(want), `first prompt has ${want}`);
   assert.doesNotMatch(first, /SOUL\.md|KNOWLEDGEBASE\.md|RESOURCES\.md/, 'no charter reading list');
   const snap = s.snap();
   assert.equal(lastRunOn(snap, 'thea-marsh', t.id, { sessionId: 'sess-1' }).id, 'R-PROMP1');
@@ -95,12 +96,12 @@ test('budget: a long delta and a long app note are briefed within 300 tokens wit
 test('review and autonomous prompts keep their commands; harness lines; [Known] line through the injected deps', () => {
   const dl = { id: 'D-ABC123', title: 'copy fix', submittedBy: 'thea-marsh' };
   const rv = workPrompt({ home: s.home, stateDir: s.stateDir, agent: agent('wendell-ashby'), task: task(), review: dl });
-  for (const want of ['switchyard review D-ABC123 approve', 'switchyard review D-ABC123 changes', 'done criteria', `switchyard block --task ${t.id}`]) assert.ok(rv.includes(want), `review has ${want}`);
+  for (const want of ['switchyard review D-ABC123 approve', 'switchyard review D-ABC123 changes', 'done criteria', 'Do not stop without a verdict']) assert.ok(rv.includes(want), `review has ${want}`);
   assert.doesNotMatch(rv, /switchyard deliver/);
   const rv2 = workPrompt({ home: s.home, stateDir: s.stateDir, agent: agent('wendell-ashby'), task: task(), review: dl, resumed: true, snap: s.snap() });
   assert.match(rv2, /^Continue as reviewer/); assert.match(rv2, /switchyard review D-ABC123 approve/);
   const au = workPrompt(opts({ task: { ...task(), repos: ['charts-app'] }, autonomous: true }));
-  for (const want of ['AUTONOMOUS', `charts-app (branch switchyard/${t.id})`, 'never a copy per task', 'company/WORKBENCH.md', 'switchyard autonomy action', 'Hard lines still need the founder', '--hard-line', 'one --link per branch, commit, deployment or file']) assert.ok(au.includes(want), `autonomous has ${want}`);
+  for (const want of ['AUTONOMOUS', `charts-app (branch switchyard/${t.id})`, 'never a copy per task', 'switchyard fleet-push <machine> <repo>', 'switchyard autonomy action', 'authority & upgrades need the founder', '--review', 'one --link per branch, commit, deployment or file']) assert.ok(au.includes(want), `autonomous has ${want}`);
   const h = workPrompt(opts({ task: task(), harness: { writable: true, workspace: '/x' } }));
   assert.match(h, /with your `switchyard` tool/); assert.match(h, /only inside your role folder and your department workspace in this run/);
   assert.match(workPrompt(opts({ task: null, harness: { writable: false } })), /read-only: you cannot change files/);

@@ -25,7 +25,7 @@ export const DEFAULT_HOME = resolve(dirname(fileURLToPath(import.meta.url)), '..
 
 /** The core contract's version: raise it whenever core/ changes what electron/main.cjs relies on. The desktop app runs
  * the Switchyard folder's core (the CLI's files) only when it carries the same version as the app's own bundled copy. */
-export const CORE_VERSION = 20261212;
+export const CORE_VERSION = 20261213;
 /** Which core the app runs: { use: 'switchyard' | 'bundled', notice }. switchyardVersion: the Switchyard folder's CORE_VERSION (null
  * when it has no core/, 0 when it predates the export). Mismatched code never runs: on any difference the app uses the
  * copy it was built with, which matches its own main process, and says why. */
@@ -151,8 +151,8 @@ function endsClean(file) {
 // Limits are off by default: runBudgetUsd / runTokenCap / runMinutes
 // null = no cap (enforced only when the founder sets one), planPause false = no 5-hour-window pause. Only concurrency stays.
 // authority: supervised | autonomous per department; authority.default is the company-wide setting
-// (autonomous); founderLed lists the departments whose executive is the founder (derived from the roster, never set by
-// an event), which stay supervised until the founder opts them in. autonomyPaused: the master STOP ("Stop all sessions", top bar): while true no session starts in any
+// (autonomous) and applies to every department; founderLed lists the departments whose executive is the founder (derived
+// from the roster, never set by an event) for the views. autonomyPaused: the master STOP ("Stop all sessions", top bar): while true no session starts in any
 // department, live ones are stopped, queues hold, and nothing settles on its own. It is true for a log that never set
 // it: a Switchyard opens stopped until the founder presses Resume.
 // hardLines: the lines that stay founder-only even in an autonomous department (funds, destructive, secrets,
@@ -397,7 +397,9 @@ export function inbox(snap, id) {
   const seen = snap.lastActIdx?.[id] ?? -1;
   return {
     agentId: id,
-    tasks: snap.tasks.filter((t) => t.ownerId === id && OPEN_TASK(t)),
+    tasks: snap.tasks.filter((t) => t.ownerId === id && OPEN_TASK(t) && t.status !== 'blocked'),
+    // Owned tasks in review with the founder (task status 'blocked'): watched, not worked; they return on approval.
+    inReview: snap.tasks.filter((t) => t.ownerId === id && t.status === 'blocked'),
     queue: snap.tasks.filter((t) => !t.ownerId && OPEN_TASK(t) && leads.includes(t.department)),
     reviews: snap.deliverables.filter((d) => d.status === 'submitted' && d.reviewer === id),
     decisions: snap.decisions.filter((q) => q.status === 'open' && q.routedTo === id),

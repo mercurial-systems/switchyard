@@ -31,6 +31,7 @@ import { embedBridgeCreate, embedConfigRead } from "../embed/embedBridge";
 import { embedLinkParse, type EmbedLink } from "../embed/deepLink";
 import { verityHarnessHost } from "../embed/host";
 import "../embed/embed.css";
+import "../embed/switchyard-skin.css";
 import { completionChimePlay, completionChimeWanted } from "./completionChime";
 import { desktopConnectionUiCreate } from "./desktopConnectionUi";
 import { desktopAttentionPersistence } from "./desktopAttention";
@@ -312,5 +313,12 @@ function Embed() {
     );
 }
 
-createRoot(document.getElementById("root")!).render(<Embed />);
+// The Switchyard skin's fonts load before the first paint, so the message list measures its rows in the
+// type they will be drawn in (a later font swap would leave rows sized for the fallback face).
+const skinFonts = Promise.all(
+    ['400 14px "Switchyard Aeonik"', '500 14px "Switchyard Aeonik"', '400 13px "Switchyard Mono"'].map((f) => document.fonts.load(f)),
+);
+void Promise.race([skinFonts, new Promise((done) => setTimeout(done, 1500))]).finally(() => {
+    createRoot(document.getElementById("root")!).render(<Embed />);
+});
 linkApply();

@@ -190,12 +190,11 @@ test('rules: harness.approval and the harness settings', () => {
     for (const key of ['runBudgetUsd', 'runTokenCap', 'runMinutes']) t.put('founder', 'settings.updated', { key, value: null });
     assert.throws(() => t.put('founder', 'settings.updated', { key: 'runBudgetUsd', value: 0 }), /runBudgetUsd/);
     assert.throws(() => t.put('founder', 'settings.updated', { key: 'authority.default', value: 'loose' }), /authority/);
-    assert.throws(() => t.put('founder', 'settings.updated', { key: 'hardLines.funds', value: 'yes' }), /on \(true\) or off/);
+    assert.throws(() => t.put('founder', 'settings.updated', { key: 'hardLines.funds', value: false }), /nothing to switch/, 'review categories always go to the founder');
     assert.throws(() => t.put('harriet-stone', 'autonomy.paused', {}), /only the founder/);
     t.put('founder', 'settings.updated', { key: 'authority.charts', value: 'supervised' });
-    t.put('founder', 'settings.updated', { key: 'hardLines.funds', value: false });
     const sa = t.snap().settings;
-    assert.equal(sa.authority.charts, 'supervised'); assert.equal(sa.hardLines.funds, false);
+    assert.equal(sa.authority.charts, 'supervised');
     t.put('founder', 'settings.updated', { key: 'runtime', value: 'claude-cli' });
     t.put('founder', 'settings.updated', { key: 'providerDept.charts', value: 'codex' });
     t.put('founder', 'settings.updated', { key: 'providerAgent.thea-marsh', value: 'claude' });
@@ -395,15 +394,14 @@ test('startHarnessRun: an autonomous department runs sandboxed (workspace_write)
     assert.ok(!create.switchyard.writableRoots.some((r) => r.includes('T-AUTON1')), 'no copy per task');
     // The sandbox stays ON: the profile is workspace_write, not full_access, with the network allowlist and the usable
     // credential reads carried in the binding (the engine's protected paths and funds-key fence win over both).
-    assert.equal(create.switchyard.network.egress, true, 'network on');
-    assert.ok(create.switchyard.network.allowedHosts.includes('github.com') && create.switchyard.network.allowedHosts.includes('*.vercel.app'), 'deploy hosts proxied');
-    assert.ok(create.switchyard.network.directTcpPorts.includes(22), 'ssh port allowed raw');
+    assert.deepEqual(create.switchyard.network, { egress: true, localBinding: false, directTcpPorts: [22] }, 'the open internet by default (no proxy), ssh port named for the user lookup');
+    assert.equal(h.sessionId, H.harnessAgentId('thea-marsh', `T-AUTON1${H.AUTONOMY_PROFILE}`), 'a session bound with the current autonomous profile');
     assert.ok(create.switchyard.allowedReadPaths.includes(join(homedir(), '.ssh')), '~/.ssh is usable');
     assert.ok(!create.switchyard.allowedReadPaths.some((p) => /\.key$|keypair/.test(p)), 'no funds key granted');
     const send = fake.calls.find((c) => c.path.endsWith('/send')).body;
     assert.equal(send.mode.permissionMode, 'workspace_write', 'the autonomous profile keeps the sandbox on');
-    assert.match(send.text, /AUTONOMOUS/); assert.match(send.text, /work\/charts-app \(branch switchyard\/T-AUTON1\)/); assert.match(send.text, /Hard lines still need the founder/);
-    assert.match(send.text, /never a copy per task/); assert.doesNotMatch(send.text, /git clone/);
+    assert.match(send.text, /AUTONOMOUS/); assert.match(send.text, /work\/charts-app \(branch switchyard\/T-AUTON1\)/); assert.match(send.text, /authority & upgrades need the founder/);
+    assert.match(send.text, /never a copy per task/); assert.match(send.text, /switchyard fleet-push <machine> <repo>/); assert.doesNotMatch(send.text, /git clone/);
     assert.equal(load(t.opts).runs.find((x) => x.id === h.runId).permissionMode, 'workspace_write');
     await until(() => exit);
     // The founder steering that autonomous session (Review Room → Sessions, the dock) sends the run's own workspace_write mode,

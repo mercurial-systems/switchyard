@@ -16,12 +16,11 @@ export type Authority = "autonomous" | "supervised";
 export interface AuthorityInfo { mode: Authority; paused: boolean; note: string | null }
 /**
  * A department's authority, as core/queue.mjs authorityOf decides it: its own setting (authority.<dept>); else
- * supervised when the founder leads it (settings.founderLed); else authority.default (autonomous unless the founder
- * changes it). autonomyPaused is the master STOP (every session stopped).
+ * authority.default (autonomous unless the founder changes it), whoever leads the department. autonomyPaused is the master STOP (every session stopped).
  */
 export function authorityOf(s: Snapshot, deptId: string): AuthorityInfo {
   const st = s.settings;
-  const mode: Authority = st?.authority?.[deptId] ?? (st?.founderLed?.includes(deptId) ? "supervised" : st?.authority?.default ?? "autonomous");
+  const mode: Authority = st?.authority?.[deptId] ?? (st?.authority?.default ?? "autonomous");
   const paused = st?.autonomyPaused === true;
   const note = paused ? "every session is stopped: nothing starts until the founder presses Resume" : null;
   return { mode, paused, note };
@@ -60,7 +59,7 @@ export function originOf(s: Snapshot, r: Run): Origin {
     if (via === "resume") return { kind: "queue", label: `Start fixing queue ${r.batchId}`, ref: r.batchId ?? null };
   }
   if (via === "decide") { const q = r.decisionId ?? idIn(r.prompt, "Q"); return { kind: "decide", label: q ? `Decide ${q}` : "Decide", ref: q }; }
-  if (via === "unblock") { const b = r.blockerId ?? idIn(r.prompt, "B"); return { kind: "unblock", label: b ? `Unblock ${b}` : "Unblock", ref: b }; }
+  if (via === "unblock") { const b = r.blockerId ?? idIn(r.prompt, "B"); return { kind: "unblock", label: b ? `Clear review ${b}` : "Clear review", ref: b }; }
   if (r.requestedBy && r.requestedBy !== "system") return { kind: "request", label: `Requested by ${nameIn(s, r.requestedBy)}`, ref: null };
   return { kind: "direct", label: "Run on task from the agent profile", ref: null };
 }
@@ -69,7 +68,7 @@ export function originOf(s: Snapshot, r: Run): Origin {
 export type SessionState = "running" | "queued" | "waiting" | "blocked" | "delivered" | "ended" | "failed" | "stopped";
 export const STATES: Record<SessionState, { label: string; s: Status | "data"; active: boolean }> = {
   running: { label: "Running", s: "data", active: true }, queued: { label: "Queued", s: "hold", active: true },
-  waiting: { label: "Waiting", s: "caution", active: true }, blocked: { label: "Blocked", s: "nogo", active: true },
+  waiting: { label: "Waiting", s: "caution", active: true }, blocked: { label: "In review", s: "caution", active: true },
   delivered: { label: "Delivered", s: "go", active: false }, ended: { label: "Ended", s: "unknown", active: false }, failed: { label: "Failed", s: "nogo", active: false },
   stopped: { label: "Stopped", s: "unknown", active: false },
 };
@@ -112,7 +111,7 @@ export function stateOf(s: Snapshot, r: Run, l: LiveRun | undefined, waiting: Se
   if (r.status === "lost") return { state: "failed", detail: "lost: its process ended without finishing", place: null };
   if (r.cap) return { state: "stopped", detail: `stopped at a limit: ${r.cap}`, place: null };
   if (r.stopped || r.exitCode === 130) return { state: "stopped", detail: r.stopped ?? "stopped", place: null };
-  if (r.exitCode === 0) return r.taskId ? { state: "ended", detail: "ended without a deliverable or a blocker", place: null } : { state: "delivered", detail: "finished", place: null };
+  if (r.exitCode === 0) return r.taskId ? { state: "ended", detail: "ended without a deliverable or a review item", place: null } : { state: "delivered", detail: "finished", place: null };
   return { state: "failed", detail: `failed${r.summary ? `: ${clip(r.summary, 140)}` : ` (exit ${r.exitCode ?? "?"})`}`, place: null };
 }
 

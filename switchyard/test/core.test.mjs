@@ -81,8 +81,10 @@ test('actor rules: unknown actors refused; system is limited', () => {
     ['directive.issued', { text: 'x' }], ['access.granted', { agentId: 'thea-marsh', scope: 'write:x' }],
     ['task.assigned', { id: t.id, ownerId: 'thea-marsh' }], ['settings.updated', { key: 'runBudgetUsd', value: 1 }],
   ]) refuses(() => s.put('system', type, data), /system\) may not/);
-  // The Switchyard may clear access/resource blockers in an autonomous department, but not a blocker of any other kind.
-  refuses(() => s.put('system', 'blocker.resolved', { id: b.id, resolution: 'r' }), /clears only access and resource/);
+  // The Switchyard hands an item that is not a review item back to its owner; a review item only the founder approves.
+  const rv = s.put('system', 'blocker.raised', { kind: 'access', summary: 'key', needs: 'n', routedTo: 'founder', source: 'drill', hardLine: 'keys' });
+  refuses(() => s.put('system', 'blocker.resolved', { id: rv.id, resolution: 'r' }), /stays with the founder/);
+  s.put('system', 'blocker.resolved', { id: b.id, resolution: 'r' });
   const d = s.put('thea-marsh', 'deliverable.submitted', { taskId: t.id, title: 'x', summary: 'y', links: ['a.md'] });
   refuses(() => s.put('system', 'deliverable.reviewed', { id: d.id, verdict: 'approved' }), /system\) may not/);
 });
@@ -99,9 +101,9 @@ test('only the founder: directives, company goals, access, settings', () => {
   s.put('founder', 'settings.updated', { key: 'maxConcurrentRuns', value: 3 });
   s.put('founder', 'settings.updated', { key: 'autonomy.charts', value: 'auto' });
   refuses(() => s.put('founder', 'settings.updated', { key: 'colour', value: 1 }), /unknown setting/);
-  // The autonomous network list is the founder's to edit .
+  // The autonomous network list is the founder's to edit.
   s.put('founder', 'settings.updated', { key: 'autonomyNetwork', value: ['github.com', '*.vercel.app', '127.0.0.1', '[::1]:22', 'deploy.example.com:22'] });
-  for (const bad of [['*'], ['*:*'], ['github.com:0'], ['github.com:70000'], ['a b'], 'github.com', [''], [7]]) refuses(() => s.put('founder', 'settings.updated', { key: 'autonomyNetwork', value: bad }), /autonomyNetwork is/);
+  for (const bad of [['*:*'], ['github.com:0'], ['github.com:70000'], ['a b'], 'github.com', [''], [7]]) refuses(() => s.put('founder', 'settings.updated', { key: 'autonomyNetwork', value: bad }), /autonomyNetwork is/);
   refuses(() => s.put('corinne-vale', 'settings.updated', { key: 'autonomyNetwork', value: null }), /only the founder/);
   assert.deepEqual(s.snap().settings.autonomyNetwork.at(-1), 'deploy.example.com:22');
   s.put('founder', 'settings.updated', { key: 'autonomyNetwork', value: null });
@@ -196,7 +198,7 @@ test('routing: up, routedTo and escalate follow reportsTo', () => {
   assert.equal(escalate(roster, 'founder'), null);
 });
 
-test('decisions: employee -> manager -> executive -> the founder; holder-only; Harbor manager goes straight to the founder', () => {
+test('decisions: employee -> manager -> executive, who decides; only a review category reaches the founder', () => {
   const s = fresh();
   s.put('founder', 'settings.updated', { key: 'authority.default', value: 'supervised' }); // the supervised ladder
   const DQ = { title: 'Pick', context: 'two lines\nof context', options: ['a', 'b'], recommendation: 'a', ifNoDecision: 'nothing moves' };
@@ -210,37 +212,35 @@ test('decisions: employee -> manager -> executive -> the founder; holder-only; H
   refuses(() => s.put('corinne-vale', 'decision.made', { id: q.id, choice: 'a' }), /only they \(or the founder\)/);
   s.put('wendell-ashby', 'decision.escalated', { id: q.id, note: 'exec call' });
   assert.equal(s.snap().byId.decisions.get(q.id).routedTo, 'corinne-vale');
-  s.put('corinne-vale', 'decision.escalated', { id: q.id });
+  refuses(() => s.put('corinne-vale', 'decision.escalated', { id: q.id }), /yours to decide/);
+  s.put('corinne-vale', 'decision.made', { id: q.id, choice: 'a', rationale: 'cheaper' });
   let dq = s.snap().byId.decisions.get(q.id);
-  assert.equal(dq.routedTo, 'founder');
-  assert.equal(dq.escalations, 2);
-  refuses(() => s.put('founder', 'decision.escalated', { id: q.id }), /already with the founder/);
-  s.put('founder', 'decision.made', { id: q.id, choice: 'a', rationale: 'cheaper' });
-  dq = s.snap().byId.decisions.get(q.id);
   assert.equal(dq.status, 'decided');
   assert.equal(dq.choice, 'a');
+  assert.equal(dq.escalations, 1);
   refuses(() => s.put('founder', 'decision.made', { id: q.id, choice: 'b' }), /already decided/);
-  const cq = s.put('tobias-keane', 'decision.requested', DQ);
-  assert.equal(cq.routedTo, 'founder');
+  // A review category goes to the founder, and stops there.
+  const rq = s.put('thea-marsh', 'decision.requested', { ...DQ, hardLine: 'payments' });
+  assert.equal(rq.routedTo, 'founder');
+  refuses(() => s.put('founder', 'decision.escalated', { id: rq.id }), /already with the founder/);
+  // Harbor: its managers report to the founder, so they decide their own calls; their reports' go to them.
+  refuses(() => s.put('tobias-keane', 'decision.requested', DQ), /yours to decide/);
   const eq = s.put('nell-arden', 'decision.requested', DQ);
   assert.equal(eq.routedTo, 'tobias-keane');
-  s.put('tobias-keane', 'decision.escalated', { id: eq.id });
-  assert.equal(s.snap().byId.decisions.get(eq.id).routedTo, 'founder');
+  refuses(() => s.put('tobias-keane', 'decision.escalated', { id: eq.id }), /yours to decide/);
 });
 
-test('autonomous routing: an agent\'s decision or blocker goes straight to its executive; hard lines and executives\' own go to the founder; Harbor keeps reportsTo', () => {
+test('autonomous routing: an agent\'s decision goes straight to its executive; only review categories go to the founder; Harbor keeps reportsTo', () => {
   const s = fresh();
   const DQ = { title: 'Pick', context: 'c', options: ['a', 'b'] };
   assert.equal(s.put('thea-marsh', 'decision.requested', DQ).routedTo, 'corinne-vale');
-  assert.equal(s.put('wendell-ashby', 'blocker.raised', { kind: 'technical', summary: 's', needs: 'n' }).routedTo, 'corinne-vale');
-  assert.equal(s.put('corinne-vale', 'decision.requested', DQ).routedTo, 'founder');
+  refuses(() => s.put('wendell-ashby', 'blocker.raised', { kind: 'technical', summary: 's', needs: 'n' }), /yours to clear/);
+  refuses(() => s.put('corinne-vale', 'decision.requested', DQ), /yours to decide/);
   refuses(() => s.put('thea-marsh', 'decision.requested', { ...DQ, routedTo: 'wendell-ashby' }), /nobody skips a level/);
-  for (const hardLine of ['funds', 'destructive', 'secrets', 'humanAccess']) assert.equal(s.put('thea-marsh', 'decision.requested', { ...DQ, hardLine }).routedTo, 'founder', hardLine);
-  assert.equal(s.put('nell-arden', 'decision.requested', DQ).routedTo, 'tobias-keane', 'Harbor: supervised until the founder opts it in');
-  s.put('founder', 'settings.updated', { key: 'authority.harbor', value: 'autonomous' });
-  assert.equal(s.put('nell-arden', 'decision.requested', DQ).routedTo, 'tobias-keane', 'Harbor autonomous: its managers decide (its executive is the founder)');
-  s.put('founder', 'settings.updated', { key: 'hardLines.funds', value: false });
-  assert.equal(s.put('thea-marsh', 'decision.requested', { ...DQ, hardLine: 'funds' }).routedTo, 'corinne-vale', 'a line switched off is ordinary work');
+  for (const hardLine of ['payments', 'personal', 'keys', 'authority', 'funds', 'secrets']) assert.equal(s.put('thea-marsh', 'decision.requested', { ...DQ, hardLine }).routedTo, 'founder', hardLine);
+  for (const hardLine of ['destructive', 'humanAccess', 'outbound']) refuses(() => s.put('thea-marsh', 'decision.requested', { ...DQ, hardLine }), /--review is one of/);
+  assert.equal(s.put('nell-arden', 'decision.requested', DQ).routedTo, 'tobias-keane', 'Harbor: its managers decide (its executive is the founder)');
+  refuses(() => s.put('founder', 'settings.updated', { key: 'hardLines.funds', value: false }), /nothing to switch/);
 });
 
 test('task lifecycle: create -> assign -> in_progress -> deliver -> approve -> done; changes requested reopens', () => {
@@ -331,35 +331,33 @@ test('cross-department request lands unassigned in the receiving executive queue
   refuses(() => s.put('marisol-trent', 'task.status', { id: t.id, status: 'todo' }), /only the owner/);
 });
 
-test('blockers: raise blocks the task, escalate one level at a time, resolve unblocks', () => {
+test('review items: raise puts the task in review, only the founder approves, approval returns it', () => {
   const s = fresh();
-  s.put('founder', 'settings.updated', { key: 'authority.default', value: 'supervised' }); // the supervised ladder
+  s.put('founder', 'settings.updated', { key: 'authority.default', value: 'supervised' });
   const t = s.put('corinne-vale', 'task.created', { ...TASK, ownerId: 'thea-marsh' });
   s.put('thea-marsh', 'task.status', { id: t.id, status: 'in_progress' });
-  refuses(() => s.put('thea-marsh', 'blocker.raised', { taskId: t.id, kind: 'money', summary: 's', needs: 'n' }), /kind must be one of/);
-  refuses(() => s.put('marisol-trent', 'blocker.raised', { taskId: t.id, kind: 'access', summary: 's', needs: 'n' }), /raise blockers on your own work/);
-  const b = s.put('thea-marsh', 'blocker.raised', { taskId: t.id, kind: 'access', summary: 'npm test needs write access', needs: 'write:product-docs', severity: 'S2' });
-  const b2 = s.put('thea-marsh', 'blocker.raised', { taskId: t.id, kind: 'dependency', summary: 'waiting on tides', needs: 'link list' });
-  assert.equal(b.routedTo, 'wendell-ashby');
+  refuses(() => s.put('thea-marsh', 'blocker.raised', { taskId: t.id, kind: 'money', summary: 's', needs: 'n', hardLine: 'payments' }), /kind must be one of/);
+  refuses(() => s.put('marisol-trent', 'blocker.raised', { taskId: t.id, kind: 'access', summary: 's', needs: 'n', hardLine: 'keys' }), /raise blockers on your own work/);
+  refuses(() => s.put('thea-marsh', 'blocker.raised', { taskId: t.id, kind: 'dependency', summary: 'waiting on tides', needs: 'link list' }), /yours to clear/);
+  const b = s.put('thea-marsh', 'blocker.raised', { taskId: t.id, kind: 'access', summary: 'npm publish needs the token', needs: 'the founder publishes', severity: 'S2', hardLine: 'keys' });
+  const b2 = s.put('system', 'blocker.raised', { taskId: t.id, kind: 'dependency', summary: 'waiting on tides', needs: 'link list', routedTo: 'wendell-ashby', source: 'drill' });
+  assert.equal(b.routedTo, 'founder');
   let snap = s.snap();
   assert.equal(snap.byId.tasks.get(t.id).status, 'blocked');
-  assert.equal(snap.presence['thea-marsh'].state, 'blocked');
   assert.equal(snap.byDepartment.charts.openBlockers, 2);
   assert.equal(snap.byDepartment.charts.health, 'amber');
-  refuses(() => s.put('thea-marsh', 'blocker.resolved', { id: b.id, resolution: 'x' }), /only they \(or the founder\)/);
-  s.put('wendell-ashby', 'blocker.escalated', { id: b.id });
-  s.put('corinne-vale', 'blocker.escalated', { id: b.id, note: 'access is the founder\'s call' });
+  refuses(() => s.put('thea-marsh', 'blocker.resolved', { id: b.id, resolution: 'x' }), /with Maya Okafor \(@founder\)/);
+  refuses(() => s.put('founder', 'blocker.escalated', { id: b.id }), /already with the founder/);
   assert.equal(ceoItems(s.snap()).blockers[0].id, b.id);
-  refuses(() => s.put('corinne-vale', 'blocker.resolved', { id: b.id, resolution: 'x' }), /with Maya Okafor \(@founder\)/);
-  s.put('founder', 'blocker.resolved', { id: b.id, resolution: 'granted write:product-docs' });
-  assert.equal(s.snap().byId.tasks.get(t.id).status, 'blocked', 'still blocked by the second blocker');
+  s.put('founder', 'blocker.resolved', { id: b.id, resolution: 'published' });
+  assert.equal(s.snap().byId.tasks.get(t.id).status, 'blocked', 'still held by the second item');
   s.put('wendell-ashby', 'blocker.resolved', { id: b2.id, resolution: 'link list attached' });
   snap = s.snap();
   assert.equal(snap.byId.tasks.get(t.id).status, 'in_progress');
   assert.equal(snap.byId.blockers.get(b.id).status, 'resolved');
   refuses(() => s.put('founder', 'blocker.escalated', { id: b.id }), /already resolved/);
-  const cb = s.put('tobias-keane', 'blocker.raised', { kind: 'resource', summary: 's', needs: 'n' });
-  assert.equal(cb.routedTo, 'founder');
+  refuses(() => s.put('tobias-keane', 'blocker.raised', { kind: 'resource', summary: 's', needs: 'n' }), /yours to clear/);
+  assert.equal(s.put('tobias-keane', 'blocker.raised', { summary: 'upgrade', needs: 'n', hardLine: 'authority' }).routedTo, 'founder');
 });
 
 test('CEO items contain only the founder-routed things', () => {
@@ -367,10 +365,9 @@ test('CEO items contain only the founder-routed things', () => {
   const DQ = { title: 'Pick', context: 'c', options: ['a', 'b'] };
   const low = s.put('thea-marsh', 'decision.requested', DQ);
   const mid = s.put('wendell-ashby', 'decision.requested', DQ);
-  const top = s.put('corinne-vale', 'decision.requested', DQ);
+  const top = s.put('corinne-vale', 'decision.requested', { ...DQ, hardLine: 'payments' });
   const sys = s.put('system', 'decision.requested', { ...DQ, routedTo: 'founder', source: 'inventory/x.md' });
-  s.put('thea-marsh', 'blocker.raised', { kind: 'other', summary: 's', needs: 'n' });
-  const cnb = s.put('nell-arden', 'blocker.raised', { kind: 'other', summary: 's', needs: 'n' });
+  const cnb = s.put('nell-arden', 'blocker.raised', { kind: 'other', summary: 's', needs: 'n', hardLine: 'authority' });
   const t1 = s.put('corinne-vale', 'task.created', { ...TASK, ownerId: 'thea-marsh' });
   s.put('thea-marsh', 'deliverable.submitted', { taskId: t1.id, title: 'emp', summary: 's', links: ['x'] });
   const t2 = s.put('founder', 'task.created', { ...TASK, department: 'charts', ownerId: 'corinne-vale' });
@@ -383,16 +380,13 @@ test('CEO items contain only the founder-routed things', () => {
   let c = ceoItems(s.snap());
   assert.deepEqual(c.decisions.map((q) => q.id).sort(), [top.id, sys.id].sort());
   assert.ok(!c.decisions.some((q) => [low.id, mid.id].includes(q.id)));
-  assert.deepEqual(c.blockers, []);
+  assert.deepEqual(c.blockers.map((b) => b.id), [cnb.id]);
   assert.deepEqual(c.reviews.map((d) => d.id), [dx.id]);
   assert.ok([...c.decisions, ...c.blockers].every((x) => x.routedTo === 'founder'));
   assert.ok(c.reviews.every((x) => x.reviewer === 'founder'));
   assert.deepEqual(c.goals.map((g) => g.level), ['company']);
   assert.equal(c.reports.length, 1);
   assert.equal(c.pulse.find((p) => p.department === 'charts').statedHealth, 'amber');
-  s.put('tobias-keane', 'blocker.escalated', { id: cnb.id });
-  c = ceoItems(s.snap());
-  assert.deepEqual(c.blockers.map((b) => b.id), [cnb.id]);
   s.put('founder', 'deliverable.reviewed', { id: dx.id, verdict: 'approved' });
   c = s.snap().ceo;
   assert.deepEqual(c.reviews, []);

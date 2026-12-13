@@ -10,6 +10,7 @@
 
 import { BATCH_CHARS, BRIEF_TOKENS, budgetBatch, forwardBrief } from './handoff.mjs';
 import { founderOf } from './setup.mjs';
+import { REVIEW_LABEL, returnNote, reviewOf } from './review.mjs';
 
 /** Reworks allowed per task per queue; the next "changes requested" raises a blocker instead. */
 export const MAX_CHANGE_ROUNDS = 2;
@@ -29,22 +30,17 @@ export const FOUNDER_VIA = ['start-work', 'queue'];
 export const SYSTEM_VIA = ['review', 'rework', 'resume', 'decide', 'unblock'];
 
 // ---------------------------------------------------------------- authority (autonomous departments)
-/** A department's authority: autonomous | supervised. The company-wide default (authority.default, autonomous) applies to
- * every department except one the founder leads (settings.founderLed, derived from the roster by core/store.mjs fold):
- * its decisions reach the founder until the founder opts it in. */
+/** A department's authority: autonomous | supervised. The founder's company-wide default (authority.default, autonomous)
+ * applies to every department, including one the founder leads: everything is hands-off except the four review
+ * categories (core/review.mjs). A department the founder set to supervised stays so. */
 export function authorityOf(settings, deptId) {
-  const explicit = settings?.authority?.[deptId];
-  if (explicit) return explicit;
-  if (settings?.founderLed?.includes(deptId)) return 'supervised';
-  return settings?.authority?.default ?? 'autonomous';
+  return settings?.authority?.[deptId] ?? settings?.authority?.default ?? 'autonomous';
 }
 export const isAutonomousDept = (settings, deptId) => authorityOf(settings, deptId) === 'autonomous';
-/** The enabled hard line an item touches (its data.hardLine), or null. A disabled line (The founder switched it off) is not a
- * hit; an unset line defaults to on. Hard lines stay the founder-only even in an autonomous department. */
-export function hardLineHit(settings, item) {
-  const hl = item?.hardLine;
-  if (!hl) return null;
-  return settings?.hardLines?.[hl] === false ? null : hl;
+/** The review category an item carries (payments, personal, keys, authority; core/review.mjs), or null. A review item
+ * always goes to the founder, in every department; nothing else does. (Named for the hard lines it replaced.) */
+export function hardLineHit(_settings, item) {
+  return reviewOf(item);
 }
 /** A run that happens without the founder clicking Start work: a queue run, a chained run (review/rework/resume/decide/unblock),
  * or a plain request in a department that is autonomous or on automatic (such a plain request starts on its own). The
@@ -108,7 +104,7 @@ function ended(r) {
   if (r.status === 'cancelled') return 'its run was cancelled';
   if (r.cap) return `stopped (${r.cap})`;
   if (r.exitCode === 130) return 'its run was stopped';
-  if (r.exitCode === 0) return 'the run ended without a deliverable or a blocker';
+  if (r.exitCode === 0) return 'the run ended without a deliverable';
   return `the run failed${r.summary ? `: ${clip(r.summary)}` : ''}`;
 }
 
@@ -153,9 +149,10 @@ export function queueItem(snap, q, t, runs, { moved = false } = {}) {
       if (!agentOwner) return item('attention', null, `changes requested on ${dl.id}, and the task has no agent owner`);
       return next({ type: 'rework', agentId: t.ownerId, deliverableId: dl.id }, `changes requested by @${dl.reviewedBy}: rework next`);
     }
+    // Past the limit the department's executive makes the call (rescope, reassign or accept); nothing waits on a person.
     const source = `queue ${q.id}: ${dl.id}`;
-    if (snap.blockers.some((b) => b.source === source)) return item('attention', null, `the review loop stopped after ${MAX_CHANGE_ROUNDS} change rounds`);
-    return item('blocked', null, `the review loop stops after ${MAX_CHANGE_ROUNDS} change rounds`, q.status === 'running' ? { type: 'blocker', deliverableId: dl.id, source } : null);
+    if (snap.decisions.some((x) => x.source === source) || snap.blockers.some((b) => b.source === source)) return item('attention', null, `after ${MAX_CHANGE_ROUNDS} change rounds the executive decides how it ends`);
+    return item('queued', null, `after ${MAX_CHANGE_ROUNDS} change rounds the executive makes the call`, q.status === 'running' ? { type: 'decision', deliverableId: dl.id, source } : null);
   }
   const last = work.at(-1);
   if (!last || interrupted(last)) {
@@ -260,12 +257,13 @@ export function chainEvents(snap) {
     for (const it of q.items ?? []) {
       const a = it.action; if (!a) continue;
       const t = snap.tasks.find((x) => x.id === it.taskId);
-      if (a.type === 'blocker') {
-        const dept = snap.roster.departments.find((d) => d.id === t.department);
-        out.push({ actor: 'system', type: 'blocker.raised', data: {
-          taskId: t.id, kind: 'decision', severity: 'S3', department: t.department, routedTo: dept?.executive || founderOf(snap.roster), source: a.source,
-          summary: `${t.id}: the review loop stopped after ${MAX_CHANGE_ROUNDS} change rounds`,
-          needs: `a call from the ${dept?.name ?? t.department} executive on "${clip(t.title, 120)}": rescope it, reassign it or accept it as it is`,
+      if (a.type === 'decision') {
+        const dl = snap.deliverables.find((d) => d.id === a.deliverableId);
+        out.push({ actor: 'system', type: 'decision.requested', data: {
+          title: `${t.id} after ${MAX_CHANGE_ROUNDS} change rounds: how does it end?`,
+          context: `"${clip(t.title, 120)}": ${dl?.reviewedBy ?? 'the reviewer'} asked for changes ${MAX_CHANGE_ROUNDS + 1} times on ${a.deliverableId}.\nLatest note: ${clip(dl?.reviewNote ?? dl?.note ?? '', 240)}`,
+          options: ['Rescope: narrow the done criteria to what is proven and split the rest into a new task', 'Reassign it to someone better placed', 'Accept it as it is and close the loop'],
+          severity: 'S3', refs: { taskId: t.id }, department: t.department, routedTo: loopHolder(snap, t, dl), source: a.source,
         } });
         continue;
       }
@@ -282,16 +280,23 @@ export function chainEvents(snap) {
 export const runRank = (r) => (SYSTEM_VIA.includes(r.via) ? 0 : r.via === 'start-work' ? 1 : r.batchId ? 2 : 3);
 
 // ---------------------------------------------------------------- the autonomous governance pass
-const decidePrompt = (q) => `A decision is routed to you and needs your call now (your department runs autonomously): ${q.id} "${clip(q.title, 120)}". Run \`switchyard inbox\`, read it with the task thread, then decide it with \`switchyard decide ${q.id} --choice "..." --why "..."\`. Escalate to the founder instead (\`switchyard escalate ${q.id} --note "..."\`) only if it touches a hard line: moving funds or using the treasury or an authority key, a destructive or irreversible action, printing/rotating secrets, or changing who-can-access.`;
-const unblockPrompt = (b) => `A blocker is routed to you and needs clearing now (your department runs autonomously): ${b.id} [${b.kind}] "${clip(b.summary, 120)}" — needs ${clip(b.needs, 120)}. Run \`switchyard inbox\`, then resolve it with \`switchyard resolve ${b.id} --note "what you granted or decided"\` (you may grant access within your department), or \`switchyard escalate ${b.id}\` if it touches a hard line (funds, a destructive action, secrets, or who-can-access).`;
+/** Who decides how a task ends after the change-round limit: its department's executive (an agent), else the reviewer,
+ * else the owner's manager, else the owner. Never the founder: it is not a review item. */
+function loopHolder(snap, t, dl) {
+  const agents = new Map(snap.roster.agents.map((a) => [a.id, a])), isAgent = (id) => id && id !== founderOf(snap.roster) && agents.has(id);
+  const exec = snap.roster.departments.find((d) => d.id === t.department)?.executive;
+  return [exec, dl?.reviewedBy !== t.ownerId ? dl?.reviewedBy : null, agents.get(t.ownerId)?.reportsTo, t.ownerId].find(isAgent) ?? t.ownerId;
+}
 
+const decidePrompt = (q) => `A decision is routed to you and needs your call now (your department runs autonomously): ${q.id} "${clip(q.title, 120)}". Run \`switchyard inbox\`, read it with the task thread, then decide it with \`switchyard decide ${q.id} --choice "..." --why "..."\`. Decide it yourself: you are the right person, and production waits on you. Only payments, the founder's personal information, private keys or chain authority go to the founder (\`switchyard escalate ${q.id} --note "..."\`).`;
 /**
- * The system events the autonomous governance pass appends (actor system), on top of the review chain: in an autonomous
- * department, (a) access/resource blockers held by an agent are cleared as covered by the autonomous authority (the
- * owner then continues), and (b) a decision or a non-resource blocker routed to a department
- * executive (an agent) gets an automatic run for that executive to decide ('decide') or clear it ('unblock'). Hard-line
- * items route to the founder (core/rules.mjs route()), so they never land on an agent here. Nothing is appended while the master
- * STOP (autonomyPaused) is on.
+ * The system events the autonomous pass appends (actor system), on top of the review chain. There are no blockers in the
+ * work loop (core/review.mjs): (a) an open item that is not a review item (payments, personal, keys, authority) goes
+ * straight back to its owner to clear, in every department; (b) a decision routed to an executive (an agent) of an
+ * autonomous department gets an automatic run for that executive to decide it ('decide'); (c) a task whose item came
+ * back, was approved or was decided continues with its owner; (d) an owner whose task went to review moves on to its
+ * next ready task meanwhile. Review items route to the founder (core/rules.mjs route()). Nothing is appended while the
+ * master STOP (autonomyPaused) is on.
  */
 export function autonomyEvents(snap) {
   const out = [];
@@ -303,54 +308,80 @@ export function autonomyEvents(snap) {
   // one is not counted): a run that neither decides nor escalates leaves the item with its holder, never in a loop.
   const pending = (key, val) => snap.runs.some((r) => r[key] === val && (r.status === 'requested' || r.live));
   const spent = (key, val) => snap.runs.filter((r) => r[key] === val && (r.status === 'finished' || r.status === 'lost') && !interrupted(r)).length >= MAX_AUTONOMY_RUNS;
+  // (a) Not a review item: back to its owner. The founder's own holds stay with the founder.
+  // (The owner's continuation follows on the next pass, in (c), once the item reads resolved.)
   for (const b of snap.blockers) {
-    if (b.status !== 'open' || (b.kind !== 'access' && b.kind !== 'resource')) continue;
-    // Held by an agent of an autonomous department; one already with the founder stays there (an executive escalated it, or the
-    // switchyard raised it for the founder: e.g. a registrar or account only the founder holds).
-    if (!agents.has(b.routedTo) || !isAutonomousDept(settings, deptOf(b.routedTo))) continue;
-    if (hardLineHit(settings, b)) continue;
-    out.push({ actor: 'system', type: 'blocker.resolved', data: { id: b.id, resolution: 'Covered by autonomous authority: access and resource blockers are cleared in an autonomous department so the owner can continue.' } });
+    if (b.status !== 'open' || reviewOf(b) || b.raisedBy === founderOf(snap.roster)) continue;
+    out.push({ actor: 'system', type: 'blocker.resolved', data: { id: b.id, resolution: returnNote(b) } });
   }
+  // (a2) A task marked blocked with nothing in review (an agent's old status change) goes back into production with its
+  // owner. The founder's own holds are items too, so they keep their task.
+  for (const t of snap.tasks) {
+    if (t.status !== 'blocked' || snap.blockers.some((b) => b.taskId === t.id && b.status === 'open')) continue;
+    out.push({ actor: 'system', type: 'task.status', data: { id: t.id, status: 'in_progress', note: 'Nothing is in review: back in production (there are no blockers).' } });
+    if (!agents.has(t.ownerId) || !isAutonomousDept(settings, t.department)) continue;
+    if (snap.runs.some((r) => r.taskId === t.id && (r.status === 'requested' || r.live))) continue;
+    out.push({ actor: 'system', type: 'run.requested', data: { agentId: t.ownerId, taskId: t.id,
+      prompt: `${t.id} was marked blocked, but nothing is in review, so it is back in production. There are no blockers: whatever stood in the way, clear it yourself (another route, tool or host, the web, a teammate, your own call) and carry ${t.id} to its deliverable.` } });
+  }
+  // (b) Decisions: the executive decides.
   for (const q of snap.decisions) {
     if (q.status !== 'open' || !agents.has(q.routedTo) || !isAutonomousDept(settings, deptOf(q.routedTo))) continue;
     if (pending('decisionId', q.id) || spent('decisionId', q.id)) continue;
     out.push({ actor: 'system', type: 'run.requested', data: { agentId: q.routedTo, taskId: q.refs?.taskId ?? null, via: 'decide', decisionId: q.id, prompt: decidePrompt(q) } });
   }
-  for (const b of snap.blockers) {
-    if (b.status !== 'open' || b.kind === 'access' || b.kind === 'resource') continue;
-    if (!agents.has(b.routedTo) || !isAutonomousDept(settings, deptOf(b.routedTo))) continue;
-    if (pending('blockerId', b.id) || spent('blockerId', b.id)) continue;
-    out.push({ actor: 'system', type: 'run.requested', data: { agentId: b.routedTo, taskId: b.taskId ?? null, via: 'unblock', blockerId: b.id, prompt: unblockPrompt(b) } });
-  }
-  // The owner continues: a task outside any open queue whose blocker the autonomous flow cleared (the Switchyard, or an
-  // unblock run) or whose decision a decide run settled, after the owner's last run on it, gets one plain run for the
-  // owner (it auto-starts: the department is autonomous). A queue task continues through its queue (queueItem).
+  // (c) The owner continues: a task outside any open queue whose item came back or was approved, or whose decision a
+  // decide run settled, after the owner's last run on it, gets one plain run for the owner (it auto-starts: the
+  // department is autonomous). A queue task continues through its queue (queueItem).
   const name = (id) => agents.get(id)?.name ?? (id === founderOf(snap.roster) ? 'The founder' : id);
   const viaRun = (via, key, id) => snap.runs.some((r) => r.via === via && r[key] === id);
   const settled = [
-    ...snap.blockers.filter((b) => b.status === 'resolved' && b.taskId && (b.resolvedBy === 'system' || viaRun('unblock', 'blockerId', b.id)))
-      .map((b) => ({ taskId: b.taskId, seq: b.resolveSeq, id: b.id, summary: `blocker cleared by ${b.resolvedBy === 'system' ? 'the Switchyard' : name(b.resolvedBy)}`,
-        note: `Your blocker ${b.id} was cleared by ${b.resolvedBy === 'system' ? 'the Switchyard (autonomous authority)' : name(b.resolvedBy)}: ${fwd(snap, b.resolution, `resolution of ${b.id}`)} Continue ${b.taskId}.` })),
+    ...snap.blockers.filter((b) => b.status === 'resolved' && b.taskId)
+      .map((b) => {
+        const back = b.resolvedBy === 'system', cat = reviewOf(b);
+        return { taskId: b.taskId, seq: b.resolveSeq, id: b.id,
+          summary: back ? 'came back to you to clear' : cat ? `review approved by ${name(b.resolvedBy)}` : `cleared by ${name(b.resolvedBy)}`,
+          note: back ? `${b.id} ("${clip(b.summary, 120)}") came back to you: ${fwd(snap, b.resolution, `resolution of ${b.id}`)} Continue ${b.taskId}.`
+            : `${b.id}${cat ? ` (review: ${REVIEW_LABEL[cat]})` : ''} was ${cat ? 'approved' : 'cleared'} by ${name(b.resolvedBy)}: ${fwd(snap, b.resolution, `resolution of ${b.id}`)} ${b.taskId} is back in production: continue it.` };
+      }),
     ...snap.decisions.filter((q) => q.status === 'decided' && q.refs?.taskId && viaRun('decide', 'decisionId', q.id))
       .map((q) => ({ taskId: q.refs.taskId, seq: q.decideSeq, id: q.id, summary: `decided by ${name(q.decidedBy)}`, note: decidedNote(snap, q, name, { id: q.refs.taskId }) })),
     ...snap.tasks.filter((t) => reposAdded(t, snap.runs.filter((r) => r.agentId === t.ownerId && r.taskId === t.id && r.seq < t.reposSeq).at(-1)))
       .map((t) => ({ taskId: t.id, seq: t.reposSeq, id: 'repos', summary: `checked out ${t.repos.join(', ')}`, note: reposNote(t) })),
   ].sort((a, b) => a.seq - b.seq);
   const inQueue = (id) => (snap.queues ?? []).some((q) => q.status !== 'stopped' && !q.finished && q.taskIds.includes(id));
+  const busy = (agentId) => snap.runs.some((r) => r.agentId === agentId && (r.status === 'requested' || r.live));
+  const asked = new Set();   // owners given a run in this pass
   // One run per task: everything settled since the owner's last run on it goes in that one note (oldest first), the
   // whole batch within BATCH_CHARS (each item's id and summary kept; core/handoff.mjs budgetBatch).
   const byTask = new Map();
   for (const s of settled) byTask.set(s.taskId, [...(byTask.get(s.taskId) ?? []), s]);
   for (const [taskId, all] of byTask) {
     const t = snap.tasks.find((x) => x.id === taskId);
-    if (!t || !OPEN.includes(t.status) || !agents.has(t.ownerId) || !isAutonomousDept(settings, t.department) || inQueue(t.id)) continue;
+    if (!t || !OPEN.includes(t.status)) continue;
+    if (!agents.has(t.ownerId) || !isAutonomousDept(settings, t.department) || inQueue(t.id)) continue;
     if (snap.blockers.some((b) => b.taskId === t.id && b.status === 'open')) continue;
     if (snap.runs.some((r) => r.taskId === t.id && (r.status === 'requested' || r.live))) continue;
     const fresh = all.filter((s) => !snap.runs.some((r) => r.taskId === t.id && r.agentId === t.ownerId && r.seq > s.seq));
     if (!fresh.length) continue;
     const prompt = fresh.length === 1 ? fresh[0].note
       : `Since your last run on ${t.id}:\n${budgetBatch(fresh, { totalChars: BATCH_CHARS, render: (s) => ({ head: `${s.id}: ${s.summary}`, body: s.note }) })}`;
+    asked.add(t.ownerId);
     out.push({ actor: 'system', type: 'run.requested', data: { agentId: t.ownerId, taskId: t.id, prompt } });
+  }
+  // (d) Production keeps moving: a task in review does not hold its owner. Once the owner's run on it has ended, the
+  // owner starts its next ready task (P0 first, then oldest); the review item is watched and the task resumes in (c)
+  // the moment the founder approves it.
+  for (const b of snap.blockers) {
+    if (b.status !== 'open' || !reviewOf(b) || !b.taskId) continue;
+    const t = snap.tasks.find((x) => x.id === b.taskId); const owner = t?.ownerId;
+    if (!t || !agents.has(owner) || asked.has(owner) || busy(owner) || !isAutonomousDept(settings, t.department)) continue;
+    if (snap.runs.some((r) => r.agentId === owner && r.seq > b.seq)) continue;   // already moved on since it went to review
+    const next = eligibleTasks(snap, t.department).find((x) => x.ownerId === owner && !inQueue(x.id));
+    if (!next) continue;
+    asked.add(owner);
+    out.push({ actor: 'system', type: 'run.requested', data: { agentId: owner, taskId: next.id,
+      prompt: `${t.id} ("${clip(t.title, 80)}") is in review with the founder (${REVIEW_LABEL[reviewOf(b)]}: ${clip(b.summary, 120)}). You get it back the moment it is approved. Meanwhile production keeps moving: work ${next.id} now.` } });
   }
   return out;
 }

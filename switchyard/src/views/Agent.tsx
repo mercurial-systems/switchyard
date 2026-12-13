@@ -6,14 +6,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Avatar, Button, Empty, Field, KV, Panel, Pill, Select, Time, ViewHead } from "../components";
 import { api } from "../lib/api";
-import { navigate } from "../lib/routes";
-import { agentById, deptById, directReports, inbox, isOpenTask, nameOf, presenceOf, runTokens } from "../lib/select";
+import { navigate, openTask } from "../lib/routes";
+import { agentById, deptById, directReports, inbox, isOpenTask, nameOf, presenceOf, runTokens, taskById } from "../lib/select";
 import { append, startRun, stopRun, useLiveRuns, useSnapshot } from "../lib/store";
 import { sessionHash } from "../lib/harness";
 import { providerName, useProviderOptions } from "../lib/models";
 import { STOPPED, capsNote } from "../lib/work";
 import type { AccessMode, Agent as A, LiveRun, Provider, RunLog, RunRecord, Snapshot } from "../lib/types";
 import { HarnessFrame } from "./harness-kit";
+import "./agent.css";
 import { BlockerCard, DecisionCard, DeliverableCard, Err, FileDoc, PresenceMark, Sec, TaskLine, TaskLink, Who, useAct } from "./task-kit";
 
 
@@ -32,17 +33,14 @@ export default function Agent({ id }: { id: string }) {
   if (!a) return <div className="view"><ViewHead title="Agent" sub={id} /><Empty>No agent “{id}” in org/roster.json.</Empty></div>;
   const dept = deptById(s, a.department); const running = live.find((r) => r.state === "running");
   return <div className="view">
-    <ViewHead title={a.name} sub={`${a.title} · ${dept?.name ?? a.department}`} right={<>
+    <ViewHead title={a.name} right={<>
       <Button tier="write" icon="play" disabled={Boolean(running)} title={running ? "a run is live" : s.settings.runtime === "harness" ? `start a Harness session as this agent on ${providerName(providerOf(s, a))}` : "start a Claude Code session as this agent"} onClick={() => setStarting(!starting)}>Run on task…</Button>
       {running && <Button tier="danger" icon="stop" onClick={head.run(() => stopRun(running.id))}>Stop</Button>}
       <Button icon="folder" title={a.dir} onClick={head.run(() => api.openPath(a.dir))}>Open folder</Button>
     </>} />
     <Err err={head.err} />
     {starting && !running && <RunStarter a={a} s={s} onDone={() => setStarting(false)} />}
-    <div className="grid g2 start">
-      <Identity a={a} s={s} />
-      <Now a={a} s={s} live={live} />
-    </div>
+    <Hero a={a} s={s} live={live} />
     <Session a={a} s={s} live={live} />
     <div className="grid g32 start">
       <div className="col">
@@ -59,47 +57,59 @@ export default function Agent({ id }: { id: string }) {
   </div>;
 }
 
-function Identity({ a, s }: { a: A; s: Snapshot }) {
-  const reports = directReports(s, a.id); const grants = s.access[a.id] ?? [];
-  return <Panel title="Identity">
-    <div className="row nowrap" style={{ marginBottom: "var(--s3)" }}>
-      <Avatar id={a.id} name={a.name} p={presenceOf(s, a.id)} size={64} />
-      <div className="col gap-s" style={{ gap: 0, minWidth: 0 }}><b style={{ fontSize: 15, color: "var(--fg)" }}>{a.name}</b><span className="muted ellipsis">{a.title}</span></div>
-    </div>
-    <KV rows={[
-      ["Id", `@${a.id}`],
-      ["Department", <a href="#" onClick={(e) => { e.preventDefault(); navigate({ name: "dept", id: a.department }); }}>{deptById(s, a.department)?.name ?? a.department}</a>],
-      ["Level", a.level],
-      ["Reports to", <Who id={a.reportsTo} s={s} />],
-      ["Direct reports", reports.length ? <span className="row gap-s" style={{ fontFamily: "var(--sans)" }}>{reports.map((r, i) => <span key={r.id}><Who id={r.id} s={s} />{i < reports.length - 1 ? "," : ""}</span>)}</span> : "none"],
-      ["Role folder", a.dir],
-      ["Runs on", <RunsOn a={a} s={s} />],
-      ["Model", s.settings.runtime === "harness"
-        ? a.model ?? (providerOf(s, a) === "codex" ? s.settings.defaultModelCodex : s.settings.defaultModelClaude) ?? s.settings.defaultModel ?? (providerOf(s, a) === "codex" ? "balanced: newest Codex Sol" : "balanced: newest Sonnet")
-        : a.model ?? s.settings.defaultModel ?? "Claude Code default"],
-      ["Access", grants.length ? grants.map((g) => g.scope).join(", ") : "read-only on company code (default)"],
-    ]} />
-  </Panel>;
-}
+const LEVEL: Record<string, string> = { executive: "Executive", manager: "Manager", employee: "Team member" };
+const modelOf = (s: Snapshot, a: A) => s.settings.runtime === "harness"
+  ? a.model ?? (providerOf(s, a) === "codex" ? s.settings.defaultModelCodex : s.settings.defaultModelClaude) ?? s.settings.defaultModel ?? (providerOf(s, a) === "codex" ? "balanced: newest Codex Sol" : "balanced: newest Sonnet")
+  : a.model ?? s.settings.defaultModel ?? "Claude Code default";
 
-function Now({ a, s, live }: { a: A; s: Snapshot; live: LiveRun[] }) {
+/** Who they are and what they are doing now, in one card: identity on the left, now on the right, the setup underneath. */
+function Hero({ a, s, live }: { a: A; s: Snapshot; live: LiveRun[] }) {
+  const reports = directReports(s, a.id); const grants = s.access[a.id] ?? [];
   const p = s.presence[a.id]; const running = live.find((r) => r.state === "running"); const queued = live.filter((r) => r.state === "queued");
-  const log = useRef<HTMLPreElement>(null);
+  const task = taskById(s, running?.taskId ?? p?.taskId); const box = inbox(s, a.id);
+  const done = s.tasks.filter((t) => t.ownerId === a.id && t.status === "done").length;
+  const delivered = s.deliverables.filter((d) => d.submittedBy === a.id).length; const runs = s.runs.filter((r) => r.agentId === a.id).length;
+  const log = useRef<HTMLPreElement>(null); const q = useAct();
   useEffect(() => { const el = log.current; if (el) el.scrollTop = el.scrollHeight; }, [running?.tail]);   // the tail is a new array per line (capped at 400, so its length stops changing)
-  const q = useAct();
-  return <Panel title="Now" right={p?.since ? <>since <Time ts={p.since} /></> : undefined} status={presenceOf(s, a.id) === "blocked" ? "nogo" : undefined}>
-    <div className="row" style={{ marginBottom: 8 }}><PresenceMark s={s} id={a.id} />{p?.taskId && <TaskLink id={p.taskId} s={s} />}{p?.note && <span className="va-sub ellipsis" style={{ flex: 1 }} title={p.note}>{p.note}</span>}</div>
-    {a.focus && <p className="va-text"><span className="va-k" style={{ marginRight: 8 }}>Focus</span>{a.focus}</p>}
-    {running && <>
-      <Sec right={<span className="mono tiny muted">{running.id}{running.pid ? ` · pid ${running.pid}` : running.runtime === "harness" ? " · Harness" : ""}</span>}>Live run{running.taskId ? <> on <TaskLink id={running.taskId} s={s} /></> : null}</Sec>
+  const goDept = (e: { preventDefault(): void }) => { e.preventDefault(); navigate({ name: "dept", id: a.department }); };
+  return <section className="ag-hero">
+    <div className="ag-id">
+      <Avatar id={a.id} name={a.name} p={presenceOf(s, a.id)} size={84} />
+      <div className="ag-who">
+        <h2>{a.title}</h2>
+        <div className="ag-chips">
+          <a href="#" className="ag-chip" onClick={goDept}>{deptById(s, a.department)?.name ?? a.department}</a>
+          <span className="ag-chip">{LEVEL[a.level] ?? a.level}</span>
+          <span className="ag-chip">Reports to {a.reportsTo === s.founderId ? "you" : <Who id={a.reportsTo} s={s} />}</span>
+        </div>
+      </div>
+    </div>
+    <div className="ag-now">
+      <div className="ag-k">Now{p?.since ? <> · since <Time ts={p.since} /></> : null}</div>
+      <div className="ag-state"><PresenceMark s={s} id={a.id} />{task ? <a href="#" className="ag-task" onClick={(e) => { e.preventDefault(); openTask(task.id); }}>{task.title}</a> : <span className="ag-dim">{box.tasks.length ? `${box.tasks.length} open task${box.tasks.length > 1 ? "s" : ""}, none running` : "No open task"}</span>}</div>
+      {p?.note && <p className="ag-note" title={p.note}>{p.note}</p>}
+      {a.focus && <p className="ag-focus"><span className="ag-k">Focus</span>{a.focus}</p>}
+      {queued.map((r) => <div key={r.id} className="ag-state">
+        <Pill s="hold">queued</Pill>{r.taskId ? <span className="ag-dim ellipsis">{taskById(s, r.taskId)?.title ?? r.taskId}</span> : <span className="ag-dim">inbox</span>}
+        <span className="right" /><Button small tier="write" icon="play" onClick={q.run(() => startRun(a.id, { runId: r.id, ...(r.taskId ? { taskId: r.taskId } : {}) }))}>Start now</Button>
+      </div>)}
+      <Err err={q.err} />
+    </div>
+    <div className="ag-stats">
+      {[[box.tasks.length, "open tasks"], [done, "done"], [delivered, "deliverables"], [runs, "runs"], [reports.length, "direct reports"]].map(([n, l]) => <div key={l as string}><b>{n}</b><span>{l}</span></div>)}
+    </div>
+    <dl className="ag-facts">
+      <div><dt>Direct reports</dt><dd>{reports.length ? reports.map((r, i) => <span key={r.id}><Who id={r.id} s={s} />{i < reports.length - 1 ? ", " : ""}</span>) : "None"}</dd></div>
+      <div><dt>Runs on</dt><dd><RunsOn a={a} s={s} /></dd></div>
+      <div><dt>Model</dt><dd>{modelOf(s, a)}</dd></div>
+      <div><dt>Access</dt><dd>{grants.length ? grants.map((g) => g.scope).join(", ") : "Read-only on company code"}</dd></div>
+      <div className="wide"><dt>Role folder</dt><dd className="mono" title={a.dir}>{a.dir}</dd></div>
+    </dl>
+    {running && <div className="ag-live">
+      <Sec right={<span className="mono tiny muted">{running.runtime === "harness" ? "Harness" : running.pid ? `pid ${running.pid}` : ""}</span>}>Live run{running.taskId ? <> on <TaskLink id={running.taskId} s={s} /></> : null}</Sec>
       <pre ref={log} className="va-log">{running.tail.length ? running.tail.join("\n") : "Waiting for the first output…"}</pre>
-    </>}
-    {queued.map((r) => <div key={r.id} className="row" style={{ marginTop: 8 }}>
-      <Pill s="hold">queued</Pill><span className="mono tiny">{r.id}</span>{r.taskId && <TaskLink id={r.taskId} s={s} />}<span className="va-sub ellipsis" style={{ flex: 1 }}>{r.note}</span>
-      <Button small tier="write" icon="play" onClick={q.run(() => startRun(a.id, { runId: r.id, ...(r.taskId ? { taskId: r.taskId } : {}) }))}>Start now</Button>
-    </div>)}
-    <Err err={q.err} />
-  </Panel>;
+    </div>}
+  </section>;
 }
 
 /** Which subscription this agent runs on: its own override, else its department's, else the Switchyard default (the founder sets it). */
@@ -117,8 +127,8 @@ function RunsOn({ a, s }: { a: A; s: Snapshot }) {
 function Session({ a, s, live }: { a: A; s: Snapshot; live: LiveRun[] }) {
   const sid = sessionOf(s, a.id, live);
   if (s.settings.runtime !== "harness" && !sid) return null;
-  return <Panel title="Harness session" right={sid ? <span className="mono">{sid}</span> : "none yet"}>
-    {sid ? <HarnessFrame hash={sessionHash(sid)} height={560} /> : <Empty>{a.name} has no Harness session yet. Run on task starts one in {a.dir}.</Empty>}
+  return <Panel title="Harness session" right={sid ? <span className="mono" title={sid}>{sid.slice(0, 8)}</span> : undefined}>
+    {sid ? <HarnessFrame hash={sessionHash(sid)} height={560} /> : <Empty>{a.name.split(" ")[0]} has not run in the Harness yet. Run on task… above starts a session, and it opens here to read and steer.</Empty>}
   </Panel>;
 }
 
@@ -177,7 +187,7 @@ function Items({ a, s }: { a: A; s: Snapshot }) {
   const blockers = s.blockers.filter((b) => b.status === "open" && (b.raisedBy === a.id || b.routedTo === a.id));
   const decisions = s.decisions.filter((q) => q.status === "open" && (q.requestedBy === a.id || q.routedTo === a.id));
   const n = blockers.length + decisions.length;
-  return <Panel title="Open blockers and decisions" right={`${n}`} status={blockers.length ? "caution" : undefined}>
+  return <Panel title="In review and decisions" right={`${n}`} status={blockers.length ? "caution" : undefined}>
     {n ? <div className="list">{blockers.map((b) => <BlockerCard key={b.id} b={b} s={s} />)}{decisions.map((q) => <DecisionCard key={q.id} q={q} s={s} />)}</div> : <Empty>Nothing raised by or waiting on {a.name.split(" ")[0]}.</Empty>}
   </Panel>;
 }

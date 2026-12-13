@@ -133,7 +133,7 @@ export interface Settings {
   runBudgetUsd: number | null; runTokenCap: number | null; runMinutes: number | null;
   defaultModel: string | null; defaultModelClaude: string | null; defaultModelCodex: string | null; autonomy: Record<string, "manual" | "auto">;
   /** authority per department; `default` is the company-wide setting (autonomous unless the founder changes it) */ authority: Record<string, Authority>;
-  /** the departments whose executive is the founder (derived from the roster): supervised until the founder sets them otherwise */ founderLed?: string[];
+  /** the departments whose executive is the founder (derived from the roster) */ founderLed?: string[];
   /** each hard line true = stays founder-only, false = the founder turned it off */ hardLines: Record<HardLine, boolean>;
   /** the master STOP (top bar): no session starts in any department, live ones stop, queues hold, nothing settles on its
    * own; true for a log that never set it */ autonomyPaused: boolean;

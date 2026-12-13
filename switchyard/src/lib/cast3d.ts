@@ -92,7 +92,7 @@ function arc() {
   const s = new THREE.Shape(); s.absarc(0, -0.5, 1.05, Math.PI * 0.14, Math.PI * 0.86, false); s.absarc(0, -0.5, 0.6, Math.PI * 0.86, Math.PI * 0.14, true);
   return new THREE.ShapeGeometry(s, 18);
 }
-type Kind = "pill" | "worried" | "happy";
+type Kind = "pill" | "happy";
 
 // ------------------------------------------------------------------ the engine
 interface State { yaw: number; pitch: number; roll: number; bob: number; gx: number; gy: number; ol: number; or: number; big: number; blinkAt: number; second: boolean; last: number }
@@ -119,7 +119,6 @@ export function create(): Engine {
   const base = outline();
   const EYES: Record<Kind, [THREE.BufferGeometry, THREE.BufferGeometry]> = {
     pill: [flat(base), flat(base)],
-    worried: [flat(clip(base, -0.55, 1, 0.4)), flat(clip(base, 0.55, 1, 0.4))],      // the outer corners come down
     happy: [arc(), arc()],
   };
   const dot = new THREE.CircleGeometry(1, 20);
@@ -172,8 +171,7 @@ export function create(): Engine {
     if (m === "busy") { sq = 0.035 * Math.sin(T * 5.4); bob = 0.02 * Math.abs(Math.sin(T * 5.4)); pitch += 0.16; yaw = 0.26 * Math.sin(T * 1.35); gx = 0.5 * Math.sin(T * 2.7); gy = -0.45; big = 1.04; }
     else if (m === "talking") { bob = 0.06 * Math.abs(Math.sin(T * 6.2)); sq = 0.045 * Math.sin(T * 12.4); big = 1.08; mouth = 0.55 + 0.45 * Math.sin(T * 17); pitch -= 0.05; }
     else if (m === "review") { roll += 0.2; yaw = 0.3 * Math.sin(T * 0.7); pitch -= 0.05; ol = 0.42; gx = 0.4 * Math.sin(T * 0.7 + 0.6); gy = 0.3; }
-    else if (m === "blocked") { pitch -= 0.14; yaw *= 0.5; gy = 0.5; kind = "worried"; sq *= 0.6; shake = (T % 2.6) > 2.05 ? 0.014 * Math.sin(T * 48) : 0; }
-    else if (m === "off") { yaw = 0.12; pitch = 0.2; roll += 0.22; ol = or = 0.09; sq = 0.022 * Math.sin((TAU * T) / (c.breathe * 1.7)); }
+    else if (m === "off") { yaw = 0.08; pitch = 0.08; roll += 0.08; ol = or = 0.09; sq = 0.022 * Math.sin((TAU * T) / (c.breathe * 1.7)); }
     // the pointer: the whole body turns to it
     if (!frozen && m !== "off" && i.rect && t - moved < 3.2) {
       const b = i.rect; const dx = px - (b.left + b.width / 2), dy = py - (b.top + b.height / 2); const d = Math.hypot(dx, dy);

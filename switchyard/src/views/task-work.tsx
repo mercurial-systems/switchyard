@@ -38,8 +38,8 @@ export default function StartWork({ t, s, focusOwner, onLeave }: { t: Task; s: S
       <div className="row nowrap">
         <Button tier="primary" icon="play" onClick={start}>Start work</Button>
         <span className="va-sub" style={{ minWidth: 0 }}>{isAutonomousDept(s.settings, t.department)
-          ? <>Runs {nameOf(s, st.agentId)} on this task {how} with full access (autonomous): its branch switchyard/{t.id} in each repo's shared working folder{t.repos.length ? ` (${t.repos.join(", ")})` : ""}, tests, delivery for review, then merge, deploy and verify. Hard lines (funds, destructive, secrets, human access) still come to you.</>
-          : <>Runs {nameOf(s, st.agentId)} on this task {how}, writing only in their role folder and department workspace. They deliver, or raise a blocker or a decision when it needs access, a server, a code change or a deploy.</>}</span>
+          ? <>Runs {nameOf(s, st.agentId)} on this task {how} autonomously (sandboxed, with the open internet): its branch switchyard/{t.id} in each repo's shared working folder{t.repos.length ? ` (${t.repos.join(", ")})` : ""}, tests, delivery for review, then merge, deploy and verify. It clears its own obstacles; only payments, personal information, private keys and authority & upgrades come to you for review.</>
+          : <>Runs {nameOf(s, st.agentId)} on this task {how}, writing only in their role folder and department workspace. They clear what is in their way themselves and deliver; a code change or a deploy they prepare and ask for as a decision, and payments, personal information, private keys and authority go to you for review.</>}</span>
       </div>
       {st.behind && <div className="va-sub"><Icon name="clock" size={12} /> {nameOf(s, st.agentId)} is running {st.behind.taskId ?? "an inbox run"} now: this queues behind it.</div>}
       <Err err={a.err} />

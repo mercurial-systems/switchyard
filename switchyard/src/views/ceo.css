@@ -1,0 +1,13 @@
+/* Founder's Office: two-line blocker rows (task title, then the blocker's own words) and the department pulse. */
+.ceo-sum { align-items: flex-start; }
+.ceo-sum > .m { padding-top: 2px; }
+.ceo-two { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ceo-two .t { flex: none; }
+.ceo-two .d { color: var(--fg-2); font-size: 12px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ceo-kind { display: inline-block; margin-right: 8px; color: var(--fg-1); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
+details.vb-item:has(.ceo-sum) { padding-top: 9px; padding-bottom: 9px; }
+details.vb-item[open] .ceo-two .d { -webkit-line-clamp: unset; }
+.ceo-pulse td.ceo-zero { color: var(--fg-3, rgba(255, 255, 255, .22)); }
+.ceo-latest { color: var(--fg-1); }
+.ceo-more { align-self: flex-start; margin-top: 2px; background: none; border: 0; padding: 4px 0; color: var(--fg-1); font-size: 12px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--hair-3); text-underline-offset: 3px; }
+.ceo-more:hover { color: var(--fg); }

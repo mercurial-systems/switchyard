@@ -7,6 +7,7 @@ import { openTask } from "../lib/routes";
 import { Icon } from "../components/Icon";
 import { Time } from "../components";
 import type { Lesson, LessonSource, MemoryReview, Snapshot } from "../lib/types";
+import type { ReviewCounts } from "../lib/memory";
 import { memoryControls, useMemoryControls, type MemoryState } from "../lib/memory";
 import "../settings.css";
 import "./memory.css";
@@ -24,8 +25,8 @@ function whereOf(s: Snapshot, l: Lesson): string {
   if (l.scope === "agent") return `${s.roster.agents.find((a) => a.id === l.agentId)?.name ?? l.agentId} only`;
   return s.roster.departments.find((d) => d.id === l.department)?.name ?? l.department ?? "";
 }
-const KIND: Record<string, string> = { message: "messages", directive: "directives", decision: "decisions", resolution: "cleared blockers", approval: "approvals", outcome: "finished or failed runs", chat: "of your assistant chat", app: "app feeds" };
-const KIND_SINGLE: Record<string, string> = { message: "message", directive: "directive", decision: "decision", resolution: "cleared blocker", approval: "approval", outcome: "finished or failed run", app: "app feed" };
+const KIND: Record<string, string> = { message: "messages", directive: "directives", decision: "decisions", resolution: "cleared reviews", approval: "approvals", outcome: "finished or failed runs", chat: "of your assistant chat", app: "app feeds" };
+const KIND_SINGLE: Record<string, string> = { message: "message", directive: "directive", decision: "decision", resolution: "cleared review", approval: "approval", outcome: "finished or failed run", app: "app feed" };
 const KIND_ONE: Record<string, string> = { message: "said in", directive: "directive", decision: "decided in", resolution: "cleared", approval: "approved", outcome: "from a", chat: "you said in", app: "read in" };
 function sourceLine(x: LessonSource): string { return x.where ? `${KIND_ONE[x.kind ?? ""] ?? "from"} ${x.where}` : ""; }
 function readLine(r: MemoryReview): string {
@@ -48,8 +49,14 @@ export default function Memory() {
 
   const [mc, setMc] = useMemoryControls();
   const [reviewing, setReviewing] = useState(false);
-  const reviews = s.memoryReviews ?? []; const last = reviews.at(-1) ?? null;
-  const reviewNow = () => { setErr(null); setReviewing(true); void memoryControls.review().catch((e) => setErr((e as Error).message)).finally(() => setReviewing(false)); };
+  const reviews = s.memoryReviews ?? [];
+  // The last review that read or changed something; empty checks after it would hide what memory actually did.
+  const last = [...reviews].reverse().find((r) => (r.items ?? 0) > 0 || r.added || r.merged || r.rewritten || r.retired || r.repeats) ?? reviews.at(-1) ?? null;
+  const [result, setResult] = useState<ReviewCounts | null>(null);
+  const reviewNow = () => {
+    setErr(null); setResult(null); setReviewing(true);
+    void memoryControls.review().then((r) => setResult(r)).catch((e) => setErr((e as Error).message)).finally(() => setReviewing(false));
+  };
   const lessons = s.lessons ?? [];
   const live = useMemo(() => lessons.filter((l) => l.status === "active").sort((a, b) => Number(b.needsRewrite) - Number(a.needsRewrite) || b.repeats - a.repeats || b.seq - a.seq), [lessons]);
   const stats = {
@@ -87,10 +94,18 @@ export default function Memory() {
       <div className="mem-review-ico"><Icon name="spark" size={18} /></div>
       <div className="mem-review-t">
         <b>Memory review {last ? <span className="mem-when">· <Time ts={last.ts} /></span> : null}</b>
-        <span>{last ? <>{last.note || changedLine(last)} <i>{readLine(last)}{last.note ? ` ${changedLine(last)}.` : ""}</i></> : "Once a day a model reads everything said and decided since the last review, then merges, rewrites, retires and adds lessons so memory stays true and short. Every lesson links back to where it came from."}</span>
+        <span>{last ? (!(last.items ?? 0) && changedLine(last) === "No changes"
+          ? <>Up to date: nothing new was said or decided since the review before. <i>{stats.live} lessons in use; the next review runs on its own within a day.</i></>
+          : <>{last.note || changedLine(last)} <i>{readLine(last)}{last.note ? ` ${changedLine(last)}.` : ""}</i></>) : "Once a day a model reads everything said and decided since the last review, then merges, rewrites, retires and adds lessons so memory stays true and short. Every lesson links back to where it came from."}</span>
       </div>
       <button className="sp-btn" disabled={reviewing || mc?.running || !memoryControls.available()} onClick={reviewNow}>{reviewing || mc?.running ? "Reviewing…" : "Review now"}</button>
     </div>
+    {reviewing && <div className="mem-result busy"><span className="mem-spin" />{(s.memoryReviews ?? []).length ? "Reading what was said and decided since the last review, then checking every lesson against the others. This takes about half a minute." : "Reading the last two weeks of conversations, decisions and work. This takes about half a minute."}</div>}
+    {result && !reviewing && <div className="mem-result">
+      <b>{result.tidy ? `Tidied ${result.lessons ?? stats.live} lessons` : result.items ? `Read ${result.items} new ${result.items === 1 ? "thing" : "things"}` : "Done"}</b>
+      <span>{changedLine(result as unknown as MemoryReview)}{result.note ? ` · ${result.note}` : ""}</span>
+      <button className="mem-x" onClick={() => setResult(null)} aria-label="Dismiss">×</button>
+    </div>}
     {mc?.lastError && !reviewing && <div className="sp-err">The last review did not finish: {mc.lastError}</div>}
     {mc && <Sources mc={mc} set={setMc} />}
 
@@ -160,7 +175,7 @@ function Sources({ mc, set }: { mc: MemoryState; set: (s: MemoryState) => void }
   return <div className="mem-sources">
     <button className="mem-sources-head" onClick={() => setOpen(!open)}>
       <span>What it learns from</span>
-      <i>Team channels and task threads · decisions and their reasons · cleared blockers · approvals · finished and failed work{mc.chat ? " · your assistant chat" : ""}{mc.feeds.length ? ` · ${mc.feeds.length} app feed${mc.feeds.length > 1 ? "s" : ""}` : ""}</i>
+      <i>Team channels and task threads · decisions and their reasons · cleared reviews · approvals · finished and failed work{mc.chat ? " · your assistant chat" : ""}{mc.feeds.length ? ` · ${mc.feeds.length} app feed${mc.feeds.length > 1 ? "s" : ""}` : ""}</i>
       <span className={`mem-chev${open ? " up" : ""}`}><Icon name="chevron" size={14} /></span>
     </button>
     {open && <div className="mem-sources-body">

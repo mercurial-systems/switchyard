@@ -13,7 +13,7 @@ import { STATES, authorityOf, type SessionCard } from "../lib/sessions";
 import { startRun, stopRun, useLiveRuns } from "../lib/store";
 import type { RunLog, Snapshot } from "../lib/types";
 import { HarnessFrame } from "./harness-kit";
-import { AuthorityTag, ORIGIN_ICON, StateMark, tokenLine } from "./review-kit";
+import { AuthorityTag, ORIGIN_ICON, StateMark, tokenLine, Said } from "./review-kit";
 import { Err, TaskPill, useAct } from "./task-kit";
 
 const KIND: Record<string, string> = { company: "Company goal", department: "Department objective", project: "Project", task: "Task" };
@@ -56,7 +56,7 @@ export default function SessionDock({ c, s, height, onHeight, onClose }: { c: Se
     <Err err={a.err} />
     <div className="rs-dock-b">
       <aside className="rs-info">
-        <Info k="Now"><span className={`rs-detail s-${STATES[c.state].s}`}>{c.detail}</span>{c.activity && c.activity !== c.detail && <span className="mono tiny muted rs-clamp">{c.activity}</span>}</Info>
+        <Info k="Now"><span className={`rs-detail rs-said-line s-${STATES[c.state].s}`}><Said line={c.detail} me={s.roster.ceo.name} /></span>{c.activity && c.activity !== c.detail && <span className="mono tiny muted rs-clamp">{c.activity}</span>}</Info>
         {t && <Info k="Task"><a href="#" onClick={(e) => { e.preventDefault(); openTask(t.id); }}>{t.title}</a><span className="row" style={{ gap: 6 }}><TaskPill st={t.status} /><span className="mono tiny">{t.priority} · {t.id}</span></span></Info>}
         <Info k="Where it came from">
           <span className="row nowrap" style={{ gap: 6 }}><Icon name={ORIGIN_ICON[c.origin.kind]} size={12} /><span>{c.origin.label}</span></span>

@@ -20,7 +20,7 @@ test('buildRunCommand: claude -p with stream-json, dontAsk, budget, identity and
   assert.match(r.args[1], /task T-ABC123/);
   assert.match(r.args[1], /switchyard task show T-ABC123/);
   assert.match(r.args[1], /switchyard deliver T-ABC123/);
-  assert.match(r.args[1], /switchyard block --task T-ABC123/);
+  assert.match(r.args[1], /switchyard review request --task T-ABC123/);
   assert.match(r.args[1], /memory\/CONTEXT\.md/);
   assert.equal(flag(r.args, '--output-format'), 'stream-json');
   assert.ok(r.args.includes('--verbose'));

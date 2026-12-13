@@ -1,0 +1,12 @@
+/* Department workspace polish: empty states that explain and offer the next step, charter tables that scroll. */
+.dept-empty { display: flex; flex-direction: column; gap: 6px; padding: var(--s2) 0 var(--s1); }
+.dept-empty > b { font-size: 14px; font-weight: 600; color: var(--fg); }
+.dept-empty > p { margin: 0; max-width: 62ch; font-size: 12.5px; line-height: 1.55; color: var(--fg-1); }
+.dept-form { display: flex; flex-direction: column; gap: 8px; margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--hair); }
+.dept-form input { width: 100%; }
+.dept-doc .va-file { max-height: 620px; }
+.dept-doc .va-file table { display: block; overflow-x: auto; max-width: 100%; }
+.dept-doc .va-file th, .dept-doc .va-file td { min-width: 8.5em; vertical-align: top; }
+.dept-doc .va-file td code, .dept-doc .va-file td .mono { overflow-wrap: anywhere; }
+/* task board: an empty column reads as a quiet drop zone, not the word "none" */
+.va-col .dept-col-empty { display: grid; place-items: center; min-height: 64px; border: 1px dashed var(--hair-2); border-radius: var(--radius-sm); font-size: 11.5px; color: var(--fg-3); }

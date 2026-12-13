@@ -37,10 +37,10 @@ test('Start work: the state machine', () => {
   assert.equal(q.place, 2); assert.match(q.note, /2nd in line/);
   const run = state(free, [running(r.id, 'thea-marsh', free)]);
   assert.equal(run.kind, 'running'); assert.equal(run.tokens, 1234); assert.equal(run.review, false); assert.ok(run.stoppable);
-  // A blocker disables it with the reason; in review shows the reviewer; done hides it.
+  // A review item disables it with the reason; in review shows the reviewer; done hides it.
   s.put('founder', 'run.cancelled', { id: r.id });
-  s.put('thea-marsh', 'blocker.raised', { taskId: free, kind: 'access', summary: 'needs the docs repo', needs: 'write:docs-site' });
-  const b = state(free); assert.equal(b.kind, 'disabled'); assert.match(b.reason, /Blocked by B-[0-9A-Z]{6} \(with Wendell Ashby\): needs the docs repo/);
+  s.put('thea-marsh', 'blocker.raised', { taskId: free, kind: 'access', summary: 'needs the docs repo', needs: 'write:docs-site', hardLine: 'keys' });
+  const b = state(free); assert.equal(b.kind, 'disabled'); assert.match(b.reason, /In review: B-[0-9A-Z]{6} \(with .+\): needs the docs repo/);
   const d = s.put('rowan-pike', 'deliverable.submitted', { taskId: dep, title: 'D', summary: 's', links: ['x.md'] });
   assert.deepEqual(state(dep), { kind: 'review', reviewer: 'odette-finch', deliverableId: d.id });
   assert.equal(state(dep, [running('R-BBBBBB', 'odette-finch', dep)]).review, true, 'a review run on the task shows as running, as its reviewer');
@@ -79,11 +79,11 @@ test('Start fixing: a queue left with only blocked tasks waits on its blockers, 
     const q = startQueue({ ...t.opts, department: 'charts' });
     const r = t.snap().runs.find((x) => x.batchId === q.id);
     t.put('system', 'run.started', { id: r.id, agentId: r.agentId, taskId: id, sessionId: 'x', pid: process.pid });
-    const b = t.put('thea-marsh', 'blocker.raised', { taskId: id, kind: 'access', summary: 'needs a grant', needs: 'a grant' });
+    const b = t.put('thea-marsh', 'blocker.raised', { taskId: id, kind: 'access', summary: 'needs a grant', needs: 'a grant', hardLine: 'keys' });
     t.put('system', 'run.finished', { id: r.id, exitCode: 0 });
     let st = fixState(t.snap(), 'charts', []);
     assert.equal(st.kind, 'idle');
-    assert.equal(lastQueueLine(st.last), 'waiting on blockers (1) · 0 of 1 done');
+    assert.equal(lastQueueLine(st.last), 'waiting on review (1) · 0 of 1 done');
     t.put('founder', 'blocker.resolved', { id: b.id, resolution: 'granted' });
     st = fixState(t.snap(), 'charts', []);
     assert.equal(st.kind, 'active', 'it wakes when the blocker is resolved'); assert.equal(st.line, '0 of 1 done · 1 queued');
@@ -131,7 +131,7 @@ test('core version guard: the app runs the Switchyard folder\'s core only at the
   assert.deepEqual(coreChoice(null), { use: 'bundled', notice: null }, 'no core/ in the Switchyard folder');
 });
 
-test('authority: the views and core give the same verdict, with a founder-led department supervised until opted in', () => {
+test('authority: the views and core give the same verdict, every department on the company default, founder-led included', () => {
   const t = scratch();
   try {
     const depts = t.snap().roster.departments.map((d) => d.id);
@@ -147,14 +147,14 @@ test('authority: the views and core give the same verdict, with a founder-led de
       return Object.fromEntries(depts.map((d) => [d, authorityOf(snap.settings, d)]));
     };
     let a = check('a fresh company');
-    assert.deepEqual([a.harbor, a.charts], ['supervised', 'autonomous'], 'the founder leads Harbor: supervised under an autonomous default');
-    t.put('founder', 'settings.updated', { key: 'authority.harbor', value: 'autonomous' });
-    assert.equal(check('opted in').harbor, 'autonomous');
+    assert.deepEqual([a.harbor, a.charts], ['autonomous', 'autonomous'], 'the founder leads Harbor: it follows the autonomous default too');
+    t.put('founder', 'settings.updated', { key: 'authority.harbor', value: 'supervised' });
+    assert.equal(check('set to supervised').harbor, 'supervised');
     t.put('founder', 'settings.updated', { key: 'authority.harbor', value: null });
     t.put('founder', 'settings.updated', { key: 'authority.default', value: 'supervised' });
     t.put('founder', 'settings.updated', { key: 'authority.charts', value: 'autonomous' });
     a = check('a supervised default with one override');
-    assert.deepEqual([a.harbor, a.charts, a.tides], ['supervised', 'autonomous', 'supervised']);
+    assert.deepEqual([a.harbor, a.charts, a.tides], ['supervised', 'autonomous', 'supervised'], 'the supervised default reaches Harbor');
     // A settings object with no founderLed list (hand-made, or from a core that does not derive it) falls to the default.
     const bare = { ...t.snap().settings, founderLed: undefined, authority: { default: 'autonomous' } };
     assert.equal(authorityOf(bare, 'harbor'), coreAuthorityOf(bare, 'harbor'));

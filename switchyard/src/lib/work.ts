@@ -2,12 +2,11 @@
 // snapshot plus the app's live runs (useLiveRuns). Type imports only, so test/work.test.mjs runs this file under Node.
 import type { Authority, LiveRun, Queue, RunVia, Settings, Snapshot, Task } from "./types";
 
-/** A department's authority (mirrors core/queue.mjs authorityOf): its own setting; else supervised when the founder
- * leads it (settings.founderLed); else the company-wide default. */
+/** A department's authority (mirrors core/queue.mjs authorityOf): its own setting; else the company-wide default,
+ * whoever leads the department. */
 export function authorityOf(settings: Settings, deptId: string): Authority {
   const explicit = settings?.authority?.[deptId];
   if (explicit) return explicit;
-  if (settings?.founderLed?.includes(deptId)) return "supervised";
   return settings?.authority?.default ?? "autonomous";
 }
 export const isAutonomousDept = (settings: Settings, deptId: string) => authorityOf(settings, deptId) === "autonomous";
@@ -27,7 +26,7 @@ export const tokensLine = (tokens: number | null | undefined, cap: number | null
 export const capNow = (cur: number | null | undefined, unit: (n: number) => string) => (cur == null ? "off" : unit(cur));
 
 const nm = (s: Snapshot, id: string | null | undefined) => (!id ? "nobody" : id === s.founderId ? s.roster.ceo.name : s.roster.agents.find((a) => a.id === id)?.name ?? id);
-const WORD: Record<string, string> = { todo: "todo", in_progress: "in progress", blocked: "blocked", in_review: "in review", done: "done", cancelled: "cancelled" };
+const WORD: Record<string, string> = { todo: "todo", in_progress: "in progress", blocked: "in review", in_review: "awaiting sign-off", done: "done", cancelled: "cancelled" };
 
 export type StartWork =
   /** done or cancelled: nothing to start */
@@ -61,8 +60,8 @@ export function startWorkState(s: Snapshot, t: Task, live: LiveRun[]): StartWork
   if (s.settings.autonomyPaused) return { kind: "disabled", reason: STOPPED };
   if (t.ownerId === s.founderId) return { kind: "disabled", reason: `${s.roster.ceo.name} owns this task, so there is no agent to run. Assign it to an agent to start work.` };
   const b = s.blockers.find((x) => x.taskId === t.id && x.status === "open");
-  if (b) return { kind: "disabled", reason: `Blocked by ${b.id} (with ${nm(s, b.routedTo)}): ${b.summary}` };
-  if (t.status === "blocked") return { kind: "disabled", reason: "The task is blocked. Set it back to in progress to start work." };
+  if (b) return { kind: "disabled", reason: `In review: ${b.id} (with ${nm(s, b.routedTo)}): ${b.summary}` };
+  if (t.status === "blocked") return { kind: "disabled", reason: "The task is in review. Set it back to in progress to start work." };
   const open = t.dependsOn.map((id) => s.tasks.find((x) => x.id === id) ?? id).filter((d) => typeof d === "string" || d.status !== "done");
   if (open.length) return { kind: "disabled", reason: `Waits on ${open.map((d) => (typeof d === "string" ? `${d} (not found)` : `${d.id} (${WORD[d.status] ?? d.status})`)).join(", ")}: dependencies finish first.` };
   const other = live.find((r) => r.state === "running" && r.agentId === t.ownerId) ?? s.runs.find((r) => r.live && r.agentId === t.ownerId);
@@ -80,7 +79,7 @@ export function progressLine(q: Queue, live: LiveRun[] = []): string {
   const p = q.progress;
   const parts = [`${p.done} of ${p.total} done`];
   const add = (n: number, word: string) => { if (n) parts.push(`${n} ${word}`); };
-  add(p.running, "running"); add(p.queued, "queued"); add(p.review, "in review"); add(p.blocked, "blocked");
+  add(p.running, "running"); add(p.queued, "queued"); add(p.review, "awaiting sign-off"); add(p.blocked, "in review");
   add(p.attention, p.attention === 1 ? "needs attention" : "need attention"); add(p.skipped, "skipped"); add(p.cancelled, "cancelled");
   if (q.status === "stopped") parts.push("stopped");
   else if (q.status === "paused") parts.push("paused");
@@ -96,10 +95,10 @@ export function waitingOnBlockers(q: Queue): number {
   return q.finished && q.status !== "stopped" && p.blocked > 0 && p.done + p.cancelled + p.skipped + p.blocked === p.total ? p.blocked : 0;
 }
 
-/** The idle header's note on the department's last queue: "last: 2 of 3 done" or "waiting on blockers (1) · 0 of 1 done". */
+/** The idle header's note on the department's last queue: "last: 2 of 3 done" or "waiting on review (1) · 0 of 1 done". */
 export function lastQueueLine(q: Queue): string {
   const n = waitingOnBlockers(q), p = q.progress;
-  return `${n ? `waiting on blockers (${n}) · ` : "last: "}${p.done} of ${p.total} done`;
+  return `${n ? `waiting on review (${n}) · ` : "last: "}${p.done} of ${p.total} done`;
 }
 
 export function fixState(s: Snapshot, deptId: string, live: LiveRun[]): FixState {

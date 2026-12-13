@@ -46,10 +46,10 @@ export default function Hire() {
     <p className="sp-lede">Not for a task: for a job. Each hire gets a mission, goals for their first month and the things they keep an eye on. They learn the company first, then look for the work that matters most without being asked, and bring it to you.</p>
 
     <div className="hire-grid">
-      {(jobs ?? []).concat([OWN]).map((j) => <button key={j.id || "own"} className={`hire-card ${pick === j ? "on" : ""}`} onClick={() => choose(j)}>
+      {(jobs ?? []).concat([OWN]).map((j) => <button key={j.id || "own"} className={`hire-card ${pick === j ? "on" : ""} ${j.id ? "" : "own"}`} onClick={() => choose(j)}>
         <span className="hire-face">{j.id ? <Character c={face(j)} size={54} /> : <span className="hire-plus"><Icon name="plus" size={20} /></span>}</span>
         <b>{j.id ? j.title : "Write your own"}</b>
-        <i>{j.pitch}</i>
+        <i>{j.id ? j.pitch : "Describe the job in your own words: its mission, first-month goals and what they keep an eye on."}</i>
         {j.id && <em>{dept(j.department) ? `joins ${dept(j.department)}` : ""}{hired.has(`job:${j.id}`) ? " · hired before" : ""}</em>}
       </button>)}
       {!jobs && !err && <div className="mem-empty"><span>Opening the job library…</span></div>}

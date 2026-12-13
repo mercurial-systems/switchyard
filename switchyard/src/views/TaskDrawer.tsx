@@ -35,7 +35,7 @@ export default function TaskDrawer({ id, onClose }: { id: string; onClose: () =>
         <span>·</span><span>owner <Who id={t.ownerId} s={s} /></span>
         <span>·</span><span>created by {nameOf(s, t.createdBy)} <Time ts={t.createdAt} /></span>
       </div>
-      {goal && <div className="va-sub">Goal: <span style={{ color: "var(--fg-1)" }}>{goal.title}</span> <span className="mono dim">{goal.id}</span></div>}
+      {goal && <div className="va-sub">Goal: <span style={{ color: "var(--fg-1)" }}>{goal.title}</span></div>}
       {t.request && <div className="va-sub">Requested by {deptName(s, t.request.fromDepartment)} ({nameOf(s, t.request.by)}): lands unassigned with the {deptName(s, t.department)} executive.</div>}
     </div>
 
@@ -65,7 +65,7 @@ export default function TaskDrawer({ id, onClose }: { id: string; onClose: () =>
     {deliverables.length ? <div className="list">{deliverables.map((d) => <DeliverableCard key={d.id} d={d} s={s} />)}</div> : <Empty>Nothing submitted yet. The owner submits with switchyard deliver {t.id}.</Empty>}
 
     {(blockers.length > 0 || decisions.length > 0) && <>
-      <Sec n={blockers.length + decisions.length}>Blockers and decisions</Sec>
+      <Sec n={blockers.length + decisions.length}>Review and decisions</Sec>
       <div className="list">
         {blockers.map((b) => <BlockerCard key={b.id} b={b} s={s} showTask={false} />)}
         {decisions.map((q) => <DecisionCard key={q.id} q={q} s={s} />)}
@@ -152,7 +152,7 @@ function Repos({ t }: { t: Task }) {
       <input style={{ flex: 1, minWidth: 0 }} value={v} onChange={(e) => setV(e.target.value)} placeholder="folder names under the company code, e.g. web-app" disabled={t.status === "done" || t.status === "cancelled"} />
       <Button small tier="write" disabled={same} onClick={run(() => write("task.repos", { id: t.id, repos: next }))}>Save</Button>
     </div>
-    <div className="va-sub">{repos.length ? <>Code runs work in the shared folder of each, on branch <span className="mono">switchyard/{t.id}</span>, one task at a time per repo.</> : "None: an autonomous run that needs a code change names its repo (switchyard task status --repo) and continues once it is checked out."}</div>
+    <div className="va-sub">{repos.length ? <>Code runs work in the shared folder of each, on branch <span className="mono">switchyard/{t.id}</span>, one task at a time per repo.</> : "No code repos yet. If the work needs a code change, the agent names the repo it needs and carries on once it is checked out."}</div>
     <Err err={err} />
   </>;
 }

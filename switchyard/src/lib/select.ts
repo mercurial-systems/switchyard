@@ -1,3 +1,4 @@
+import { isReviewKind } from "./review";
 // Pure selectors over the snapshot. Every view derives its numbers here so the map, the rail, the Founder's Office and the
 // department pages never disagree. Indexes are memoised per snapshot object (a reload makes a new snapshot).
 import type { Agent, Blocker, Decision, Deliverable, Department, Goal, Health, Message, Presence, Severity, Snapshot, Status, Task, TaskStatus } from "./types";
@@ -40,9 +41,9 @@ export const deptAgents = (s: Snapshot, deptId: string): Agent[] => index(s).byD
 export const directReports = (s: Snapshot, id: string): Agent[] => index(s).reports.get(id) ?? [];
 
 // ------------------------------------------------------------------ presence
-export const PRESENCE_LABEL: Record<Presence, string> = { working: "working", blocked: "blocked", in_review: "in review", idle: "idle", off: "off" };
-/** Presence -> display status: working go, blocked nogo, in review hold, idle unknown; off is drawn hollow. */
-export const PRESENCE_STATUS: Record<Presence, Status | "off"> = { working: "go", blocked: "nogo", in_review: "hold", idle: "unknown", off: "off" };
+export const PRESENCE_LABEL: Record<Presence, string> = { working: "working", blocked: "in review", in_review: "awaiting sign-off", idle: "idle", off: "off" };
+/** Presence -> display status: working go, blocked (in review) caution, awaiting sign-off hold, idle unknown; off is drawn hollow. */
+export const PRESENCE_STATUS: Record<Presence, Status | "off"> = { working: "go", blocked: "caution", in_review: "hold", idle: "unknown", off: "off" };
 export function presenceOf(s: Snapshot, agentId: string): Presence {
   const p = s.presence[agentId]?.state as string | undefined;
   return p === "in review" ? "in_review" : p && p in PRESENCE_LABEL ? (p as Presence) : "idle";
@@ -118,7 +119,12 @@ export function openCounts(s: Snapshot) {
 /** What reaches the founder: core's snapshot.ceo plus `count` = decisions + blockers + reviews waiting on them. */
 export function ceoItems(s: Snapshot) {
   const c = s.ceo;
-  return { ...c, count: c.decisions.length + c.blockers.length + c.reviews.length };
+  // Only review items wait on the founder (payments, personal information, private keys, authority & upgrades), plus any
+  // hold the founder put on a task themselves. Older items of any other kind go back to their owners on the next pass after
+  // Resume (core/queue.mjs autonomyEvents), so they are counted apart, not shown as waiting on the founder.
+  const mine = (b: (typeof c.blockers)[number]) => isReviewKind(b.hardLine) || b.raisedBy === s.founderId;
+  const blockers = c.blockers.filter(mine), handBack = c.blockers.filter((b) => !mine(b));
+  return { ...c, blockers, handBack, count: c.decisions.length + blockers.length + c.reviews.length };
 }
 
 /** An agent's (or the founder's) inbox: open tasks they own, unassigned tasks in departments they lead, reviews they owe, decisions/blockers routed to them, messages that @mention them (newest first). */

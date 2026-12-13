@@ -24,7 +24,7 @@ function countTasks(s: Snapshot, goals: Set<string>) {
 }
 export function StatusCounts({ c, total }: { c: Partial<Record<TaskStatus, number>>; total: number }) {
   if (!total) return <span className="vb-counts">no tasks yet</span>;
-  return <span className="vb-counts">{ORDER.filter((k) => c[k]).map((k) => <span key={k} className={k === "blocked" ? "c-nogo" : k === "in_review" ? "c-hold" : ""}><b>{c[k]}</b> {k.replace("_", " ")}</span>)}</span>;
+  return <span className="vb-counts">{ORDER.filter((k) => c[k]).map((k) => <span key={k} className={k === "blocked" ? "c-caution" : k === "in_review" ? "c-hold" : ""}><b>{c[k]}</b> {k === "blocked" ? "in review" : k === "in_review" ? "awaiting sign-off" : k.replace("_", " ")}</span>)}</span>;
 }
 
 function GoalBlock({ g, manage }: { g: Goal; manage: boolean }) {

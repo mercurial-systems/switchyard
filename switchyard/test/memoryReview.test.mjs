@@ -112,3 +112,20 @@ test('an agent cannot record a memory review; the review is the Switchyard\'s', 
     assert.deepEqual(r.sources, { message: 2 });
   } finally { s.cleanup(); }
 });
+
+test('Review now with nothing new is a tidy pass: the model may merge, rewrite and retire but not add', () => {
+  const s = scratch();
+  try {
+    const a = append({ actor: FOUNDER, type: 'lesson.recorded', data: { text: 'Always ping engineering when a customer reports a bug.', scope: 'company', how: 'told' } }, s.opts).data;
+    const b = append({ actor: FOUNDER, type: 'lesson.recorded', data: { text: 'Tell the engineers about every bug a customer reports, the same day.', scope: 'company', how: 'told' } }, s.opts).data;
+    const snap = s.snap();
+    const prompt = reviewPrompt(snap, [], { tidy: true });
+    assert.match(prompt, /TIDY PASS/); assert.match(prompt, /add nothing/);
+    assert.doesNotMatch(reviewPrompt(snap, []), /TIDY PASS/);
+    const { events, counts } = applyReview(snap, { add: [{ text: 'A brand new rule with no source at all here.', scope: 'company', how: 'told', sources: ['M-NOPE00'] }], merge: [{ keep: a.id, from: [b.id], text: 'Tell engineering the same day whenever a customer reports a bug.' }] }, []);
+    assert.equal(counts.added, 0); assert.equal(counts.merged, 1);
+    for (const e of events) append(e, s.opts);
+    const live = s.snap().lessons.filter((l) => l.status === 'active');
+    assert.equal(live.length, 1); assert.match(live[0].text, /same day/);
+  } finally { s.cleanup(); }
+});
