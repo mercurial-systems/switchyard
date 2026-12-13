@@ -15,6 +15,8 @@ export type Route =
   | { name: "account" }
   | { name: "connections" }
   | { name: "models" }
+  | { name: "memory" }
+  | { name: "hire" }
   | { name: "computer"; tab?: string }
   | { name: "dept"; id: string; tab?: string }
   | { name: "agent"; id: string };
@@ -33,7 +35,7 @@ export function routeKey(r: Route): string {
 export function parseRoute(s: string): Route | null {
   const [name, ...rest] = String(s || "").split(":"); const arg = rest.join(":");
   switch (name) {
-    case "home": case "map": case "ceo": case "townhall": case "hub": case "review": case "harness": case "atlas": case "account": case "connections": case "models": return { name };
+    case "home": case "map": case "ceo": case "townhall": case "hub": case "review": case "harness": case "atlas": case "account": case "connections": case "models": case "memory": case "hire": return { name };
     case "library": return arg ? { name, path: arg } : { name };
     case "computer": return arg ? { name, tab: arg } : { name };
     case "dept": { const [id, tab] = arg.split(":"); return id ? (tab ? { name, id, tab } : { name, id }) : null; }

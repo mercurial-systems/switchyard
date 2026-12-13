@@ -61,7 +61,24 @@ interface Routed extends Entity { severity: Severity; routedTo: string; status: 
 export interface Decision extends Routed {
   status: "open" | "decided"; title: string; context: string; options: string[]; recommendation: string | null; ifNoDecision: string | null;
   refs: Refs; requestedBy: string; choice: string | null; rationale: string | null; decidedBy: string | null; decidedAt: string | null;
+  /** source "proposal": work an agent found on its round (core/rounds.mjs); a yes makes it the proposer's task */
+  proposal?: { title: string; outcome: string; doneCriteria: string[]; department: string; ownerId: string; priority: string } | null;
+  /** source "connection": an agent refused by a connected app asks to use it; Allow opens it to the agent's department */
+  ask?: { connection: string; department: string; changes: boolean; agentId: string; tool: string | null } | null;
 }
+/** Company memory (core/lessons.mjs): one instruction a colleague doing this kind of work should follow, with where it came from. */
+export interface LessonSource { kind?: string; event?: string; ref?: string; where?: string; deliverableId?: string; taskId?: string; by?: string | null; agentId?: string | null; at?: string }
+/** One memory review (core/memoryReview.mjs): what it read and what it changed. */
+export interface MemoryReview { id: string; ts: string; actor: string; since: string | null; until: string; items: number; added: number; merged: number; rewritten: number; retired: number; repeats: number; note: string; model: string | null; sources: Record<string, number>; error: string | null }
+export interface Lesson {
+  id: string; text: string; scope: "company" | "department" | "agent" | "person"; department: string | null; agentId: string | null; personId: string | null;
+  how: "told" | "correction" | "outcome" | "inferred"; sources: LessonSource[]; repeats: number; needsRewrite: boolean;
+  status: "active" | "retired"; mergedInto: string | null; retiredNote: string | null; createdBy: string; createdAt: string; updatedAt: string; seq: number;
+}
+/** Rounds (core/rounds.mjs): how often an agent looks for work nobody assigned, and what it watches. */
+export interface Round { every: "off" | "hour" | "day" | "week"; watches: string[]; setBy: string; setAt: string }
+/** A job from the library (core/jobs.mjs), with the department it would join in this company. */
+export interface Job { id: string; title: string; mission: string; goals: string[]; watches: string[]; pitch: string; department: string | null }
 export interface Blocker extends Routed {
   status: "open" | "resolved"; taskId: string | null; kind: BlockerKind; summary: string; needs: string;
   raisedBy: string; resolution: string | null; resolvedBy: string | null; resolvedAt: string | null;
@@ -70,6 +87,7 @@ export interface Directive { id: string; ts: string; actor: string; text: string
 export interface PresenceEntry { state: Presence; taskId: string | null; note: string; since: string | null; runId: string | null }
 export interface RunRecord {
   id: string; agentId: string; taskId: string | null; prompt: string;
+  /** "round": an agent's regular look for work (core/rounds.mjs) */ kind?: string | null;
   /** lost = marked running but its process is gone without a run.finished; cancelled = withdrawn before it started */
   status: "requested" | "running" | "finished" | "lost" | "cancelled"; live: boolean;
   /** Start work / Start fixing: how it was asked for, its department queue (W-…), the deliverable a review run judges,
@@ -161,6 +179,9 @@ export interface Snapshot {
   /** privileged steps recorded in autonomous departments (newest last) */
   autonomyActions: AutonomyAction[];
   events: SwitchyardEvent[];
+  /** company memory (core/lessons.mjs) */ lessons: Lesson[];
+  /** the memory reviews, newest last (core/memoryReview.mjs) */ memoryReviews: MemoryReview[];
+  /** agent id -> rounds (core/rounds.mjs) */ rounds: Record<string, Round>;
   corruptLines: number;
   byDepartment: Record<string, DeptSummary>;
   ceo: CeoOffice;

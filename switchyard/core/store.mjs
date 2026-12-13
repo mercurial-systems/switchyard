@@ -17,12 +17,15 @@ import { randomInt } from 'node:crypto';
 import { validate, org, routedTo, founderOf, ID_PREFIX, SwitchyardRuleError } from './rules.mjs';
 import { computePresence, isAlive } from './presence.mjs';
 import { eligibleTasks, newestQueueOf, queueProgress } from './queue.mjs';
+import { foldLesson } from './lessons.mjs';
+import { foldRound } from './rounds.mjs';
+import { foldMemoryReview } from './memoryReview.mjs';
 
 export const DEFAULT_HOME = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** The core contract's version: raise it whenever core/ changes what electron/main.cjs relies on. The desktop app runs
  * the Switchyard folder's core (the CLI's files) only when it carries the same version as the app's own bundled copy. */
-export const CORE_VERSION = 20261106;
+export const CORE_VERSION = 20261212;
 /** Which core the app runs: { use: 'switchyard' | 'bundled', notice }. switchyardVersion: the Switchyard folder's CORE_VERSION (null
  * when it has no core/, 0 when it predates the export). Mismatched code never runs: on any difference the app uses the
  * copy it was built with, which matches its own main process, and says why. */
@@ -117,7 +120,7 @@ function appendLocked(event, loc) {
   const data = { ...(event.data ?? {}) };
   const prefix = ID_PREFIX[event.type];
   if (prefix) {
-    const kind = { G: 'goals', T: 'tasks', M: 'messages', D: 'deliverables', Q: 'decisions', B: 'blockers', R: 'runs', X: 'directives', W: 'queues' }[prefix];
+    const kind = { L: 'lessons', G: 'goals', T: 'tasks', M: 'messages', D: 'deliverables', Q: 'decisions', B: 'blockers', R: 'runs', X: 'directives', W: 'queues' }[prefix];
     if (data.id == null) do data.id = newId(prefix); while (snap.byId[kind].has(data.id));
     else if (event.type !== 'run.started' && snap.byId[kind].has(data.id)) throw new SwitchyardRuleError(`id ${data.id} already exists`);
   }
@@ -162,8 +165,8 @@ export const DEFAULT_SETTINGS = { maxConcurrentRuns: 2, runBudgetUsd: null, defa
 export function fold(roster, events, extra = {}) {
   const o = org(roster);
   const founderId = o.founder;
-  const M = { goals: new Map(), tasks: new Map(), messages: new Map(), deliverables: new Map(), decisions: new Map(), blockers: new Map(), directives: new Map(), runs: new Map(), queues: new Map() };
-  const states = {}, access = {}, lastActIdx = {}, approvals = [], autonomyActions = [];
+  const M = { lessons: new Map(), goals: new Map(), tasks: new Map(), messages: new Map(), deliverables: new Map(), decisions: new Map(), blockers: new Map(), directives: new Map(), runs: new Map(), queues: new Map() };
+  const states = {}, access = {}, lastActIdx = {}, approvals = [], autonomyActions = [], rounds = {}, memoryReviews = [];
   const settings = { ...DEFAULT_SETTINGS, autonomy: {}, providerDept: {}, providerAgent: {}, defaultModels: {}, authority: { default: 'autonomous' }, hardLines: { funds: true, destructive: true, secrets: true, humanAccess: true, outbound: true } };
   const hist = (x, e, note = '') => { x.history.push({ ts: e.ts, actor: e.actor, type: e.type, note }); x.updatedAt = e.ts; };
   // seq: the event's place in the log; the work queue orders by it (timestamps can tie within one millisecond).
@@ -192,7 +195,7 @@ export function fold(roster, events, extra = {}) {
         break;
       }
       case 'task.created':
-        make('tasks', e, { id: d.id, title: d.title, goalId: d.goalId ?? null, department: d.department, ownerId: d.ownerId ?? null, outcome: d.outcome, doneCriteria: d.doneCriteria ?? [], dependsOn: d.dependsOn ?? [], priority: d.priority ?? 'P2', collaborators: d.collaborators ?? [], request: d.request ?? null, status: 'todo', handoffs: [], deliverableIds: [], blockerIds: [], repos: d.repos ?? [], reposSeq: null, reposBy: null },
+        make('tasks', e, { id: d.id, title: d.title, goalId: d.goalId ?? null, department: d.department, ownerId: d.ownerId ?? null, outcome: d.outcome, doneCriteria: d.doneCriteria ?? [], dependsOn: d.dependsOn ?? [], priority: d.priority ?? 'P2', collaborators: d.collaborators ?? [], request: d.request ?? null, status: 'todo', handoffs: [], deliverableIds: [], blockerIds: [], repos: d.repos ?? [], reposSeq: null, reposBy: null , fromProposal: d.fromProposal ?? null },
           d.request ? `requested by ${d.request.fromDepartment}` : '');
         break;
       case 'task.assigned':
@@ -255,7 +258,7 @@ export function fold(roster, events, extra = {}) {
         const isQ = e.type === 'decision.requested';
         const base = { id: d.id, severity: d.severity ?? 'S3', routedTo: d.routedTo ?? routedTo(roster, e.actor), status: 'open', source: d.source ?? null, department: d.department ?? o.deptOf(e.actor), escalations: 0, hardLine: d.hardLine ?? null };
         if (isQ) {
-          make('decisions', e, { ...base, title: d.title, context: d.context, options: d.options ?? [], recommendation: d.recommendation ?? null, ifNoDecision: d.ifNoDecision ?? null, refs: d.refs ?? {}, requestedBy: e.actor, choice: null, rationale: null, decidedBy: null, decidedAt: null }, d.title);
+          make('decisions', e, { ...base, title: d.title, context: d.context, options: d.options ?? [], recommendation: d.recommendation ?? null, ifNoDecision: d.ifNoDecision ?? null, refs: d.refs ?? {}, requestedBy: e.actor, choice: null, rationale: null, decidedBy: null, decidedAt: null, proposal: d.proposal ?? null, ask: d.ask ?? null }, d.title);
         } else {
           make('blockers', e, { ...base, taskId: d.taskId ?? null, kind: d.kind, summary: d.summary, needs: d.needs, raisedBy: e.actor, resolution: null, resolvedBy: null, resolvedAt: null }, d.summary);
           if (t) {
@@ -305,7 +308,7 @@ export function fold(roster, events, extra = {}) {
         access[d.agentId] = (access[d.agentId] ?? []).filter((g) => g.scope !== d.scope);
         break;
       case 'run.requested':
-        M.runs.set(d.id, { id: d.id, agentId: d.agentId, taskId: d.taskId ?? null, prompt: d.prompt ?? '', status: 'requested', requestedBy: e.actor, requestedAt: e.ts, seq: i, sessionId: null, pid: null, startedAt: null, finishedAt: null, exitCode: null, costUsd: null, summary: null, via: d.via ?? null, batchId: d.batchId ?? null, deliverableId: d.deliverableId ?? null, decisionId: d.decisionId ?? null, blockerId: d.blockerId ?? null });
+        M.runs.set(d.id, { id: d.id, agentId: d.agentId, taskId: d.taskId ?? null, prompt: d.prompt ?? '', status: 'requested', kind: d.kind ?? null, requestedBy: e.actor, requestedAt: e.ts, seq: i, sessionId: null, pid: null, startedAt: null, finishedAt: null, exitCode: null, costUsd: null, summary: null, via: d.via ?? null, batchId: d.batchId ?? null, deliverableId: d.deliverableId ?? null, decisionId: d.decisionId ?? null, blockerId: d.blockerId ?? null });
         break;
       case 'run.cancelled': {
         const r = M.runs.get(d.id);
@@ -354,7 +357,7 @@ export function fold(roster, events, extra = {}) {
       case 'harness.approval':
         approvals.push({ id: e.id, ts: e.ts, actor: e.actor, ...d });
         break;
-      default: // a type this build has no rule for (one a newer or older build wrote) is kept in events and otherwise ignored
+      default: if (foldLesson(M, e, make, hist) || foldRound(rounds, e) || foldMemoryReview(memoryReviews, e)) break; // a type this build has no rule for (one a newer or older build wrote) is kept in events and otherwise ignored
     }
   });
 
@@ -368,7 +371,7 @@ export function fold(roster, events, extra = {}) {
     home: extra.home ?? null, stateDir: extra.stateDir ?? null, roster, founderId,
     goals: [...M.goals.values()], tasks: [...M.tasks.values()], messages: [...M.messages.values()],
     deliverables: [...M.deliverables.values()], decisions: [...M.decisions.values()], blockers: [...M.blockers.values()],
-    directives: [...M.directives.values()], runs, access, settings, approvals, autonomyActions, events, corruptLines: extra.corruptLines ?? 0,
+    directives: [...M.directives.values()], runs, access, settings, approvals, autonomyActions, events, lessons: [...M.lessons.values()], rounds, memoryReviews, corruptLines: extra.corruptLines ?? 0,
   };
   const queues = [...M.queues.values()]; const newer = newestQueueOf(queues);
   for (const q of queues) Object.assign(q, queueProgress(snap, q, newer));

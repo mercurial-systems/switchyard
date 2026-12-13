@@ -1,7 +1,7 @@
 {
   "name": "switchyard",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "Switchyard: a company of AI agents, organised like a real one, on your own computer.",
   "main": "electron/main.cjs",
