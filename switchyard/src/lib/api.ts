@@ -50,7 +50,7 @@ function clean(e: unknown): Error {
 async function call<T>(f: () => Promise<T>): Promise<T> { try { return await f(); } catch (e) { throw clean(e); } }
 function preview(): never { throw new Error("read-only preview: open the Switchyard in the desktop app to make changes"); }
 
-const LISTS = ["goals", "tasks", "messages", "deliverables", "decisions", "blockers", "directives", "runs", "queues", "events", "lessons"] as const;
+const LISTS = ["goals", "tasks", "messages", "deliverables", "decisions", "blockers", "directives", "runs", "queues", "events"] as const;
 /** core's snapshot as-is, except presence "in review" -> "in_review" and defaults for anything missing. */
 export function normalize(raw: unknown): Snapshot {
   const s = { ...(raw as Record<string, unknown>) };
@@ -67,7 +67,7 @@ export function normalize(raw: unknown): Snapshot {
   s.settings = { maxConcurrentRuns: 2, runBudgetUsd: null, defaultModel: null, defaultModelClaude: null, defaultModelCodex: null, runtime: "harness", provider: "claude", runTokenCap: null, runMinutes: null, maxRunsPerDepartment: 1, autonomyPaused: true, pausedAt: null, diskFloorGb: 50, planPause: false, ...st, autonomy: { ...(st.autonomy ?? {}) }, authority: { default: "autonomous", ...(st.authority ?? {}) }, hardLines: { funds: true, destructive: true, secrets: true, humanAccess: true, outbound: true, ...(st.hardLines ?? {}) }, providerDept: { ...(st.providerDept ?? {}) }, providerAgent: { ...(st.providerAgent ?? {}) } };
   if (!Array.isArray(s.approvals)) s.approvals = [];
   if (!Array.isArray(s.autonomyActions)) s.autonomyActions = [];
-  s.access = s.access ?? {}; s.byDepartment = s.byDepartment ?? {}; s.rounds = s.rounds ?? {}; s.memoryReviews = s.memoryReviews ?? [];
+  s.access = s.access ?? {}; s.byDepartment = s.byDepartment ?? {};
   s.ceo = { decisions: [], blockers: [], reviews: [], directives: [], reports: [], goals: [], pulse: [], recentlyApproved: [], ...(s.ceo as object) };
   s.corruptLines = Number(s.corruptLines ?? 0);
   return s as unknown as Snapshot;

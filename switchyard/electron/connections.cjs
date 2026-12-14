@@ -15,7 +15,7 @@ const { pathToFileURL } = require("node:url");
 // into that app's settings, so it cannot change from run to run).
 const FIXED_PORT = 47823;
 
-exports.create = function create({ SMOKE, send, stateDir, canWriteState, routes = {}, record = null }) {
+exports.create = function create({ SMOKE, send, stateDir, canWriteState, routes = {} }) {
   const DIR = path.join(app.getPath("userData"), "connections");
   const handle = (ch, fn) => ipcMain.handle(`switchyard:conn:${ch}`, (_e, arg) => fn(arg ?? {}));
   let modp = null;
@@ -206,8 +206,7 @@ exports.create = function create({ SMOKE, send, stateDir, canWriteState, routes 
   const gateFile = stateDir ? path.join(stateDir, ".gateway.json") : null;
   async function use({ who, connection, tool, args }) {
     const c = await C(); const conn = (await read()).items[String(connection ?? "")];
-    const no = c.refusal(conn, who, String(tool ?? ""));
-    if (no) { const asked = conn && typeof who === "object" ? await askFor(conn, who, String(tool ?? ""), no).catch(() => null) : null; return { ok: false, error: asked ? `${no}. ${asked}` : no }; }
+    const no = c.refusal(conn, who, String(tool ?? "")); if (no) return { ok: false, error: no };
     const t0 = Date.now(); const whoName = typeof who === "object" ? who.id : who;
     try {
       const r = await withClient(conn, (cl) => cl.callTool(tool, args && typeof args === "object" ? args : {}));
@@ -220,35 +219,6 @@ exports.create = function create({ SMOKE, send, stateDir, canWriteState, routes 
       return { ok: false, error: String(e.message ?? e) };
     }
   }
-  // ---------------------------------------------------------------- asking instead of failing (core/rounds.mjs)
-  // An agent refused by a connection it is not allowed to use asks the founder: a decision request "Allow" / "Not now".
-  // A yes is applied by applyAsks (the app's pump), so the agent's next try works. Never while the app only reads.
-  const R = () => (roundsp ??= import(pathToFileURL(path.join(__dirname, "..", "core", "rounds.mjs")).href));
-  let roundsp = null;
-  async function askFor(conn, who, tool, why) {
-    if (!record || !canWriteState || !conn.enabled) return null;
-    const changes = /read-only here/.test(why), closed = /not open to/.test(why);
-    if (!changes && !closed) return null;
-    const { store, loc } = await record(); const snap = store.load(loc); const r = await R();
-    const data = r.connectionAsk(snap, { agentId: who.id, connection: conn.id, name: conn.name, tool, changes: changes && !closed, department: who.department });
-    if (!data) return "The founder has already been asked; try again once they answer.";
-    const ev = store.append({ actor: "system", type: "decision.requested", data }, loc);
-    return `The founder has been asked (${ev.data.id}); try again once they answer.`;
-  }
-  async function applyAsks() {
-    if (!record || !canWriteState) return 0;
-    const { store, loc } = await record(); const r = await R(); const items = (await read()).items;
-    const grants = r.connectionGrants(store.load(loc), items);
-    for (const g of grants) {
-      const conn = items[g.connection]; const ch = {};
-      if (g.department && Array.isArray(conn.departments)) ch.departments = [...new Set([...conn.departments, g.department])];
-      if (g.changes) ch.changes = true;
-      if (Object.keys(ch).length) await patch(g.connection, ch);
-    }
-    if (grants.length) changed();
-    return grants.length;
-  }
-
   function startGateway() {
     if (gate || !gateFile || !canWriteState) return;
     const token = crypto.randomBytes(24).toString("base64url");
@@ -279,5 +249,5 @@ exports.create = function create({ SMOKE, send, stateDir, canWriteState, routes 
     for (const id of [...clients.keys()]) drop(id);
     if (gate) { try { gate.server.close(); } catch { /* closing */ } try { const j = JSON.parse(fs.readFileSync(gateFile, "utf8")); if (j.pid === process.pid) fs.rmSync(gateFile, { force: true }); } catch { /* gone */ } gate = null; }
   }
-  return { state, startGateway, stop, use, applyAsks };
+  return { state, startGateway, stop, use };
 };

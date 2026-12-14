@@ -10,8 +10,6 @@ import { load, append, locate, loadRoster, newId } from './store.mjs';
 import { org, SwitchyardRuleError } from './rules.mjs';
 import { FOUNDER_ID } from './setup.mjs';
 import { QUIT_REASON, PAUSE_REASON, STOPPED, activeQueue, autonomyEvents, chainEvents, codeRepos, eligibleTasks, isAutonomousDept, isAutonomousRun, isCodeRun, repoHolder, runRank } from './queue.mjs';
-import { lessonEvents } from './lessons.mjs';
-import { proposalEvents, roundEvents } from './rounds.mjs';
 import { CODE_ROOT, WORK_ROOT, cacheDir, checkoutRepos, freeGb } from './workdir.mjs';
 import { debugPrompts, lastRunOn, systemBlock, workPrompt } from './promptBlocks.mjs';
 import { CODING_MODEL, LIGHT_MODEL, claudeModelId, cliModelName, isCodingRun, modelSettingProblem, nextCliAccountEnv } from './modelPolicy.mjs';
@@ -125,7 +123,7 @@ export const identityBlock = (args) => systemBlock(args);
  * only what changed since its last run (snap holds the record). prompt: the person's note, never shortened; appNote:
  * text the app adds (a chained run's note), held to the prompt budget.
  */
-export function buildRunCommand({ home, stateDir, agent, task = null, settings = {}, sessionId, resumeSessionId, extraDeny = [], access = [], prompt = '', appNote = '', roster, claudeBin = resolveClaude(), review = null, snap = null, runId = null, round = null }) {
+export function buildRunCommand({ home, stateDir, agent, task = null, settings = {}, sessionId, resumeSessionId, extraDeny = [], access = [], prompt = '', appNote = '', roster, claudeBin = resolveClaude(), review = null, snap = null, runId = null }) {
   home = locate({ home }).home;
   roster ??= loadRoster(home);
   if (typeof agent === 'string') agent = org(roster).agents.get(agent) ?? (() => { throw new SwitchyardRuleError(`unknown agent "${agent}"`); })();
@@ -139,7 +137,7 @@ export function buildRunCommand({ home, stateDir, agent, task = null, settings =
   const model = cliModelName(coding ? CODING_MODEL : (wanted && !String(wanted).startsWith('codex-cli/') ? claudeModelId(wanted) : LIGHT_MODEL));
   const autonomous = isAutonomousDept(settings, agent.department);
   const resumed = Boolean(resumeSessionId);
-  const text = workPrompt({ home, stateDir, agent, task, grants: access, note: prompt, appNote, review, autonomous, snap, resumed, sessionId: resumeSessionId ?? null, runId, round });
+  const text = workPrompt({ home, stateDir, agent, task, grants: access, note: prompt, appNote, review, autonomous, snap, resumed, sessionId: resumeSessionId ?? null, runId });
   // The same bytes on a resumed session too (--resume keeps the cached prefix only when the system prompt is unchanged).
   const system = systemBlock({ home, agent, roster, autonomous });
   debugPrompts({ agent, task, resumed, system, prompt: text });
@@ -208,7 +206,7 @@ export function startRun({ home, stateDir, agentId, taskId = null, runId, prompt
   const cmd = buildRunCommand({
     home: loc.home, stateDir: loc.stateDir, agent, task: requested?.via === 'decide' || requested?.via === 'unblock' ? null : task, settings: snap.settings, roster: snap.roster, extraDeny, review,
     access: snap.access[agentId] ?? [], ...runNotes(prompt, requested), resumeSessionId: lastSessionFor(snap, agentId, taskId) ?? undefined,
-    claudeBin: resolveBin(), snap, runId: runId ?? null, round: requested?.kind === 'round' ? (snap.rounds?.[agentId] ?? {}) : null,
+    claudeBin: resolveBin(), snap, runId: runId ?? null,
   });
   if (!existsSync(cmd.cwd)) throw new SwitchyardRuleError(`role folder missing: ${cmd.cwd}`);
   const id = runId ?? newId('R');
@@ -349,16 +347,12 @@ const ordinal = (n) => `${n}${[, 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14
  * Returns runId -> { place (in line, or null when it does not wait for a slot), note, plan (held by a plan window) }.
  */
 export async function pumpRuns({ home, stateDir, launch, planPause = async () => null, ready = () => true, refused = new Map(), log = (m) => console.error(m),
-  workRoot = WORK_ROOT, codeRoot = CODE_ROOT, checkout = checkoutRepos, diskFree = () => freeGb(workRoot), memFree = availableMemMb, now = Date.now }) {
+  workRoot = WORK_ROOT, codeRoot = CODE_ROOT, checkout = checkoutRepos, diskFree = () => freeGb(workRoot), memFree = availableMemMb }) {
   const loc = locate({ home, stateDir });
   let snap = load(loc);
   // The review chain, then the autonomous governance pass (access/resource blockers cleared, executive decide/unblock
   // runs). Both append nothing while the master STOP is on.
-  // Memory first (each correction becomes a lesson, near-duplicates merge), so a rework run's note can name its lesson.
-  const learned = [...lessonEvents(snap), ...proposalEvents(snap)];
-  for (const ev of learned) { try { append(ev, loc); } catch (e) { log(`memory: ${ev.type} ${ev.data.id ?? ''}: ${e.message}`); } }
-  if (learned.length) snap = load(loc);
-  const appended = [...chainEvents(snap), ...autonomyEvents(snap), ...roundEvents(snap, now())];
+  const appended = [...chainEvents(snap), ...autonomyEvents(snap)];
   for (const ev of appended) { try { append(ev, loc); } catch (e) { log(`queue: ${ev.type} on ${ev.data.taskId ?? ev.data.id ?? ''}: ${e.message}`); } }
   if (appended.length) snap = load(loc);
   // All hands (settings.allHands, the founder's Resume): every department with owned, ready tasks and no open queue gets one, as

@@ -42,8 +42,6 @@ import { MOD } from "./os";
 const Connections = lazy(() => import("./views/Connections"));
 const Computer = lazy(() => import("./views/Computer"));
 const Models = lazy(() => import("./views/Models"));
-const Memory = lazy(() => import("./views/Memory"));
-const Hire = lazy(() => import("./views/Hire"));
 
 export default function App() {
   const { snapshot, loading, error, reload, setup } = useSwitchyard();
@@ -131,8 +129,6 @@ function View({ route }: { route: Route }) {
     case "connections": return <Suspense fallback={null}><Connections /></Suspense>;
     case "computer": return <Suspense fallback={null}><Computer route={route} /></Suspense>;
     case "models": return <Suspense fallback={null}><Models /></Suspense>;
-    case "memory": return <Suspense fallback={null}><Memory /></Suspense>;
-    case "hire": return <Suspense fallback={null}><Hire /></Suspense>;
     case "atlas": return <Suspense fallback={<div className="view"><div className="empty">Opening Atlas…</div></div>}><Atlas /></Suspense>;
   }
 }
@@ -144,8 +140,6 @@ const SPACES: { route: Route; label: string; icon: string }[] = [
   { route: { name: "review" }, label: "Review Room", icon: "review" },
   { route: { name: "townhall" }, label: "Town Hall", icon: "townhall" },
   { route: { name: "hub" }, label: "Coordination Hub", icon: "hub" },
-  { route: { name: "hire" }, label: "Hire for a job", icon: "agent" },
-  { route: { name: "memory" }, label: "Company memory", icon: "spark" },
   { route: { name: "map" }, label: "Company map", icon: "map" },
   { route: { name: "atlas" }, label: "Atlas", icon: "atlas" },
   { route: { name: "library" }, label: "Library", icon: "library" },
@@ -161,7 +155,7 @@ function Side({ route, folded, onFold, onSearch }: { route: Route; folded: boole
   const s = useSnapshot();
   const waiting = useWaiting().length;
   const c = openCounts(s);
-  const counts: Partial<Record<Route["name"], number>> = { ceo: ceoItems(s).count, review: s.deliverables.filter(isPendingReview).length, harness: waiting, memory: (s.lessons ?? []).filter((l) => l.status === "active" && l.needsRewrite).length };
+  const counts: Partial<Record<Route["name"], number>> = { ceo: ceoItems(s).count, review: s.deliverables.filter(isPendingReview).length, harness: waiting };
   const deptId = route.name === "dept" ? route.id : route.name === "agent" ? s.roster.agents.find((a) => a.id === route.id)?.department : null;
   const [shut, setShut] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem("switchyard.groups") || "{}"); } catch { return {}; } });
   const toggle = (g: string) => setShut((x) => { const n = { ...x, [g]: !x[g] }; try { localStorage.setItem("switchyard.groups", JSON.stringify(n)); } catch { /* a convenience */ } return n; });

@@ -6,9 +6,6 @@ import { FOUNDER_VIA, STOPPED, SYSTEM_VIA, activeQueue, eligibleTasks, hardLineH
 import { modelSettingProblem, isFable } from './modelPolicy.mjs';
 import { wouldLoop } from './plan.mjs';
 import { founderOf } from './setup.mjs';
-import { lessonRules } from './lessons.mjs';
-import { roundRules } from './rounds.mjs';
-import { memoryReviewRules } from './memoryReview.mjs';
 
 export class SwitchyardRuleError extends Error {
   constructor(message) { super(message); this.name = 'SwitchyardRuleError'; }
@@ -35,7 +32,6 @@ export const ENUMS = {
 
 // Event types that create an entity, and the id prefix of that entity.
 export const ID_PREFIX = {
-  'lesson.recorded': 'L',
   'goal.created': 'G', 'task.created': 'T', 'message.posted': 'M', 'deliverable.submitted': 'D',
   'decision.requested': 'Q', 'blocker.raised': 'B', 'run.requested': 'R', 'run.started': 'R',
   'directive.issued': 'X', 'queue.started': 'W',
@@ -44,8 +40,7 @@ export const ID_PREFIX = {
 // What the Switchyard itself ("system": seeding and the runtime) may write. It never decides, reviews,
 // grants access or issues directives.
 const SYSTEM_OK = new Set(['task.status', 'goal.created', 'task.created', 'message.posted', 'run.requested', 'run.started',
-  'run.finished', 'run.cancelled', 'agent.state', 'decision.requested', 'blocker.raised', 'blocker.resolved', 'autonomy.action',
-  'lesson.recorded', 'lesson.repeated', 'lesson.merged', 'lesson.rewritten', 'lesson.retired', 'memory.reviewed']);
+  'run.finished', 'run.cancelled', 'agent.state', 'decision.requested', 'blocker.raised', 'blocker.resolved', 'autonomy.action']);
 
 const TERMINAL = ['done', 'cancelled'];
 
@@ -655,10 +650,6 @@ const RULES = {
 
   // An answer the founder gave in the Harness to a question a session asked (the approval path). Recorded by the app before the
   // engine sees the answer, so only the founder can answer and every answer is on the record.
-  ...lessonRules({ need, oneOf, fail, str }),
-  ...roundRules({ fail, oneOf }),
-  ...memoryReviewRules({ fail }),
-
   'harness.approval'(c) {
     c.onlyFounder('answer questions in the Harness');
     const { d } = c;

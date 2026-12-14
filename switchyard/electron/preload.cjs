@@ -13,7 +13,7 @@ const INTAKE_OPS = new Set(["pick", "stage", "list", "show", "github", "think", 
 const BROWSER_OPS = new Set(["state", "show", "go", "nav", "close", "enable", "clear", "set", "newtab"]);
 const DRIVE_OPS = new Set(["list", "open", "usage", "reveal"]);
 const ARCHIVE_OPS = new Set(["plan", "export", "reveal", "pick", "inspect", "restore", "companies", "open"]);
-const ORG_OPS = new Set(["library", "addDepartment", "hire", "jobs", "hireJob"]);
+const ORG_OPS = new Set(["library", "addDepartment", "hire"]);
 const MODEL_OPS = new Set(["state", "scan", "enable", "disable", "findModels", "apply"]);
 
 contextBridge.exposeInMainWorld("switchyard", {
@@ -39,8 +39,6 @@ contextBridge.exposeInMainWorld("switchyard", {
   // and the model providers (electron/providers.cjs). One door each: op is checked against the list here and in main.
   account: (op, arg) => (ACCOUNT_OPS.has(op) ? ipcRenderer.invoke(`switchyard:account:${op}`, arg ?? {}) : Promise.reject(new Error("unknown account call"))),
   onAccount: listen("switchyard:account:update", true),
-  memory: (op, arg) => (["state", "set", "review"].includes(op) ? ipcRenderer.invoke(`switchyard:memory:${op}`, arg ?? {}) : Promise.reject(new Error("unknown memory call"))),
-  onMemory: listen("switchyard:memory:changed", true),
   connections: (op, arg) => (CONN_OPS.has(op) ? ipcRenderer.invoke(`switchyard:conn:${op}`, arg ?? {}) : Promise.reject(new Error("unknown connections call"))),
   onConnections: listen("switchyard:conn:update", true),
   onConnectionUsed: listen("switchyard:conn:used", true),

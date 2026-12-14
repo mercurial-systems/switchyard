@@ -127,8 +127,7 @@ const bx = require("./browser.cjs").create({ SMOKE, send, win: () => BrowserWind
 const ex = archiveHost.create({ SMOKE, HOME, userData: app.getPath("userData"), homeFile: path.join(app.getPath("userData"), "home.json"),
   canWrite: !SMOKE || SMOKE_WRITES || realOr(HOME) !== realOr(REAL_HOME), send, win: () => BrowserWindow.getAllWindows()[0] ?? null, coreDir: OWN_CORE, appInfo: () => ({ version: app.getVersion(), core: coreInfo.version }),
   cliOf: () => ({ exe: process.execPath, script: path.join(__dirname, "..", "cli", "switchyard.mjs"), asNode: true }), vault: (dir) => require("./vault.cjs").create({ dir, SMOKE }), running: () => live.size > 0 });
-const cx = require("./connections.cjs").create({ SMOKE, send, stateDir: STATE, canWriteState: !SMOKE || SMOKE_WRITES, record: async () => ({ store: (await core()).store, loc: LOC }), routes: { "/browser": (m, who) => bx.command({ who, op: m.op, args: m.args }), "/archive": (m, who) => ex.command({ who, op: m.op, args: m.args }) } });
-const memx = require("./memory.cjs").create({ core, LOC, cx, canWrite: !SMOKE || SMOKE_WRITES || realOr(HOME) !== realOr(REAL_HOME), send });
+const cx = require("./connections.cjs").create({ SMOKE, send, stateDir: STATE, canWriteState: !SMOKE || SMOKE_WRITES, routes: { "/browser": (m, who) => bx.command({ who, op: m.op, args: m.args }), "/archive": (m, who) => ex.command({ who, op: m.op, args: m.args }) } });
 const ix = require("./intake.cjs").create({ core, LOC, HOME, canWrite: !SMOKE || SMOKE_WRITES || realOr(HOME) !== realOr(REAL_HOME), send, afterWrite: () => void pump(), which: require("./userpath.cjs").which });
 const ax = require("./assistant.cjs").create({ core, LOC, SMOKE, send, afterWrite: () => void pump() });
 const clip = (s, n = 400) => { s = String(s ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
@@ -265,9 +264,6 @@ async function pump() {
         planPause: async (agent) => (onHarness && agent ? hx.planPause(harness.providerFor(settings, agent)) : null),
         launch: (r) => launch({ agentId: r.agentId, taskId: r.taskId, runId: r.id }),
       });
-      // The founder's answers to connection asks (core/rounds.mjs): a yes opens the app to the agent's department.
-      try { await cx.applyAsks(); } catch (e) { console.error("connection asks", e.message); }
-      void memx.tick().catch((e) => console.error("memory review", e.message));
     } while (pumpAgain && !stopping);
   } catch (e) { console.error("pump", e.message); }
   finally { pumping = false; }
@@ -275,8 +271,6 @@ async function pump() {
 setInterval(() => { if ([...waiting.values()].some((w) => w.plan || /Harness engine|SSD free/.test(w.note))) void pump(); }, 60_000).unref?.();
 // runs held for memory start as soon as the Mac has room (a finished run also pumps)
 setInterval(() => { if ([...waiting.values()].some((w) => /waiting for memory/.test(w.note))) void pump(); }, 15_000).unref?.();
-// rounds (core/rounds.mjs): agents on rounds look for work every hour, day or week, so the queue looks again every five minutes
-setInterval(() => void pump(), 5 * 60_000).unref?.();
 
 // After a code run: the Switchyard pushes the task's branch to GitHub (core/workdir.mjs pushTaskBranch). Agents commit in the
 // sandbox, which cannot reach the keychain that holds the GitHub login. Recorded as an autonomy.action on the run.

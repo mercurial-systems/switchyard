@@ -204,11 +204,7 @@ function chainPrompt(snap, t, a) {
   const name = (id) => snap.roster.agents.find((x) => x.id === id)?.name ?? (id === founderOf(snap.roster) ? 'The founder' : id);
   const dl = a.deliverableId ? snap.deliverables.find((d) => d.id === a.deliverableId) : null;
   if (a.type === 'review') return ''; // the review prompt itself is workPrompt's review mode
-  if (a.type === 'rework') {
-    const l = (snap.lessons ?? []).find((x) => x.status === 'active' && x.sources?.some((src) => src?.deliverableId === dl.id));
-    const keep = l ? ` Saved as lesson ${l.id}${l.needsRewrite ? `; once fixed, make it a general rule: \`switchyard lesson rewrite ${l.id} "..."\`` : ''}.` : '';
-    return `${name(dl.reviewedBy)} requested changes on ${dl.id}: ${fwd(snap, dl.note, `review note on ${dl.id}`)} Address every point, then deliver ${t.id} again.${keep}`;
-  }
+  if (a.type === 'rework') return `${name(dl.reviewedBy)} requested changes on ${dl.id}: ${fwd(snap, dl.note, `review note on ${dl.id}`)} Address every point, then deliver ${t.id} again.`;
   if (a.why === 'resolved') { const b = snap.blockers.find((x) => x.id === a.blockerId); return `Your blocker ${b.id} was resolved by ${name(b.resolvedBy)}: ${fwd(snap, b.resolution, `resolution of ${b.id}`)} Continue ${t.id}.`; }
   if (a.why === 'decided') { const q = snap.decisions.find((x) => x.id === a.decisionId); return decidedNote(snap, q, name, t); }
   if (a.why === 'repos') return reposNote(t);

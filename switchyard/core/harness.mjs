@@ -702,7 +702,7 @@ export async function startHarnessRun({ home, stateDir, engine, agentId, taskId 
   // The session is reused for the same (agent, task): when an earlier run already started in it, the steps are in its
   // context, so the prompt carries only what changed since that run.
   const resumed = snap.runs.some((r) => r.agentId === agent.id && r.sessionId === sessionId && r.startedAt && r.id !== id);
-  const text = workPrompt({ home: loc.home, stateDir: loc.stateDir, agent, task: governs ? null : task, review, grants: snap.access[agentId] ?? [], ...runNotes(prompt, requested), harness: { writable: access !== 'read_only', workspace }, autonomous, snap, resumed, sessionId, runId: id, round: requested?.kind === 'round' ? (snap.rounds?.[agentId] ?? {}) : null });
+  const text = workPrompt({ home: loc.home, stateDir: loc.stateDir, agent, task: governs ? null : task, review, grants: snap.access[agentId] ?? [], ...runNotes(prompt, requested), harness: { writable: access !== 'read_only', workspace }, autonomous, snap, resumed, sessionId, runId: id });
   debugPrompts({ agent, task, resumed, system: instructions, prompt: text });
   try {
     const r = ok(await api.request('POST', `/v0/agents/${sessionId}/send`, { id: sent, text, delivery: 'queue', mode }), 'the engine refused the work prompt');
