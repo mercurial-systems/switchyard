@@ -139,15 +139,13 @@ time on.
 ## Get it
 
 Download the build for your computer from the [latest release](https://github.com/mercurial-systems/switchyard/releases/latest).
-The release build is older than the source here: the newest features are in this repository and reach the downloads
-with the next release. Until then, [build it yourself](#build-it-yourself).
 
 | Your computer | File |
 |---|---|
-| Mac with Apple silicon (M1 or later) | `Switchyard-1.0.0-arm64.dmg` |
-| Windows 10 or 11, 64-bit | `Switchyard-Setup-1.0.0-x64.exe` |
-| Ubuntu, Debian and relatives | `Switchyard-1.0.0-amd64.deb` |
-| Other Linux | `Switchyard-1.0.0-x86_64.AppImage` |
+| Mac with Apple silicon (M1 or later) | `Switchyard-1.3.0-arm64.dmg` |
+| Windows 10 or 11, 64-bit | `Switchyard-Setup-1.3.0-x64.exe` |
+| Ubuntu, Debian and relatives | `Switchyard-1.3.0-amd64.deb` |
+| Other Linux | `Switchyard-1.3.0-x86_64.AppImage` |
 
 `SHA256SUMS.txt` in the release lists a checksum for every file, if you want to check your download.
 
@@ -175,7 +173,7 @@ xattr -dr com.apple.quarantine /Applications/Switchyard.app
 
 **Windows**
 
-1. Run `Switchyard-Setup-1.0.0-x64.exe`.
+1. Run `Switchyard-Setup-1.3.0-x64.exe`.
 2. Windows shows "Windows protected your PC". Click **More info**, then **Run anyway**.
 3. Follow the installer. The first time an agent runs, Windows may ask you to approve setting up its sandbox.
 
@@ -184,17 +182,17 @@ xattr -dr com.apple.quarantine /Applications/Switchyard.app
 On Ubuntu and Debian, install the `.deb`:
 
 ```bash
-sudo apt install ./Switchyard-1.0.0-amd64.deb
+sudo apt install ./Switchyard-1.3.0-amd64.deb
 ```
 
 On other systems, make the AppImage runnable and start it:
 
 ```bash
-chmod +x Switchyard-1.0.0-x86_64.AppImage
+chmod +x Switchyard-1.3.0-x86_64.AppImage
 ```
 
 ```bash
-./Switchyard-1.0.0-x86_64.AppImage
+./Switchyard-1.3.0-x86_64.AppImage
 ```
 
 Linux does not ask for an approval, but the AppImage needs FUSE, and on recent Ubuntu it can stop with a sandbox
