@@ -24,7 +24,7 @@ export function pulse(s: Snapshot, now = Date.now()): Pulse {
 }
 
 /** Events per day over the last `days` days (oldest first), without the bookkeeping types. */
-const QUIET = new Set(["agent.state", "settings.updated", "autonomy.paused", "autonomy.resumed"]);
+const QUIET = new Set(["agent.state", "memory.reviewed", "settings.updated", "autonomy.paused", "autonomy.resumed"]);
 export function activity(s: Snapshot, days = 30, now = Date.now()): { day: number; n: number }[] {
   const start = new Date(now); start.setHours(0, 0, 0, 0); const first = start.getTime() - (days - 1) * DAY;
   const out = Array.from({ length: days }, (_, i) => ({ day: first + i * DAY, n: 0 }));
@@ -75,7 +75,7 @@ export function deptOfEvent(s: Snapshot, e: SwitchyardEvent): string | null {
   return agentById(s, e.actor)?.department ?? null;
 }
 
-export type FeedKind = "done" | "decision" | "blocker" | "people" | "work" | "word";
+export type FeedKind = "done" | "decision" | "blocker" | "memory" | "people" | "work" | "word";
 export interface FeedItem { id: string; ts: string; actor: string; kind: FeedKind; icon: string; verb: string; title: string; detail?: string; taskId?: string; dept: string | null; tone?: "go" | "caution" | "hold" | "data" }
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
@@ -114,6 +114,7 @@ export function feed(s: Snapshot, limit = 120): FeedItem[] {
         out.push({ ...base, kind: "blocker", icon: "shield", verb: "cleared a review", title: clip(b.summary, 160), detail: clip(str(d.resolution), 200), taskId: b.taskId ?? undefined, tone: "go" });
         break;
       }
+      case "lesson.recorded": out.push({ ...base, kind: "memory", icon: "sparkles", verb: "Company memory learned", title: str(d.text) }); break;
       case "goal.created": {
         const owner = str(d.ownerId);
         if (d.source === "hire" && owner) {

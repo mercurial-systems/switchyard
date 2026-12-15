@@ -50,6 +50,12 @@ const COMMANDS: Readonly<Record<string, readonly string[] | null>> = {
     hire: null,
     browser: null,
     drive: null,
+    // Company memory (lessons learned from corrections and from the work), proposals of work nobody asked for, the job
+    // library and rounds (who looks for work on their own). The Switchyard rules check who may do what.
+    lesson: ["list", "add", "rewrite", "retire"],
+    propose: null,
+    jobs: null,
+    rounds: null,
 };
 
 export const switchyardToolArgumentsSchema = Type.Object(
@@ -160,7 +166,7 @@ export function switchyardTool(binding: SwitchyardBinding) {
         defer: false,
         description: [
             `Read and record your work on the Switchyard: goals, tasks, messages, deliverables, reviews, decisions, blockers and your state. Runs the Switchyard CLI with the given arguments; you always act as @${binding.agentId}, and --as is refused.`,
-            "args[0] is the command: whoami, inbox, team [dept], brief [dept], log [N], goal list|show|create, task list|show|create|assign|status|handoff, say, deliver, review, decision request, decide, block, escalate, resolve, state, run request, autonomy action, kb toc|read <doc> [--section words] [--page N], handoff read <ref>, prior [task], connections [app] (the apps the founder connected and their tools), use <app> <tool> ['{json arguments}'], hire --title <role> --focus <what they own> (a manager or executive adds a report), browser open <url>|read|links|click <n>|type <n> <text>|back|shot|close (your web browser inside the Switchyard app), drive (your own file space and the founder's imports), help. Add --json for JSON output.",
+            "args[0] is the command: whoami, inbox, team [dept], brief [dept], log [N], goal list|show|create, task list|show|create|assign|status|handoff, say, deliver, review, decision request, decide, block, escalate, resolve, state, run request, autonomy action, kb toc|read <doc> [--section words] [--page N], handoff read <ref>, prior [task], connections [app] (the apps the founder connected and their tools), use <app> <tool> ['{json arguments}'], hire --title <role> --focus <what they own> (a manager or executive adds a report), browser open <url>|read|links|click <n>|type <n> <text>|back|shot|close (your web browser inside the Switchyard app), drive (your own file space and the founder's imports), lesson list|add|rewrite|retire (company memory: what the company learned), propose (suggest work nobody assigned: --why --outcome --done), jobs, rounds, help. Add --json for JSON output.",
             'Example: {"args": ["task", "status", "T-ABC123", "in_progress", "--note", "Started on the parser."]}',
         ].join("\n"),
         parameters: switchyardToolArgumentsSchema,

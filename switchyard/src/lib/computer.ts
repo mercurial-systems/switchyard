@@ -1,6 +1,7 @@
 // The company's own computer, as the renderer sees it: the agents' browser, the drive, and imports
 // (electron/browser.cjs, electron/intake.cjs). Everything goes through window.switchyard; nothing here touches disk.
 import { useEffect, useState, useSyncExternalStore } from "react";
+import type { Job } from "./types";
 
 export type BrowserTab = { id: string; owner: string; name: string; color: string; url: string; title: string; loading: boolean; canBack: boolean; canForward: boolean; at: number; lastOp: { op: string; at: number } | null; active?: boolean };
 export type BrowserSettings = { downloads: boolean; signIn: boolean; payments: boolean; localNetwork: boolean };
@@ -64,6 +65,9 @@ export const drive = {
 export const org = {
   library: () => need().org("library") as Promise<LibraryDept[]>,
   addDepartment: (key: string, staffed = false) => need().org("addDepartment", { key, staffed }) as Promise<{ id: string; name: string; people: number }>,
+  jobs: () => need().org("jobs") as Promise<Job[]>,
+  hireJob: (spec: { job?: string; title: string; mission: string; goals: string[]; watches: string[]; department: string; name?: string; every: string }) =>
+    need().org("hireJob", spec) as Promise<{ id: string; name: string; title: string; department: string; boss: string; task: string }>,
 };
 
 export function useBrowser(): BrowserState | null {
@@ -101,5 +105,6 @@ export const archive = {
   restore: (file: string, target: RestoreTarget["id"], o: { confirm?: boolean; history?: boolean } = {}) => need().archive("restore", { file, target, ...o }) as Promise<Restored>,
   companies: () => need().archive("companies") as Promise<{ path: string; pretty: string; company: string; current: boolean }[]>,
   open: (dir?: string) => need().archive("open", dir ?? null) as Promise<boolean>,
+  create: (name: string) => need().archive("create", { name }) as Promise<{ path: string; pretty: string }>,
   onMenu: (cb: (what: string) => void) => b()?.onMenu?.(cb) ?? (() => {}),
 };

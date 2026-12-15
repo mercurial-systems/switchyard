@@ -115,9 +115,32 @@ time on.
 - **Export and restore.** One file holds the whole company. Every file in it is checked before a restore writes
   anything, and it moves between Mac, Windows and Linux.
 
+### Beyond the window
+
+- **Message your company.** Talk to the assistant from Telegram, Discord, Slack, iMessage or Signal. Switchyard stays
+  in the menu bar with its window closed, so a question from your phone still gets an answer, and anything it proposes
+  waits for your yes.
+- **Bring your own agent.** Hermes, OpenClaw, Claude, ChatGPT, Grok or any client that speaks MCP (the common way for
+  an agent to use outside tools) can read what changed, ask the assistant and act for you. Each connection has its own
+  key, and approving reviews is a permission you grant per connection.
+- **Several startups, one app.** Switch between companies in place. The one you leave keeps working unless you stopped
+  it.
+- **Many chats.** Keep separate conversations with the assistant, name them, pin them and search across all of them.
+- **In step with work done elsewhere.** Switchyard reads the sessions you ran in Claude Code, Codex, Cursor and Gemini
+  inside the folders you pick, and proposes what that changes: tasks that are now done, tasks that are out of date, new
+  tasks and ones that went quiet. Nothing is applied until you tick it.
+- **Company memory.** Every review that sends work back becomes a lesson the next agent reads before starting. A
+  daily review merges repeats and retires what no longer holds.
+- **Hire for a job.** Pick a job from a library, and the new hire starts with a mission, first-month goals and an
+  onboarding task.
+- **Rounds and proposals.** Agents make a regular round of their area and propose work. A yes turns the proposal into
+  the proposer's task.
+
 ## Get it
 
 Download the build for your computer from the [latest release](https://github.com/mercurial-systems/switchyard/releases/latest).
+The release build is older than the source here: the newest features are in this repository and reach the downloads
+with the next release. Until then, [build it yourself](#build-it-yourself).
 
 | Your computer | File |
 |---|---|

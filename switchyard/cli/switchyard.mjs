@@ -13,11 +13,15 @@ import { kbToc, kbRead } from '../core/kb.mjs';
 import { forwardBrief, readHandoff } from '../core/handoff.mjs';
 import { priorJobs } from '../core/known.mjs';
 import { hireAgent } from '../core/setup.mjs';
+import { active as activeLessons } from '../core/lessons.mjs';
+import { proposalRequest, nextRoundAt } from '../core/rounds.mjs';
+import { hireForJob, jobsFor } from '../core/jobs.mjs';
 import { ensureDrive, drivePaths } from '../core/drive.mjs';
 import { listImports, importsDir } from '../core/intake.mjs';
 import { REVIEW, REVIEW_LABEL } from '../core/review.mjs';
 import { runFleet, runFleetPush, fleetMachines } from '../core/fleet.mjs';
 import { WORK_ROOT } from '../core/workdir.mjs';
+import { serveStdio, updates as bridgeUpdates } from '../core/bridge.mjs';
 
 const HELP = `switchyard — Switchyard (the record of goals, tasks, reviews and decisions)
 
@@ -36,6 +40,16 @@ Long lists come in pages (--page N) and long texts by reference (switchyard hand
   switchyard use <app> <tool> ['{json}']    use one tool of a connected app (read-only unless the founder allowed changes)
   switchyard hire --title "..." --focus "..." [--under @manager] [--name "..."]
                                             add a person to the team (a manager hires their own reports; an executive hires in their department)
+  switchyard hire --job <id> [--dept D] [--name "..."] [--every hour|day|week|off]
+                                            hire for a job from the library (\`switchyard jobs\`): mission, first-month goals, rounds
+  switchyard hire --title "..." --mission "..." --criteria "<goal>" [--criteria ...] [--watch "..."] [--dept D]   your own job
+  switchyard jobs                           the job library, and the department each job would join here
+  switchyard lesson list [--dept D] [--all]  company memory: what this company has learned, best first
+  switchyard lesson add "<one sentence>" [--scope company|department|me|founder] [--dept D]   save a lesson
+  switchyard lesson rewrite L-x "<one sentence>"   make a raw correction into a rule anyone could follow
+  switchyard lesson retire L-x [--note "why"]      a lesson that is wrong or out of date
+  switchyard propose --title T --why "..." [--outcome O] [--done "..."]   propose work nobody asked for; a yes makes it your task
+  switchyard rounds [<agent> --every hour|day|week|off [--watch "..." ...]]   who looks for work on their own, and how often
   switchyard export [file.zip]                           the whole company in one file (founder only); a new Switchyard restores it
   switchyard browser open <address> | search <words> | read | links | click <n> | type <n> "text" [--enter] | key | upload <n> <file> | download <address> | tabs | shot | pdf   (switchyard browser help)
                                             your web browser inside the Switchyard app (public web; the founder can watch)
@@ -75,6 +89,9 @@ Long lists come in pages (--page N) and long texts by reference (switchyard hand
   switchyard run request <agent> [--task T-x] [--note "..."]   queue a run for the app (The founder, executives, managers)
   switchyard autonomy action --kind <${ENUMS.autonomyActionKind.join('|')}> --summary "..." [--target "repo@branch | unit@host | ..."] [--run R-x]
                                         record a privileged step (autonomous departments; your live run by default)
+  switchyard stop [--note "..."] | resume    the master Stop (the founder): no new run starts until resumed
+  switchyard updates [cursor]               what changed since a cursor (for the founder's own agent)
+  switchyard mcp [--agent <id>]             this company as an MCP server for the founder's own agent (Hermes, OpenClaw, ...)
   switchyard log [N] [--page P]             last N events (default 20, at most 100 a page; --page 2 the N before)
 
 There are no blockers. Whatever stands in your way you clear yourself: another route, another tool or host, the docs,
@@ -96,6 +113,7 @@ const OPTIONS = {
   section: { type: 'string' }, page: { type: 'string' }, since: { type: 'string' }, 'thread-page': { type: 'string' }, full: { type: 'boolean' },
   query: { type: 'string' }, limit: { type: 'string' },
   focus: { type: 'string' }, under: { type: 'string' }, name: { type: 'string' },
+  scope: { type: 'string' }, job: { type: 'string' }, every: { type: 'string' }, watch: { type: 'string', multiple: true }, mission: { type: 'string' },
 };
 
 // Read output lands in an agent's context: lists are paged, long texts go by reference (switchyard handoff read).
@@ -172,7 +190,59 @@ export function run(argv, env = process.env) {
   const brief4 = (text, n) => forwardBrief({ stateDir: snap.stateDir, text: String(text ?? ''), budget: Math.floor(n / 4), label: 'cli' }).text;
 
   switch (cmd) {
+    case 'jobs': {
+      const js = jobsFor(snap.roster);
+      return out(lines('The job library: hire one with switchyard hire --job <id> [--dept D].', '', js.map((j) => `${j.id.padEnd(17)} ${j.title.padEnd(26)} → ${dname(j.department)}  ${j.pitch}`)), js);
+    }
+    case 'lesson': {
+      const W = (s) => s.replace(/^"|"$/g, '');
+      if (!sub || sub === 'list') {
+        const want = v.dept ? new Set(v.dept.map(deptArg)) : null;
+        const ls = (v.all ? snap.lessons : activeLessons(snap)).filter((l) => !want || want.has(l.department)).sort((a, b) => b.repeats - a.repeats || b.seq - a.seq);
+        const { rows, more } = pageOf(ls, LIST_PAGE, posInt(v.page, '--page'));
+        const where = (l) => (l.scope === 'agent' ? '@' + l.agentId : l.scope === 'person' ? 'about @' + l.personId : l.scope === 'department' ? l.department : 'company');
+        return out(ls.length ? lines(`${plural(ls.length, 'lesson')}${v.all ? '' : ' in use'}:`, rows.map((l) => `${l.id}  ${where(l).padEnd(18)} ${l.how.padEnd(10)} ${l.repeats ? `×${l.repeats + 1} ` : ''}${l.status === 'active' ? '' : `[${l.status}] `}${clip(flat(l.text), LINE)}`), more ? `… ${more} more (--page ${posInt(v.page, '--page') + 1})` : null)
+          : 'No lessons yet. Corrections become lessons by themselves; add one with switchyard lesson add "...".', rows);
+      }
+      if (sub === 'add') {
+        const text = W(req(p.slice(2).join(' ') || v.summary, 'the lesson ("...")'));
+        const sc = v.scope ?? (me ? 'department' : 'company');
+        const scope = sc === 'me' ? 'agent' : sc === 'founder' ? 'person' : sc;
+        const ev = write('lesson.recorded', { text, scope, department: v.dept ? deptArg(last(v.dept)) : undefined, agentId: scope === 'agent' ? actor : undefined, how: me ? 'outcome' : 'told' });
+        return out(`Saved ${ev.data.id} (${ev.data.scope}${ev.data.department ? ` ${ev.data.department}` : ''}): ${ev.data.text}`, snap.lessons.find((l) => l.id === ev.data.id));
+      }
+      if (sub === 'rewrite') {
+        const lid = id(p[2], 'lesson id'); const text = W(req(p.slice(3).join(' ') || v.summary, 'the new text ("...")'));
+        write('lesson.rewritten', { id: lid, text });
+        return out(`Rewrote ${lid}: ${text}`);
+      }
+      if (sub === 'retire') { const lid = id(p[2], 'lesson id'); write('lesson.retired', { id: lid, note: v.note }); return out(`Retired ${lid}.`); }
+      return usage('use: switchyard lesson list | add "..." | rewrite L-x "..." | retire L-x');
+    }
+    case 'propose': {
+      if (!me) usage('agents propose work; the founder creates it directly (switchyard task create)');
+      const data = soft(() => proposalRequest(snap, actor, { title: v.title, why: v.why, outcome: v.outcome, done: v.done ?? [], priority: v.priority?.toUpperCase() }));
+      const ev = write('decision.requested', data);
+      return out(`Proposed ${ev.data.id}: "${data.proposal.title}"; it is with ${o.who(ev.data.routedTo)}. A yes makes it your task.`, snap.byId.decisions.get(ev.data.id));
+    }
+    case 'rounds': {
+      if (sub) {
+        const who = handle(sub);
+        write('round.set', { agentId: who, every: req(v.every, '--every'), watches: v.watch });
+        snap = load(opts);
+      }
+      const rs = Object.entries(snap.rounds ?? {}).filter(([, r]) => r.every !== 'off');
+      const when = (a) => { const t = nextRoundAt(snap, a); return t ? new Date(t).toISOString().slice(0, 16).replace('T', ' ') : 'off'; };
+      return out(rs.length ? lines(`${plural(rs.length, 'agent')} on rounds:`, rs.map(([a, r]) => `@${a.padEnd(22)} every ${r.every.padEnd(5)} next ${when(a)}  watches: ${(r.watches ?? []).join(', ') || '-'}`)) : 'Nobody is on rounds. switchyard rounds <agent> --every day [--watch "..."]', snap.rounds);
+    }
     case 'hire': {
+      if (v.job || v.mission) {
+        const r = soft(() => hireForJob(snap.home, { job: v.job, title: v.title, mission: v.mission, goals: v.criteria, watches: v.watch, department: v.dept ? deptArg(last(v.dept)) : undefined, name: v.name, every: v.every },
+          { by: actor, append: (type, data) => append({ actor, type, data }, opts) }));
+        snap = load(opts);
+        try { write('message.posted', { channel: `dept:${r.department.id}`, text: `${r.agent.name} joined ${r.department.name} as ${r.agent.title}. Mission: ${r.agent.focus}` }); } catch { /* courtesy */ }
+        return out(lines(`Hired ${r.agent.name} (@${r.agent.id}) as ${r.agent.title} in ${r.department.name}, reporting to ${r.boss.name}.`, `Mission: ${r.agent.focus}`, `${plural(r.goals.length, 'first-month goal')}, onboarding task ${r.task}, rounds every ${r.every}.`), r);
+      }
       // Grow the team (core/setup.mjs hireAgent decides who may hire whom). The hire is announced in the department's channel.
       const r = soft(() => hireAgent(snap.home, { title: req(v.title, '--title'), focus: v.focus, name: v.name, reportsTo: v.under ? handle(v.under) : undefined, department: last(v.dept), level: v.level }, { by: actor }));
       snap = load(opts);
@@ -462,6 +532,17 @@ export function run(argv, env = process.env) {
       return usage('switchyard atlas focus <node> [label] | switchyard atlas show \'[{"type":"highlight","nodes":["Engineering","GitHub"]}]\'');
     }
 
+    case 'stop': case 'resume': {
+      const paused = Boolean(snap.settings?.autonomyPaused);
+      if ((cmd === 'stop') === paused) return out(paused ? 'Stop is already on: no new work starts.' : 'Work is already running.');
+      write(cmd === 'stop' ? 'autonomy.paused' : 'autonomy.resumed', { note: v.note ?? '' });
+      return out(cmd === 'stop' ? 'Stop is on: no new run starts until you resume. Runs already going finish.' : 'Resumed: the agents start working again.');
+    }
+    case 'updates': {
+      const r = bridgeUpdates({ loc: opts }, sub === undefined ? undefined : Number(sub));
+      return out(r.text, r.json);
+    }
+
     case 'say': {
       const target = req(sub, 'channel');
       const text = req(p[2], 'message text');
@@ -651,6 +732,24 @@ export async function runConnections(argv, env = process.env, post = null) {
   return { text: r.ok ? r.text || '(done; the app returned nothing)' : `${r.error}:\n${r.text}`, json: r };
 }
 
+// `switchyard mcp [--agent <connection id>]`: this company as a stdio MCP server for the founder's own agent (Hermes, OpenClaw,
+// any MCP client; core/bridge.mjs). The founder only: refused inside an agent's run. Approving review items only when the
+// founder allowed that connection (state/bridge.json). switchyard_ask goes through the open app.
+export async function serveMcp(argv, env = process.env) {
+  if (env.SWITCHYARD_AGENT_ID?.trim()) usage('switchyard mcp speaks for the founder; an agent cannot start it');
+  const opts = { home: env.SWITCHYARD_HOME, stateDir: env.SWITCHYARD_STATE_DIR };
+  const snap = load(opts);
+  const i = argv.indexOf('--agent'); const agentId = i >= 0 ? argv[i + 1] : null;
+  let conn = null; try { conn = (JSON.parse(readFileSync(join(snap.stateDir, 'bridge.json'), 'utf8')).agents ?? []).find((a) => a.id === agentId) ?? null; } catch { /* none set up */ }
+  const fenv = { ...env }; delete fenv.SWITCHYARD_AGENT_ID;
+  const ask = async (message) => {
+    let g; try { g = JSON.parse(readFileSync(join(snap.stateDir, '.gateway.json'), 'utf8')); } catch { throw new Error('the Switchyard assistant answers only while the Switchyard app is open on this computer'); }
+    const r = await fetch(`http://127.0.0.1:${g.port}/assistant`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${g.token}` }, body: JSON.stringify({ message, via: conn?.name ?? 'your agent' }), signal: AbortSignal.timeout(170_000) }).then((x) => x.json());
+    if (!r.ok) throw new Error(r.error ?? 'the assistant did not answer'); return r.text;
+  };
+  await serveStdio({ loc: opts, company: snap.roster.company, canApprove: Boolean(conn?.canApprove), run: (a) => run(a, fenv), ask });
+}
+
 // Run when executed directly (bin/switchyard or node switchyard.mjs), not when imported by tests.
 const self = () => { try { return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); } catch { return false; } };
 if (process.argv[1] && self()) {
@@ -662,6 +761,7 @@ if (process.argv[1] && self()) {
   };
   const print = (r) => { process.stdout.write((argv.includes('--json') ? JSON.stringify(r.json, null, 2) : r.text) + '\n'); if (r.code) process.exitCode = r.code; };
   const first = argv.find((x) => !x.startsWith('-'));
-  if (first === 'connections' || first === 'use' || first === 'browser' || first === 'export') runConnections(argv).then(print, fail);
+  if (first === 'mcp') { serveMcp(argv).catch(fail); }
+  else if (first === 'connections' || first === 'use' || first === 'browser' || first === 'export') runConnections(argv).then(print, fail);
   else { try { print(run(argv)); } catch (e) { fail(e); } }
 }

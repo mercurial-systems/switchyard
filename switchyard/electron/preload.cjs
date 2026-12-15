@@ -12,8 +12,10 @@ const CONN_OPS = new Set(["state", "connect", "reconnect", "disconnect", "toggle
 const INTAKE_OPS = new Set(["pick", "stage", "list", "show", "github", "think", "apply"]);
 const BROWSER_OPS = new Set(["state", "show", "go", "nav", "close", "enable", "clear", "set", "newtab"]);
 const DRIVE_OPS = new Set(["list", "open", "usage", "reveal"]);
-const ARCHIVE_OPS = new Set(["plan", "export", "reveal", "pick", "inspect", "restore", "companies", "open"]);
-const ORG_OPS = new Set(["library", "addDepartment", "hire"]);
+const ARCHIVE_OPS = new Set(["plan", "export", "reveal", "pick", "inspect", "restore", "companies", "open", "create"]);
+const ORG_OPS = new Set(["library", "addDepartment", "hire", "jobs", "hireJob"]);
+const GATEWAY_OPS = new Set(["state", "slackManifest", "add", "remove", "set", "unpair", "pair", "retry", "test", "signalLink", "openPrivacy", "alwaysOn"]);
+const BRIDGE_OPS = new Set(["state", "add", "setup", "key", "connect", "remove", "set", "server", "tailscale", "quick", "test"]);
 const MODEL_OPS = new Set(["state", "scan", "enable", "disable", "findModels", "apply"]);
 
 contextBridge.exposeInMainWorld("switchyard", {
@@ -39,6 +41,8 @@ contextBridge.exposeInMainWorld("switchyard", {
   // and the model providers (electron/providers.cjs). One door each: op is checked against the list here and in main.
   account: (op, arg) => (ACCOUNT_OPS.has(op) ? ipcRenderer.invoke(`switchyard:account:${op}`, arg ?? {}) : Promise.reject(new Error("unknown account call"))),
   onAccount: listen("switchyard:account:update", true),
+  memory: (op, arg) => (["state", "set", "review"].includes(op) ? ipcRenderer.invoke(`switchyard:memory:${op}`, arg ?? {}) : Promise.reject(new Error("unknown memory call"))),
+  onMemory: listen("switchyard:memory:changed", true),
   connections: (op, arg) => (CONN_OPS.has(op) ? ipcRenderer.invoke(`switchyard:conn:${op}`, arg ?? {}) : Promise.reject(new Error("unknown connections call"))),
   onConnections: listen("switchyard:conn:update", true),
   onConnectionUsed: listen("switchyard:conn:used", true),
@@ -51,6 +55,17 @@ contextBridge.exposeInMainWorld("switchyard", {
   onMenu: listen("switchyard:menu", true),
   drive: (op, arg) => (DRIVE_OPS.has(op) ? ipcRenderer.invoke(`switchyard:drive:${op}`, arg) : Promise.reject(new Error("unknown drive call"))),
   org: (op, arg) => (ORG_OPS.has(op) ? ipcRenderer.invoke(`switchyard:org:${op}`, arg) : Promise.reject(new Error("unknown call"))),
+  // Your agents (electron/bridge.cjs): Hermes, OpenClaw, Grok, Claude, ChatGPT or any MCP client reaching this company.
+  bridge: (op, arg) => (BRIDGE_OPS.has(op) ? ipcRenderer.invoke(`switchyard:bridge:${op}`, arg ?? {}) : Promise.reject(new Error("unknown agents call"))),
+  onBridge: listen("switchyard:bridge:changed", false),
+  // Messaging (electron/gateway.cjs): the founder's own Telegram, Discord, Slack, iMessage and Signal.
+  gateway: (op, arg) => (GATEWAY_OPS.has(op) ? ipcRenderer.invoke(`switchyard:gateway:${op}`, arg ?? {}) : Promise.reject(new Error("unknown messaging call"))),
+  onGateway: listen("switchyard:gateway:changed", false),
+  // Outside work (electron/outside.cjs): the founder's own Claude Code, Codex, Cursor and Gemini sessions, kept in step with the tasks.
+  outside: (op, arg) => (["state", "folders", "pick", "set", "sync", "apply", "dismiss", "stop"].includes(op) ? ipcRenderer.invoke(`switchyard:outside:${op}`, arg ?? {}) : Promise.reject(new Error("unknown call"))),
+  onOutside: listen("switchyard:outside:update", true),
+  // Another startup is on screen now (main.cjs switchTo): the window reloads into it.
+  onCompany: listen("switchyard:company", true),
   models: (op, arg) => (MODEL_OPS.has(op) ? ipcRenderer.invoke(`switchyard:models:${op}`, arg ?? {}) : Promise.reject(new Error("unknown models call"))),
   onModels: listen("switchyard:models:update", true),
   onChanged: listen("switchyard:changed", false),
@@ -72,6 +87,8 @@ contextBridge.exposeInMainWorld("switchyard", {
   assistantStop: () => ipcRenderer.invoke("switchyard:assistant:stop"),
   assistantSignIn: () => ipcRenderer.invoke("switchyard:assistant:signIn"),
   assistantReset: () => ipcRenderer.invoke("switchyard:assistant:reset"),
+  // the conversations: op is list, search { q }, open { id }, rename { id, title }, pin { id, pinned }, remove { id }
+  assistantChats: (op, arg) => (["list", "search", "open", "rename", "pin", "remove"].includes(op) ? ipcRenderer.invoke("switchyard:assistant:chats", { ...(arg ?? {}), op }) : Promise.reject(new Error("unknown call"))),
   assistantApply: (messageId, index) => ipcRenderer.invoke("switchyard:assistant:apply", { messageId: String(messageId ?? ""), index: Number(index) }),
   assistantPlan: () => ipcRenderer.invoke("switchyard:assistant:plan"),
   onAssistant: listen("switchyard:assistant:update", true),

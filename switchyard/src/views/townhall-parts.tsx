@@ -59,7 +59,7 @@ export function Pulse() {
 export function Reports() {
   const s = useSnapshot(); const now = useNow(60_000);
   const rows = useMemo(() => execRows(s, now), [s, now]);
-  const latest = useMemo(() => { const m = new Map<string, FeedItem>(); for (const x of feed(s, 600)) if (x.dept && !m.has(x.dept)) m.set(x.dept, x); return m; }, [s]);
+  const latest = useMemo(() => { const m = new Map<string, FeedItem>(); for (const x of feed(s, 600)) if (x.dept && !m.has(x.dept) && x.kind !== "memory") m.set(x.dept, x); return m; }, [s]);
   const [only, setOnly] = useState<"all" | "attention" | "reported">("all"); const [all, setAll] = useState(false);
   const reported = rows.filter((r) => r.report).length; const needs = rows.filter((r) => r.attention >= 8).length;
   const shown = rows.filter((r) => only === "all" || (only === "reported" ? r.report : r.attention >= 8))
@@ -212,7 +212,7 @@ export function Directives() {
 }
 
 // ------------------------------------------------------------------ the company feed
-const KINDS: [FeedKind | "all", string][] = [["all", "Everything"], ["done", "Shipped"], ["decision", "Decisions"], ["blocker", "Review"], ["work", "New work"], ["people", "People"], ["word", "Goals and directives"]];
+const KINDS: [FeedKind | "all", string][] = [["all", "Everything"], ["done", "Shipped"], ["decision", "Decisions"], ["blocker", "Review"], ["work", "New work"], ["memory", "Learned"], ["people", "People"], ["word", "Goals and directives"]];
 export function Feed() {
   const s = useSnapshot(); const items = useMemo(() => feed(s, 400), [s]);
   const [k, setK] = useState<FeedKind | "all">("all"); const [n, setN] = useState(40);
@@ -224,14 +224,33 @@ export function Feed() {
     {!shown.length && <div className="th-dim small">Nothing here yet. Finished work, decisions, cleared reviews and new hires appear here as they happen.</div>}
     {byDay(shown.slice(0, n)).map((g) => <div key={g.day} className="th-fday">
       <div className="th-fday-h">{g.day}</div>
-      {g.items.map((x) => <FeedRow key={x.id} x={x} s={s} />)}
+      {clusters(g.items).map((c) => c.length > 2 ? <Learned key={c[0].id} xs={c} s={s} /> : c.map((x) => <FeedRow key={x.id} x={x} s={s} />))}
     </div>)}
     {shown.length > n && <button className="th-link more" onClick={() => setN(n + 60)}>Show more ({shown.length - n})</button>}
   </section>;
 }
+/** Runs of three or more lessons in a row become one "Company memory learned N things" row. */
+function clusters(xs: FeedItem[]): FeedItem[][] {
+  const out: FeedItem[][] = [];
+  for (const x of xs) { const last = out.at(-1); if (x.kind === "memory" && last?.[0].kind === "memory") last.push(x); else out.push([x]); }
+  return out;
+}
+function Learned({ xs, s }: { xs: FeedItem[]; s: Snapshot }) {
+  const [open, setOpen] = useState(false);
+  const depts = [...new Set(xs.map((x) => x.dept).filter(Boolean) as string[])];
+  return <div className="th-f k-memory">
+    <span className="th-f-ico"><Icon name="sparkles" size={14} /></span>
+    <div className="th-f-b">
+      <div className="th-f-l"><span className="th-f-v">Company memory learned</span> <a href="#" onClick={go(() => navigate({ name: "memory" }))}>{xs.length} things</a>{depts.length ? <span className="th-f-v"> across {depts.slice(0, 4).map((d) => deptName(s, d)).join(", ")}{depts.length > 4 ? ` and ${depts.length - 4} more` : ""}</span> : null}</div>
+      <ul className="th-learned">{xs.slice(0, open ? xs.length : 3).map((x) => <li key={x.id}>{clip(x.title, 200)}{x.dept && <span> · {deptName(s, x.dept)}</span>}</li>)}</ul>
+      {xs.length > 3 && <button className="th-link" onClick={() => setOpen(!open)}>{open ? "Show fewer" : `Show all ${xs.length}`}</button>}
+      <div className="th-f-m"><Time ts={xs[0].ts} /></div>
+    </div>
+  </div>;
+}
 function FeedRow({ x, s }: { x: FeedItem; s: Snapshot }) {
   const a = agentById(s, x.actor);
-  const who: ReactNode = <b>{nameOf(s, x.actor)}</b>;
+  const who: ReactNode = x.kind === "memory" ? null : <b>{nameOf(s, x.actor)}</b>;
   return <div className={`th-f k-${x.kind}`}>
     <span className={`th-f-ico ${x.tone ?? ""}`}><Icon name={x.icon} size={14} /></span>
     <div className="th-f-b">
@@ -240,6 +259,6 @@ function FeedRow({ x, s }: { x: FeedItem; s: Snapshot }) {
       {x.detail && <div className="th-f-d">{x.detail}</div>}
       <div className="th-f-m">{a && <span>{a.title}</span>}{x.dept && <a href="#" onClick={go(() => navigate({ name: "dept", id: x.dept! }))}>{deptName(s, x.dept)}</a>}<Time ts={x.ts} /></div>
     </div>
-    {a && <span className="th-f-av"><Avatar id={a.id} name={a.name} size={26} /></span>}
+    {a && x.kind !== "memory" && <span className="th-f-av"><Avatar id={a.id} name={a.name} size={26} /></span>}
   </div>;
 }

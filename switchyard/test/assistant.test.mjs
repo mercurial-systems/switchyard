@@ -109,3 +109,52 @@ test('assistant: briefing, delta, turn command (Opus 5.5, read-only, account cho
     A.resetChat(t.opts); assert.deepEqual(A.readChat(t.opts), []);
   } finally { t.cleanup(); }
 });
+
+test('many conversations: each its own file and session, the old ones found, searched, pinned, renamed, removed to trash', async () => {
+  const { mkdirSync, writeFileSync, existsSync, readdirSync } = await import('node:fs'); const { join } = await import('node:path');
+  const t = scratch();
+  try {
+    const dir = join(t.stateDir, 'assistant'); mkdirSync(dir, { recursive: true });
+    // a conversation set aside by an older version is simply there, under the moment it was set aside
+    const old = '2026-12-02T16-16-30-926Z';
+    writeFileSync(join(dir, `chat-${old}.jsonl`), [{ id: 'M1', ts: '2026-12-01T10:00:00.000Z', role: 'founder', text: 'What should the bridge team start first?' }, { id: 'M2', ts: '2026-12-01T10:01:00.000Z', role: 'assistant', text: 'Start with the **relayer** audit.', actions: [{ type: 'resume' }], applied: {} }].map((m) => JSON.stringify(m)).join('\n') + '\n');
+    writeFileSync(join(dir, `session-${old}.json`), JSON.stringify({ sessionId: 'S-old', accountId: 'claude' }));
+    assert.equal(A.currentChat(t.opts), 'main'); assert.deepEqual(A.readChat(t.opts), []);
+    let list = A.listChats(t.opts);
+    assert.equal(list.length, 1); assert.equal(list[0].id, old); assert.equal(list[0].title, 'What should the bridge team start first?'); assert.equal(list[0].waiting, 1); assert.equal(list[0].preview, 'Start with the relayer audit.');
+
+    // the window's conversation, then a new one: nothing renamed, both listed, each with its own session
+    A.addChat(t.opts, { role: 'founder', text: 'How is launch going?', ts: '2026-12-10T09:00:00.000Z' }); A.writeSession(t.opts, { sessionId: 'S-main', accountId: 'claude' });
+    const id = A.newChat(t.opts); assert.notEqual(id, 'main'); assert.equal(A.currentChat(t.opts), id);
+    assert.equal(A.newChat(t.opts), id, 'an empty conversation is reused: no blank ones pile up');
+    assert.deepEqual(A.readChat(t.opts), []); assert.equal(A.readSession(t.opts), null);
+    A.addChat(t.opts, { role: 'founder', text: 'Draft the pricing page' }); A.writeSession(t.opts, { sessionId: 'S-new', accountId: 'claude' });
+    assert.equal(A.readSession(t.opts, 'main').sessionId, 'S-main'); assert.equal(A.readSession(t.opts, old).sessionId, 'S-old'); assert.equal(A.readSession(t.opts).sessionId, 'S-new');
+    assert.equal(A.readChat(t.opts, 'main')[0].text, 'How is launch going?');
+    list = A.listChats(t.opts); assert.deepEqual(list.map((c) => c.id), [id, 'main', old]); assert.equal(list[0].current, true);
+
+    // a messaging app writes to its own conversation; the window stays where it is
+    const tg = A.threadChat(t.opts, 'Telegram', { source: 'Telegram' }); assert.notEqual(tg, id); assert.equal(A.currentChat(t.opts), id);
+    A.addChat(t.opts, { role: 'founder', text: 'status of the relayer?', via: 'Telegram' }, tg);
+    assert.equal(A.threadChat(t.opts, 'Telegram'), tg, 'the same conversation until the founder says "new"');
+    assert.equal(A.listChats(t.opts).find((c) => c.id === tg).source, 'Telegram');
+    const tg2 = A.newChat(t.opts, { thread: 'Telegram', source: 'Telegram' }); assert.notEqual(tg2, tg); assert.equal(A.threadChat(t.opts, 'Telegram'), tg2); assert.equal(A.currentChat(t.opts), id);
+
+    // every word ever said
+    const hits = A.searchChats(t.opts, 'relayer'); assert.deepEqual(hits.map((c) => c.id).sort(), [old, tg].sort());
+    assert.equal(hits.find((c) => c.id === old).hits[0].messageId, 'M2'); assert.match(hits.find((c) => c.id === old).hits[0].snippet, /relayer audit/);
+    assert.deepEqual(A.searchChats(t.opts, 'pricing page').map((c) => c.id), [id]); assert.deepEqual(A.searchChats(t.opts, 'nothing-says-this'), []);
+
+    // open, rename, pin
+    A.openChat(t.opts, old); assert.equal(A.currentChat(t.opts), old); assert.equal(A.readChat(t.opts).length, 2);
+    assert.equal(A.renameChat(t.opts, old, 'Bridge order').title, 'Bridge order'); assert.equal(A.searchChats(t.opts, 'bridge order')[0].id, old);
+    A.pinChat(t.opts, 'main', true); assert.equal(A.listChats(t.opts)[0].id, 'main');
+    assert.equal(A.renameChat(t.opts, old, '').title, 'What should the bridge team start first?', 'an empty name goes back to its first message');
+    assert.throws(() => A.openChat(t.opts, '../../etc/passwd'), /does not exist/); assert.throws(() => A.openChat(t.opts, 'nope'), /does not exist/);
+
+    // removed: off the list, kept in trash, and the window gets a fresh one if it was open there
+    A.removeChat(t.opts, old);
+    assert.ok(!A.listChats(t.opts).some((c) => c.id === old)); assert.equal(readdirSync(join(dir, 'trash')).length, 2); assert.ok(!existsSync(join(dir, `chat-${old}.jsonl`)));
+    assert.notEqual(A.currentChat(t.opts), old); assert.deepEqual(A.readChat(t.opts), []);
+  } finally { t.cleanup(); }
+});

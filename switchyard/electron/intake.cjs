@@ -13,7 +13,7 @@ exports.create = ({ core, LOC, HOME, canWrite, send, afterWrite = () => {}, whic
   const handle = (ch, fn) => ipcMain.handle(ch, (_e, arg) => fn(arg));
   const own = (f) => import(pathToFileURL(path.join(__dirname, "..", "core", f)).href);
   let mods = null;
-  const M = () => (mods ??= Promise.all([own("intake.mjs"), own("drive.mjs"), own("setup.mjs")]).then(([intake, drive, setup]) => ({ intake, drive, setup })));
+  const M = () => (mods ??= Promise.all([own("intake.mjs"), own("drive.mjs"), own("setup.mjs"), own("jobs.mjs")]).then(([intake, drive, setup, jobs]) => ({ intake, drive, setup, jobs })));
   const hasCompany = () => fs.existsSync(path.join(HOME, "org", "roster.json"));
   const roster = () => JSON.parse(fs.readFileSync(path.join(HOME, "org", "roster.json"), "utf8"));
   const guard = () => { if (!canWrite) throw new Error("this window cannot change the company (a smoke run on the real folder)"); };
@@ -181,6 +181,17 @@ exports.create = ({ core, LOC, HOME, canWrite, send, afterWrite = () => {}, whic
     const r = setup.addDepartment(HOME, spec, { staffed: Boolean(o?.staffed) });
     send("switchyard:changed");
     return { id: r.department.id, name: r.department.name, people: r.agents.length };
+  });
+  // Hire for a job (core/jobs.mjs): mission, first-month goals, an onboarding task and rounds, recorded as the founder.
+  handle("switchyard:org:jobs", async () => { const { jobs } = await M(); return hasCompany() ? jobs.jobsFor(roster()) : []; });
+  handle("switchyard:org:hireJob", async (o) => {
+    guard(); const { jobs } = await M(); const { store } = await core(); const f = roster().ceo?.id ?? "founder";
+    const spec = o && typeof o === "object" ? o : {};
+    const r = jobs.hireForJob(HOME, { job: spec.job, title: spec.title, mission: spec.mission, goals: spec.goals, watches: spec.watches, department: spec.department, name: spec.name, every: spec.every },
+      { by: f, append: (type, data) => store.append({ actor: f, type, data }, LOC) });
+    try { store.append({ actor: f, type: "message.posted", data: { channel: `dept:${r.department.id}`, text: `${r.agent.name} joined ${r.department.name} as ${r.agent.title}. Mission: ${r.agent.focus}` } }, LOC); } catch { /* a courtesy */ }
+    send("switchyard:changed");
+    return { id: r.agent.id, name: r.agent.name, title: r.agent.title, department: r.department.name, boss: r.boss.name, task: r.task };
   });
   handle("switchyard:org:hire", async (o) => { guard(); const { setup } = await M(); const r = setup.hireAgent(HOME, o ?? {}); send("switchyard:changed"); return { id: r.agent.id, name: r.agent.name, boss: r.boss.name, department: r.department.name }; });
 

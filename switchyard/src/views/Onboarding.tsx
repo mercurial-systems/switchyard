@@ -2,6 +2,7 @@
 // are, what you are building, what you run on, what should get done first, then the proposed company (departments, the
 // people who lead them and the people they hire), which the founder edits before anything is created. Nothing here
 // knows any one company: the proposal comes from the founder's answers.
+import { beginSwitch } from "../App";
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { api } from "../lib/api";
 import type { SetupAnswers, SetupDept, SetupOptions, SetupPlan, SetupTool } from "../lib/types";
@@ -51,7 +52,10 @@ export default function Onboarding({ onDone }: { onDone: () => Promise<void> | v
   };
   const importDepts = [...new Set(brought.flatMap((v) => (v.functions ?? []).map((f) => f.lib)))];
   const importNotes = brought.length ? `${brought.reduce((n, v) => n + v.files.length, 0)} files covering ${[...new Set(brought.flatMap((v) => (v.functions ?? []).map((f) => f.name)))].join(", ") || "general company material"}; file names: ${brought.flatMap((v) => v.files.map((f) => f.path.split("/").pop())).slice(0, 40).join(", ")}` : "";
-  useEffect(() => { api.setupOptions().then(setOpt, (e: Error) => setErr(e.message)); }, []);
+  useEffect(() => { api.setupOptions().then((o) => { setOpt(o); const nm = (o as { pendingName?: string }).pendingName; if (nm) setA((x) => (x.company ? x : { ...x, company: nm })); }, (e: Error) => setErr(e.message)); }, []);
+  // Another startup on this computer: setup in its own new folder, with the way back to the others.
+  const [others, setOthers] = useState<{ path: string; company: string; current: boolean }[]>([]);
+  useEffect(() => { if (hasComputer()) void archive.companies().then((xs) => setOthers(xs.filter((x) => !x.current)), () => {}); }, []);
 
   const set = (patch: Partial<SetupAnswers>) => setA((x) => ({ ...x, ...patch }));
   const sig = `${a.industry}|${a.stage}|${a.company}|${a.founder.name}|${a.what}|${a.goal}`;
@@ -127,6 +131,7 @@ export default function Onboarding({ onDone }: { onDone: () => Promise<void> | v
           <button type="button" className="ob-next big" autoFocus onClick={() => void next()}>Set up my company<Icon name="forward" size={15} /></button>
           {hasComputer() && <button type="button" className="ob-quiet" onClick={() => void archive.pick().then(lookAt)}><Icon name="archive" size={14} />Restore a company from an export</button>}
         </div>
+        {others.length > 0 && <div className="ob-back">Or go back to {others.map((o, k) => <span key={o.path}>{k ? ", " : ""}<button type="button" className="ob-link" onClick={() => { beginSwitch(o.company); void archive.open(o.path); }}>{o.company}{others.filter((y) => y.company === o.company).length > 1 ? ` (${o.path.split(/[\\/]/).filter(Boolean).slice(-1)[0]})` : ""}</button></span>)}</div>}
         <ul className="ob-promises">
           <li><Icon name="shield" size={14} /><span><b>Yours, on this computer.</b> The company is a folder you own and can export whole.</span></li>
           <li><Icon name="chip" size={14} /><span><b>Runs on what you already pay for.</b> Your own Claude, ChatGPT or other plan.</span></li>

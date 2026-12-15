@@ -19,7 +19,8 @@ exports.create = ({ core, LOC, HOME, canWrite, send }) => {
 
   handle("switchyard:setup:options", async () => {
     const [s, c] = await Promise.all([mod(), core()]);
-    return { ...s.options(), home: HOME, needsSetup: needsSetup(), claude: Boolean(c.runtime.resolveClaude()), user: os.userInfo().username };
+    let pendingName = null; try { pendingName = JSON.parse(fs.readFileSync(path.join(HOME, ".switchyard-new.json"), "utf8")).name ?? null; } catch { /* the first company */ }
+    return { ...s.options(), home: HOME, needsSetup: needsSetup(), pendingName, claude: Boolean(c.runtime.resolveClaude()), user: os.userInfo().username };
   });
   handle("switchyard:setup:draft", async (answers) => (await mod()).draftOrg(obj(answers)));
 

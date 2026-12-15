@@ -11,13 +11,17 @@ import { MOD_ENTER } from "../os";
 
 export type Action = { type: string; why?: string; title?: string; name?: string; under?: string; taskId?: string; dependsOn?: string[]; priority?: string; department?: string; ownerId?: string; decisionId?: string; choice?: string; text?: string; channel?: string; key?: string; value?: unknown; note?: string; departments?: string[] };
 export type Applied = { ok: boolean; note: string; ts: string };
-export type Msg = { id: string; ts: string; /** "assistant", "note" (a line from the app), or the founder's own message (any other role) */ role: string; text: string; signIn?: boolean; actions?: Action[]; applied?: Record<string, Applied>; account?: string };
-export type View = { messages: Msg[]; busy: boolean; partial: string; activity: string | null; account: string | null; model: string };
+export type Msg = { id: string; ts: string; /** "assistant", "note" (a line from the app), or the founder's own message (any other role) */ role: string; text: string; via?: string; signIn?: boolean; actions?: Action[]; applied?: Record<string, Applied>; account?: string };
+/** One conversation as the list shows it (core/assistant.mjs listChats). hits: where a search found its words. */
+export type Chat = { id: string; title: string; named: boolean; pinned: boolean; source: string | null; count: number; preview: string; lastRole: string | null; createdAt: string | null; updatedAt: string | null; waiting: number; current: boolean; live?: boolean;
+  hits?: { messageId: string; role: string; ts: string; snippet: string }[] };
+export type View = { messages: Msg[]; busy: boolean; partial: string; activity: string | null; account: string | null; model: string; chat?: Chat; elsewhere?: { id: string; title: string } | null; rev?: number };
 export type PlanRow = { taskId: string; title: string; department: string; ownerId: string | null; priority: string; unlocks: number };
 export type Plan = { caps: { total: number; perDept: number }; ready: PlanRow[]; waiting: (PlanRow & { waitsOn: string[] })[]; held: (PlanRow & { reason: string })[]; cycles: string[][]; steps: { label: string; runs: { taskId: string }[] }[]; unowned: unknown[]; critical: string[]; stopped: boolean };
 type AB = {
   assistantState(): Promise<View>; assistantSend(t: string): Promise<boolean>; assistantStop(): Promise<boolean>; assistantReset(): Promise<boolean>; assistantSignIn(): Promise<boolean>;
   assistantApply(id: string, i: number): Promise<Applied>; assistantPlan(): Promise<Plan>; onAssistant(cb: (v: View) => void): () => void;
+  assistantChats?(op: "list" | "search", arg?: { q?: string }): Promise<Chat[]>; assistantChats?(op: "open" | "rename" | "pin" | "remove", arg: { id: string; title?: string; pinned?: boolean }): Promise<boolean>;
 };
 export const bridge = (typeof window !== "undefined" ? (window as unknown as { switchyard?: AB }).switchyard : undefined);
 export const clean = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': /, "").replace(/^[A-Za-z]*Error: /, "");
@@ -96,10 +100,10 @@ export function AssistantPanel() {
 export const stripActions = (t: string) => t.replace(/```actions[\s\S]*?(```|$)/g, "").trim();
 
 export function Message({ m }: { m: Msg }) {
-  if (m.role === "note") return <div className="small muted asst-note">{m.text} <Time ts={m.ts} />{m.signIn && <div style={{ marginTop: 10 }}><Button small tier="write" onClick={() => void bridge?.assistantSignIn()}>Sign in to Claude</Button></div>}</div>;
+  if (m.role === "note") return <div className="small muted asst-note" data-mid={m.id}>{m.text} <Time ts={m.ts} />{m.signIn && <div style={{ marginTop: 10 }}><Button small tier="write" onClick={() => void bridge?.assistantSignIn()}>Sign in to Claude</Button></div>}</div>;
   const me = m.role !== "assistant";
-  return <div className={`asst-msg ${me ? "me" : "them"}`}>
-    <div className="asst-meta">{!me && <img className="asst-mark" src={logoMark} alt="" />}<span>{me ? "You" : "Assistant"}</span><span className="muted">· <Time ts={m.ts} /></span></div>
+  return <div className={`asst-msg ${me ? "me" : "them"}`} data-mid={m.id}>
+    <div className="asst-meta">{!me && <img className="asst-mark" src={logoMark} alt="" />}<span>{me ? "You" : "Assistant"}</span>{me && m.via ? <span className="asst-via">from {m.via}</span> : null}<span className="muted">· <Time ts={m.ts} /></span></div>
     {me ? <div className="vb-text">{m.text}</div> : <Markdown text={m.text} />}
     {!!m.actions?.length && <Actions m={m} />}
   </div>;

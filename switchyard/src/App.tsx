@@ -23,6 +23,7 @@ import Agent from "./views/Agent";
 import TaskDrawer from "./views/TaskDrawer";
 import Harness from "./views/Harness";
 import { api } from "./lib/api";
+
 import { useWaiting } from "./lib/harness";
 import { castFrames } from "./components/Character";
 import logoMark from "./assets/brand/switchyard-mark.png";
@@ -37,13 +38,47 @@ import "./settings.css";
 // Atlas pulls in three.js: loaded only when it opens
 const Atlas = lazy(() => import("./atlas/Atlas"));
 import { DropToImport, ImportSheet } from "./views/ImportSheet";
-import { archive, openImport } from "./lib/computer";
+import { archive, hasComputer, openImport } from "./lib/computer";
 import { MOD } from "./os";
 const Connections = lazy(() => import("./views/Connections"));
+const YourAgents = lazy(() => import("./views/YourAgents"));
+const Messaging = lazy(() => import("./views/Messaging"));
 const Computer = lazy(() => import("./views/Computer"));
 const Models = lazy(() => import("./views/Models"));
+const Memory = lazy(() => import("./views/Memory"));
+const Hire = lazy(() => import("./views/Hire"));
 
-export default function App() {
+// ------------------------------------------------------------------ switching startups: the veil
+// Switching is in place (electron/main.cjs switchTo): the window draws a veil with the startup's mark, the record under it
+// changes, the page reloads into the new startup behind the veil, and the veil lifts once it is drawn. No restart.
+type Veil = { name: string; phase: "in" | "hold" | "out" };
+let setVeilNow: ((v: Veil | null) => void) | null = null;
+const VEIL_KEY = "switchyard.switching";
+export function beginSwitch(name: string) { try { sessionStorage.setItem(VEIL_KEY, name); } catch { /* a nicety */ } setVeilNow?.({ name, phase: "in" }); }
+function intoStartup(name: string) {
+  beginSwitch(name);
+  try { localStorage.removeItem("switchyard.view"); } catch { /* a convenience */ }   // each startup opens on its Home
+  setTimeout(() => location.reload(), 340);
+}
+function SwitchVeil() {
+  const [v, setV] = useState<Veil | null>(() => { try { const n = sessionStorage.getItem(VEIL_KEY); return n !== null ? { name: n, phase: "hold" } : null; } catch { return null; } });
+  setVeilNow = setV;
+  useEffect(() => (window as unknown as { switchyard?: { onCompany?(cb: (m: { company?: string }) => void): () => void } }).switchyard?.onCompany?.((m) => intoStartup(m?.company || "your startup")) ?? undefined, []);
+  useEffect(() => {
+    if (v?.phase !== "hold") return;
+    try { sessionStorage.removeItem(VEIL_KEY); } catch { /* a nicety */ }
+    const t1 = setTimeout(() => setV((x) => (x ? { ...x, phase: "out" } : x)), 650);
+    const t2 = setTimeout(() => setV(null), 1200);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [v?.phase]);
+  if (!v) return null;
+  return <div className={`sy-veil ${v.phase}`} aria-live="polite">
+    <div className="sy-veil-in"><span className="sy-veil-tile">{(v.name.trim()[0] ?? "S").toUpperCase()}</span><b>{v.name}</b><i /></div>
+  </div>;
+}
+
+export default function App() { return <><AppBody /><SwitchVeil /></>; }
+function AppBody() {
   const { snapshot, loading, error, reload, setup } = useSwitchyard();
   const route = useRoute(); const task = useOpenTask();
   const [palette, setPalette] = useState(false);
@@ -127,8 +162,12 @@ function View({ route }: { route: Route }) {
     case "harness": return <Harness />;
     case "account": return <Account />;
     case "connections": return <Suspense fallback={null}><Connections /></Suspense>;
+    case "agents": return <Suspense fallback={null}><YourAgents /></Suspense>;
+    case "messaging": return <Suspense fallback={null}><Messaging /></Suspense>;
     case "computer": return <Suspense fallback={null}><Computer route={route} /></Suspense>;
     case "models": return <Suspense fallback={null}><Models /></Suspense>;
+    case "memory": return <Suspense fallback={null}><Memory /></Suspense>;
+    case "hire": return <Suspense fallback={null}><Hire /></Suspense>;
     case "atlas": return <Suspense fallback={<div className="view"><div className="empty">Opening Atlas…</div></div>}><Atlas /></Suspense>;
   }
 }
@@ -140,12 +179,16 @@ const SPACES: { route: Route; label: string; icon: string }[] = [
   { route: { name: "review" }, label: "Review Room", icon: "review" },
   { route: { name: "townhall" }, label: "Town Hall", icon: "townhall" },
   { route: { name: "hub" }, label: "Coordination Hub", icon: "hub" },
+  { route: { name: "hire" }, label: "Hire for a job", icon: "agent" },
+  { route: { name: "memory" }, label: "Company memory", icon: "spark" },
   { route: { name: "map" }, label: "Company map", icon: "map" },
   { route: { name: "atlas" }, label: "Atlas", icon: "atlas" },
   { route: { name: "library" }, label: "Library", icon: "library" },
   { route: { name: "harness" }, label: "Harness", icon: "harness" },
   { route: { name: "computer" }, label: "Computer", icon: "computer" },
   { route: { name: "connections" }, label: "Connections", icon: "plug" },
+  { route: { name: "messaging" }, label: "Messaging", icon: "message" },
+  { route: { name: "agents" }, label: "Your agents", icon: "agent" },
   { route: { name: "models" }, label: "Models", icon: "chip" },
 ];
 const go = (r: Route) => (e: { preventDefault(): void }) => { e.preventDefault(); navigate(r); };
@@ -155,7 +198,7 @@ function Side({ route, folded, onFold, onSearch }: { route: Route; folded: boole
   const s = useSnapshot();
   const waiting = useWaiting().length;
   const c = openCounts(s);
-  const counts: Partial<Record<Route["name"], number>> = { ceo: ceoItems(s).count, review: s.deliverables.filter(isPendingReview).length, harness: waiting };
+  const counts: Partial<Record<Route["name"], number>> = { ceo: ceoItems(s).count, review: s.deliverables.filter(isPendingReview).length, harness: waiting, memory: (s.lessons ?? []).filter((l) => l.status === "active" && l.needsRewrite).length };
   const deptId = route.name === "dept" ? route.id : route.name === "agent" ? s.roster.agents.find((a) => a.id === route.id)?.department : null;
   const [shut, setShut] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem("switchyard.groups") || "{}"); } catch { return {}; } });
   const toggle = (g: string) => setShut((x) => { const n = { ...x, [g]: !x[g] }; try { localStorage.setItem("switchyard.groups", JSON.stringify(n)); } catch { /* a convenience */ } return n; });
@@ -163,6 +206,7 @@ function Side({ route, folded, onFold, onSearch }: { route: Route; folded: boole
   return <aside className="side" aria-hidden={folded}>
     <div className="side-top"><button className="icon ghost" onClick={onFold} title={`Hide the sidebar (${MOD}B)`}><Icon name="sidebar" size={15} /></button></div>
     <button className="side-brand" onClick={() => navigate({ name: "home" })} title="Home"><img className="mark" src={logoMark} alt="" /><b>Switchyard</b></button>
+    <Startups company={s.roster.company} />
     <div className="side-acts">
       <button className="side-row" onClick={newChat} title="Start a new conversation with your assistant; the current one is kept on disk"><Icon name="plus" size={15} /><span>New chat</span></button>
       <button className="side-row" onClick={onSearch} title="Jump to an agent, department or task"><Icon name="search" size={15} /><span>Search</span><kbd>{MOD}K</kbd></button>
@@ -188,6 +232,48 @@ function Side({ route, folded, onFold, onSearch }: { route: Route; folded: boole
       <button className="side-acct" data-on={route.name === "account" || undefined} onClick={() => navigate({ name: "account" })} title="Your account: wallet, sign-in and email"><Icon name="user" size={15} /></button>
     </div>
   </aside>;
+}
+
+// ------------------------------------------------------------------ startups: one app, many companies
+/** The startup this window runs, and the others on this computer. With only one it offers to create another; once there
+ *  are two or more it switches between them (each startup is its own folder; switching reopens the app on it). */
+function Startups({ company }: { company: string }) {
+  const [list, setList] = useState<{ path: string; company: string; current: boolean }[]>([]);
+  const [open, setOpen] = useState(false); const [making, setMaking] = useState(false); const [name, setName] = useState(""); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const load = () => { if (hasComputer()) void archive.companies().then(setList, () => {}); };
+  useEffect(load, [company]);
+  useEffect(() => { if (!open) return; const off = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) { setOpen(false); setMaking(false); setErr(null); } }; addEventListener("mousedown", off); return () => removeEventListener("mousedown", off); }, [open]);
+  if (!hasComputer()) return null;
+  const others = list.filter((x) => !x.current);
+  const many = others.length > 0;
+  const tile = (n: string) => (n.trim()[0] ?? "S").toUpperCase();
+  const create = async (e: { preventDefault(): void }) => {
+    e.preventDefault(); if (!name.trim()) return; setBusy(true); setErr(null);
+    setOpen(false); beginSwitch(name.trim());
+    try { await archive.create(name.trim()); } catch (x) { setVeilNow?.(null); setOpen(true); setErr((x as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "")); setBusy(false); }
+  };
+  const switchTo = async (p: string, name: string) => { setErr(null); setBusy(true); setOpen(false); beginSwitch(name); try { const ok = await archive.open(p); if (!ok) { setBusy(false); setVeilNow?.(null); } } catch (x) { setVeilNow?.(null); setOpen(true); setErr((x as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "")); setBusy(false); } };
+  return <div className="side-co" ref={ref}>
+    <button onClick={() => { setOpen((x) => !x); load(); if (!many) setMaking(true); }} title={many ? "Switch to another startup" : "Create another startup"} data-sy-id="side.startups">
+      <span className="co-tile">{tile(company || "S")}</span><span className="co-name">{company || "Your startup"}</span>
+      <span className="co-act">{many ? "Switch" : "+ New startup"}</span>
+    </button>
+    {open && <div className="side-co-menu" role="menu">
+      {many && <><div className="co-h">Your startups</div>
+        {list.map((x) => <button key={x.path} className="co-item" data-on={x.current || undefined} disabled={x.current || busy} onClick={() => void switchTo(x.path, x.company)} title={x.path}>
+          <span className="co-tile">{tile(x.company)}</span><span className="ellipsis">{x.company}{list.filter((y) => y.company === x.company).length > 1 && <em className="co-where"> · {x.path.split(/[\\/]/).filter(Boolean).slice(-1)[0]}</em>}</span>{x.current && <small>open</small>}
+        </button>)}
+        <hr /></>}
+      {!making ? <button className="co-item" onClick={() => setMaking(true)}><span className="co-tile">+</span><span>Create another startup</span></button>
+        : <form onSubmit={(e) => void create(e)}>
+          <div className="co-note">A new startup gets its own folder, team, record and agents. {company || "This one"} stays exactly as it is, one click away here.</div>
+          <input autoFocus placeholder="The new startup's name" value={name} onChange={(e) => setName(e.target.value)} />
+          <div className="row"><button type="button" className="ghost small" onClick={() => { setMaking(false); if (!many) setOpen(false); }}>Cancel</button><button type="submit" className="primary small" disabled={!name.trim() || busy}>{busy ? "Opening…" : "Create and open"}</button></div>
+        </form>}
+      {err && <div className="co-err">{err}</div>}
+    </div>}
+  </div>;
 }
 
 // ------------------------------------------------------------------ the yard, behind every page

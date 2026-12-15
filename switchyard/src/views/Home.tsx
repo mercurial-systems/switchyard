@@ -9,7 +9,9 @@ import { ceoItems, openCounts, presenceOf, taskById } from "../lib/select";
 import { useSnapshot } from "../lib/store";
 import { useModels } from "../lib/models";
 import type { Snapshot } from "../lib/types";
-import { FIRST_STARTERS, Message, STARTERS, bridge, clean, stripActions, tTitle, type Plan, type View } from "./ceo-assistant";
+import { FIRST_STARTERS, Message, STARTERS, bridge, clean, stripActions, tTitle, type Chat, type Plan, type View } from "./ceo-assistant";
+import { ChatTitle, ChatsSheet, when } from "./HomeChats";
+import { OutsideSheet, OutsideStrip, useOutside } from "./HomeOutside";
 import { SevPill, bySeverityThenAge, deptName, plural } from "./ceo-kit";
 import logoMark from "../assets/brand/switchyard-mark.png";
 
@@ -23,7 +25,26 @@ export default function Home() {
   const [text, setText] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [panel, setPanel] = useState(() => { try { return localStorage.getItem("switchyard.home.panel") !== "shut"; } catch { return true; } });
-  const end = useRef<HTMLDivElement>(null); const box = useRef<HTMLTextAreaElement>(null);
+  const end = useRef<HTMLDivElement>(null); const box = useRef<HTMLTextAreaElement>(null); const scroller = useRef<HTMLDivElement>(null);
+  // the conversations: the list follows the host (rev), the sheet opens under the clock, a search result opens at its message
+  const [chats, setChats] = useState<Chat[]>([]); const [sheet, setSheet] = useState(false); const [focus, setFocus] = useState<string | null>(null);
+  // the founder's own agent sessions on this computer, read against the open tasks
+  const outside = useOutside(); const [osheet, setOsheet] = useState(false);
+  const loadChats = () => void bridge?.assistantChats?.("list").then(setChats, () => {});
+  useEffect(loadChats, [v?.rev, v?.chat?.id, v?.busy]);
+  const openChat = async (id: string, messageId?: string) => {
+    setSheet(false); setErr(null);
+    try { if (id !== v?.chat?.id) await bridge?.assistantChats?.("open", { id }); setFocus(messageId ?? null); if (!messageId) box.current?.focus(); } catch (e) { setErr(clean(e)); }
+  };
+  const newChat = () => { setSheet(false); setFocus(null); void bridge?.assistantReset().then(() => box.current?.focus(), (x) => setErr(clean(x))); };
+  useEffect(() => {
+    if (!focus) return;
+    const el = scroller.current?.querySelector(`[data-mid="${focus}"]`); if (!el) return;
+    el.scrollIntoView({ block: "center" }); el.classList.add("found");
+    const t = setTimeout(() => { el.classList.remove("found"); setFocus(null); }, 1800);
+    return () => { clearTimeout(t); el.classList.remove("found"); };
+  }, [focus, v?.chat?.id, v?.messages.length]);
+  useEffect(() => { const k = (e: globalThis.KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "h") { e.preventDefault(); setSheet((x) => !x); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
 
   useEffect(() => {
     if (!bridge) return;
@@ -31,14 +52,16 @@ export default function Home() {
     return bridge.onAssistant(setV);
   }, []);
   useEffect(() => { if (bridge) void bridge.assistantPlan().then(setPlan).catch(() => {}); }, [s]);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [v?.messages.length, v?.partial, v?.busy]);
+  useEffect(() => { if (!focus) end.current?.scrollIntoView({ block: "end" }); }, [v?.messages.length, v?.partial, v?.busy, v?.chat?.id]);
   // the composer grows with its text, up to ten lines
   useLayoutEffect(() => { const el = box.current; if (!el) return; el.style.height = "0px"; el.style.height = `${Math.min(el.scrollHeight, 240)}px`; }, [text]);
   const togglePanel = () => setPanel((p) => { try { localStorage.setItem("switchyard.home.panel", p ? "shut" : "open"); } catch { /* a convenience */ } return !p; });
 
   const msgs = v?.messages ?? []; const busy = Boolean(v?.busy); const fresh = !msgs.length && !busy;
+  const away = v?.elsewhere ?? null;   // one answer at a time: it is still being written in another chat
+  const recent = chats.filter((c) => !c.current).slice(0, 3);
   const send = async (t = text) => {
-    const msg = t.trim(); if (!msg || !bridge || busy) return;
+    const msg = t.trim(); if (!msg || !bridge || busy || away) return;
     setErr(null);
     try { await bridge.assistantSend(msg); setText(""); } catch (e) { setErr(clean(e)); }
   };
@@ -54,18 +77,25 @@ export default function Home() {
       <span className="meta" title="The assistant reads the whole record and proposes moves; it changes nothing until you apply a card">Proposes, you apply</span>
       {s.settings.autonomyPaused && <span className="meta stop" title="Everything is stopped: the assistant still answers, and nothing it proposes starts a run until you press Resume"><Dot s="nogo" />Stopped</span>}
       <span className="grow" />
-      {msgs.length > 0 && !busy && <button className="ghost small" onClick={(e) => { e.stopPropagation(); void bridge?.assistantReset().catch((x) => setErr(clean(x))); }} title="Start a new conversation; this one is kept on disk">New chat</button>}
+      {msgs.length > 0 && <button className="ghost small" onClick={(e) => { e.stopPropagation(); newChat(); }} title="Start a new chat. This one stays in your chats.">New chat</button>}
       {busy
         ? <button className="send stop" onClick={(e) => { e.stopPropagation(); void bridge?.assistantStop(); }} title="Stop the answer"><Icon name="stop" size={11} /></button>
-        : <button className="send" disabled={!text.trim() || !bridge} onClick={(e) => { e.stopPropagation(); void send(); }} title="Send (↩) · new line (⇧↩)"><Icon name="send" size={15} /></button>}
+        : <button className="send" disabled={!text.trim() || !bridge || Boolean(away)} onClick={(e) => { e.stopPropagation(); void send(); }} title="Send (↩) · new line (⇧↩)"><Icon name="send" size={15} /></button>}
     </div>
   </div>;
+  const elsewhere = away && <div className="chat-away"><span className="dots"><i /><i /><i /></span><span>Still answering in “{away.title}”. One answer at a time.</span><button className="ghost small" onClick={() => void openChat(away.id)}>Open it</button></div>;
   const waitingOnYou = c.ceo ? <a href="#" onClick={(e) => { e.preventDefault(); navigate({ name: "ceo" }); }}>{plural(c.ceo, "thing")} waiting on you</a> : "nothing waiting on you";
 
   return <div className={`home ${panel ? "with-panel" : ""} ${fresh ? "fresh" : ""}`}>
     <section className="chat">
-      <button className="icon ghost chat-panel-toggle" onClick={togglePanel} title={panel ? "Hide the side panel" : "Show the side panel"}><Icon name="panel" size={15} /></button>
-      <div className="chat-scroll">
+      <div className="chat-tools">
+        {outside && <button className={`lamp ${osheet ? "on" : ""}`} onClick={() => { setSheet(false); setOsheet((x) => !x); }} title="Outside work: what you did in Claude Code, Codex, Cursor or Gemini, against your tasks"><Icon name="refresh" size={15} />{outside.waiting > 0 ? <i className="lamp-n">{outside.waiting}</i> : outside.running ? <i className="lamp-live" /> : null}</button>}
+        <button className={`lamp ${sheet ? "on" : ""}`} onClick={() => { setOsheet(false); setSheet((x) => !x); }} title="Your chats: search, open, pin, rename (⇧⌘H)"><Icon name="clock" size={15} />{chats.some((c) => c.live && !c.current) && <i className="lamp-live" />}</button>
+        <button className={`lamp ${panel ? "on" : ""}`} onClick={togglePanel} title={panel ? "Hide the side panel" : "Show the side panel"}><Icon name="panel" size={15} /></button>
+      </div>
+      {sheet && <ChatsSheet chats={chats} onOpen={(id, mid) => void openChat(id, mid)} onNew={newChat} onClose={() => setSheet(false)} onChanged={loadChats} />}
+      {osheet && outside && <OutsideSheet v={outside} onClose={() => setOsheet(false)} />}
+      <div className="chat-scroll" ref={scroller}>
         <div className="chat-col">
           {fresh ? <>
             <div className="hello">
@@ -73,10 +103,18 @@ export default function Home() {
               <p>{c.working ? `${plural(c.working, "agent")} working` : "Nobody is working"}, {plural(c.tasks, "open task")}, {waitingOnYou}.</p>
             </div>
             {composer}
+            {elsewhere}
             {err && <div className="small c-nogo chat-err">{err}</div>}
+            <OutsideStrip v={outside} open={() => { setSheet(false); setOsheet(true); }} />
+            {recent.length > 0 && <div className="recent">
+              <span>Pick up</span>
+              {recent.map((c) => <button key={c.id} className="recent-chip" onClick={() => void openChat(c.id)} title={c.preview}>{c.live && <span className="dots"><i /><i /><i /></span>}<b>{c.title}</b><i>{when(c.updatedAt)}</i></button>)}
+              <button className="recent-all" onClick={() => setSheet(true)}>All {chats.length} chats<Icon name="chevron" size={11} /></button>
+            </div>}
             <FirstDay s={s} ask={(q) => void send(q)} canAsk={Boolean(bridge)} />
             <div className="starters" data-art-end>{(s.tasks.length ? STARTERS : FIRST_STARTERS).map((q) => <button key={q} className="starter" onClick={() => void send(q)} disabled={!bridge}><span>{q}</span><Icon name="chevron" size={12} /></button>)}</div>
           </> : <>
+            {v?.chat && <ChatTitle chat={v.chat} onChanged={loadChats} />}
             {msgs.map((m) => <Message key={m.id} m={m} />)}
             {busy && <div className="asst-msg them live">
               <div className="asst-meta"><img className="asst-mark" src={logoMark} alt="" /><span>Assistant</span><span className="muted">{v?.activity ?? "thinking"}</span><span className="dots"><i /><i /><i /></span></div>
@@ -86,7 +124,7 @@ export default function Home() {
           </>}
         </div>
       </div>
-      {!fresh && <div className="chat-dock"><div className="chat-col">{composer}{err && <div className="small c-nogo chat-err">{err}</div>}</div></div>}
+      {!fresh && <div className="chat-dock"><div className="chat-col">{elsewhere}{composer}{err && <div className="small c-nogo chat-err">{err}</div>}</div></div>}
     </section>
     {panel && <SidePanel s={s} plan={plan} />}
   </div>;

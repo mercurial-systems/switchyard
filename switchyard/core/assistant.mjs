@@ -8,9 +8,9 @@
  * read-only (files under the Switchyard folder and the read commands of the switchyard CLI), on either Claude
  * subscription (core/modelPolicy.mjs). It works while STOP is on: it is the founder's own tool, not a department agent.
  *
- * State (not on the event log; the founder's private conversation): <state>/assistant/chat.jsonl and session.json.
+ * State (not on the event log; the founder's private conversations): <state>/assistant, one file a conversation.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { ceoBrief } from './brief.mjs';
@@ -18,46 +18,162 @@ import { planWork, planText } from './plan.mjs';
 import { org } from './rules.mjs';
 import { inboxRanked } from './store.mjs';
 import { CODING_MODEL, claudeAccounts, cliModelName } from './modelPolicy.mjs';
+import { outsideBrief } from './outside.mjs';
 
 export const ASSISTANT_MODEL = cliModelName(CODING_MODEL);   // planning for the whole company: the best allowed model
 const OPEN = new Set(['todo', 'in_progress', 'changes_requested', 'blocked', 'in_review']);
 const clip = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 
 // ---------------------------------------------------------------- where it lives
-export function assistantPaths({ home, stateDir }) {
-  const dir = join(stateDir, 'assistant');
-  return { dir, chat: join(dir, 'chat.jsonl'), session: join(dir, 'session.json'), cwd: join(home, 'ceo', 'assistant') };
+// Many conversations, each its own file and its own Claude session, in <state>/assistant:
+//   chat.jsonl + session.json                the first one ("main")
+//   chat-<id>.jsonl + session-<id>.json      every other one (the id is the moment it was started)
+//   current.json   { id, threads }           the one open in the window; and the one each outside source writes to
+//                                            (a messaging app, the founder's own agent), so a phone never lands in
+//                                            the middle of what is on screen
+//   chats.json     { [id]: { title, pinned, source } }   what the founder named or pinned
+//   trash/                                   removed conversations, kept
+const CHAT_ID = /^[A-Za-z0-9][\w.-]{0,63}$/;
+const jsonOr = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')) ?? d; } catch { return d; } };
+const putJson = (f, o) => { writeFileSync(f + '.tmp', JSON.stringify(o, null, 1)); renameSync(f + '.tmp', f); };
+const dirOf = ({ stateDir }) => join(stateDir, 'assistant');
+const fileOf = (dir, id) => join(dir, id === 'main' ? 'chat.jsonl' : `chat-${id}.jsonl`);
+const sessionOf = (dir, id) => join(dir, id === 'main' ? 'session.json' : `session-${id}.json`);
+const pointer = (loc) => { const c = jsonOr(join(dirOf(loc), 'current.json'), {}); return { id: CHAT_ID.test(c.id ?? '') ? c.id : 'main', threads: c.threads && typeof c.threads === 'object' ? c.threads : {} }; };
+const setPointer = (loc, c) => { const dir = dirOf(loc); mkdirSync(dir, { recursive: true }); putJson(join(dir, 'current.json'), c); };
+const metaAll = (loc) => jsonOr(join(dirOf(loc), 'chats.json'), {});
+const setMeta = (loc, id, patch) => { const dir = dirOf(loc); mkdirSync(dir, { recursive: true }); const m = metaAll(loc); m[id] = { ...(m[id] ?? {}), ...patch }; for (const k of Object.keys(m[id])) if (m[id][k] == null || m[id][k] === false) delete m[id][k]; if (!Object.keys(m[id]).length) delete m[id]; putJson(join(dir, 'chats.json'), m); };
+const need = (id) => { if (!CHAT_ID.test(String(id ?? ''))) throw new Error('that conversation does not exist'); return id; };
+
+/** The conversation open in the window. */
+export const currentChat = (loc) => pointer(loc).id;
+/** chat: a conversation's id; left out, the one open in the window. */
+export function assistantPaths(loc, chat = null) {
+  const dir = dirOf(loc); const id = chat == null ? currentChat(loc) : need(chat);
+  return { dir, id, chat: fileOf(dir, id), session: sessionOf(dir, id), cwd: join(loc.home, 'ceo', 'assistant') };
 }
 /** A chat line's role: the founder's message, the assistant's reply, or a note from the app. A line that carries any
  * other role is read as the founder's. */
 export const CHAT_ROLES = ['founder', 'assistant', 'note'];
-export function readChat(loc) {
-  const p = assistantPaths(loc);
-  if (!existsSync(p.chat)) return [];
-  return readFileSync(p.chat, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean)
-    .map((m) => (CHAT_ROLES.includes(m.role) ? m : { ...m, role: 'founder' }));
+const parseChat = (f) => readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean)
+  .map((m) => (CHAT_ROLES.includes(m.role) ? m : { ...m, role: 'founder' }));
+export function readChat(loc, chat = null) {
+  const p = assistantPaths(loc, chat);
+  return existsSync(p.chat) ? parseChat(p.chat) : [];
 }
 /** Rewrites the chat file (applied results live on the message). */
-export function writeChat(loc, msgs) {
-  const p = assistantPaths(loc); mkdirSync(p.dir, { recursive: true });
+export function writeChat(loc, msgs, chat = null) {
+  const p = assistantPaths(loc, chat); mkdirSync(p.dir, { recursive: true });
   writeFileSync(p.chat + '.tmp', msgs.map((m) => JSON.stringify(m)).join('\n') + (msgs.length ? '\n' : ''));
   renameSync(p.chat + '.tmp', p.chat);
 }
-export function addChat(loc, msg) {
-  const p = assistantPaths(loc); mkdirSync(p.dir, { recursive: true });
+export function addChat(loc, msg, chat = null) {
+  const p = assistantPaths(loc, chat); mkdirSync(p.dir, { recursive: true });
   const m = { id: `M${Date.now().toString(36)}${randomUUID().slice(0, 4)}`, ts: new Date().toISOString(), ...msg };
   appendFileSync(p.chat, JSON.stringify(m) + '\n');
   return m;
 }
 /** Claude answered that this Mac is signed out (an expired or missing sign-in), not that the question failed. */
 export const signedOut = (error) => /authenticat|OAuth|auth login|not logged in|log ?in (has )?expired|reached its time limit/i.test(String(error ?? ''));
-export function readSession(loc) { try { return JSON.parse(readFileSync(assistantPaths(loc).session, 'utf8')); } catch { return null; } }
-export function writeSession(loc, s) { const p = assistantPaths(loc); mkdirSync(p.dir, { recursive: true }); writeFileSync(p.session, JSON.stringify(s, null, 1)); }
-/** A fresh conversation: the old one is kept beside it, renamed. */
-export function resetChat(loc) {
-  const p = assistantPaths(loc); const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  if (existsSync(p.chat)) renameSync(p.chat, join(p.dir, `chat-${stamp}.jsonl`));
-  if (existsSync(p.session)) renameSync(p.session, join(p.dir, `session-${stamp}.json`));
+export function readSession(loc, chat = null) { try { return JSON.parse(readFileSync(assistantPaths(loc, chat).session, 'utf8')); } catch { return null; } }
+export function writeSession(loc, s, chat = null) { const p = assistantPaths(loc, chat); mkdirSync(p.dir, { recursive: true }); writeFileSync(p.session, JSON.stringify(s, null, 1)); }
+
+// ---------------------------------------------------------------- many conversations
+const stampOf = (id) => { const m = /^(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)-(\d{3})Z/.exec(id); return m ? `${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z` : null; };
+const flat = (s) => String(s ?? '').replace(/```[\s\S]*?(```|$)/g, ' ').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim();
+const seen = new Map();   // file -> { key: mtime+size, sum }: a list of hundreds of conversations re-reads only what changed
+function summary(dir, id) {
+  const f = fileOf(dir, id); let st; try { st = statSync(f); } catch { return null; }
+  const key = `${st.mtimeMs}:${st.size}`; const hit = seen.get(f); if (hit?.key === key) return hit.sum;
+  const msgs = parseChat(f); const talk = msgs.filter((m) => m.role === 'founder' || m.role === 'assistant');
+  const first = talk.find((m) => m.role === 'founder'); const last = talk.at(-1); const lastA = [...talk].reverse().find((m) => m.role === 'assistant');
+  const sum = {
+    id, count: talk.length, first: first ? clip(flat(first.text), 64) : null, preview: last ? clip(flat(last.text), 150) : '', lastRole: last?.role ?? null,
+    createdAt: msgs[0]?.ts ?? stampOf(id) ?? new Date(st.birthtimeMs || st.mtimeMs).toISOString(), updatedAt: msgs.at(-1)?.ts ?? new Date(st.mtimeMs).toISOString(),
+    via: first?.via ?? null, waiting: lastA?.actions?.length ? lastA.actions.filter((_a, i) => !lastA.applied?.[i]).length : 0,
+  };
+  seen.set(f, { key, sum });
+  return sum;
+}
+const idsIn = (dir) => { let names = []; try { names = readdirSync(dir); } catch { /* none yet */ } return names.map((n) => (n === 'chat.jsonl' ? 'main' : /^chat-(.+)\.jsonl$/.exec(n)?.[1])).filter((id) => id && CHAT_ID.test(id)); };
+const shape = (sum, meta, cur) => ({ ...sum, title: meta?.title || sum.first || 'New chat', named: Boolean(meta?.title), pinned: Boolean(meta?.pinned), source: meta?.source ?? sum.via ?? null, current: sum.id === cur });
+/** Every conversation that has something in it, the newest first, the pinned ones on top. */
+export function listChats(loc) {
+  const dir = dirOf(loc); const meta = metaAll(loc); const cur = currentChat(loc);
+  return idsIn(dir).map((id) => summary(dir, id)).filter((s) => s && s.count > 0).map((s) => shape(s, meta[s.id], cur))
+    .sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (a.updatedAt < b.updatedAt ? 1 : -1));
+}
+/** One conversation as the list shows it; an empty one too. */
+export function chatInfo(loc, chat = null) {
+  const dir = dirOf(loc); const id = chat ?? currentChat(loc);
+  const sum = summary(dir, id) ?? { id, count: 0, first: null, preview: '', lastRole: null, createdAt: null, updatedAt: null, via: null, waiting: 0 };
+  return shape(sum, metaAll(loc)[id], currentChat(loc));
+}
+/**
+ * A fresh conversation, opened in the window; nothing is renamed or lost. thread: for an outside source instead (a
+ * messaging app, an agent): its next messages go to a fresh conversation and the window stays where it is.
+ * An empty conversation is reused, so pressing New chat twice leaves no blank ones. -> the id.
+ */
+const freshId = (dir, c) => {
+  const base = new Date().toISOString().replace(/[:.]/g, '-'); let id = base;
+  for (let n = 2; existsSync(fileOf(dir, id)) || Object.values(c.threads).includes(id) || c.id === id; n++) id = `${base}-${n}`;
+  return id;
+};
+export function newChat(loc, { thread = null, source = null } = {}) {
+  const dir = dirOf(loc); const c = pointer(loc);
+  const now = thread ? c.threads[thread] : c.id;
+  if (now && !existsSync(fileOf(dir, now))) return now;
+  const id = freshId(dir, c);
+  if (thread) { c.threads = { ...c.threads, [thread]: id }; if (source) setMeta(loc, id, { source }); } else c.id = id;
+  setPointer(loc, c);
+  return id;
+}
+/** The old name for it: Start a new conversation; the one before stays in the list. */
+export const resetChat = (loc) => newChat(loc);
+/** Opens a conversation in the window. */
+export function openChat(loc, id) {
+  const dir = dirOf(loc); if (!existsSync(fileOf(dir, need(id)))) throw new Error('that conversation does not exist');
+  const c = pointer(loc); c.id = id; setPointer(loc, c); return id;
+}
+/** The conversation an outside source writes to (made on its first message). */
+export function threadChat(loc, thread, { source = null } = {}) {
+  const id = pointer(loc).threads[thread];
+  return id && CHAT_ID.test(id) ? id : newChat(loc, { thread, source });
+}
+export function renameChat(loc, id, title) { if (!existsSync(fileOf(dirOf(loc), need(id)))) throw new Error('that conversation does not exist'); setMeta(loc, id, { title: clip(title, 80) || null }); return chatInfo(loc, id); }
+export function pinChat(loc, id, on) { if (!existsSync(fileOf(dirOf(loc), need(id)))) throw new Error('that conversation does not exist'); setMeta(loc, id, { pinned: Boolean(on) }); return chatInfo(loc, id); }
+/** Takes a conversation off the list. Its files move to trash/ beside the others; nothing is erased. */
+export function removeChat(loc, id) {
+  const dir = dirOf(loc); const f = fileOf(dir, need(id)); if (!existsSync(f)) throw new Error('that conversation does not exist');
+  const bin = join(dir, 'trash'); mkdirSync(bin, { recursive: true }); const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  renameSync(f, join(bin, `chat-${id}.removed-${stamp}.jsonl`)); seen.delete(f);
+  const s = sessionOf(dir, id); if (existsSync(s)) renameSync(s, join(bin, `session-${id}.removed-${stamp}.json`));
+  const meta = metaAll(loc); if (meta[id]) { delete meta[id]; putJson(join(dir, 'chats.json'), meta); }
+  const c = pointer(loc); for (const [k, v] of Object.entries(c.threads)) if (v === id) delete c.threads[k];
+  if (c.id === id) c.id = freshId(dir, c);
+  setPointer(loc, c);
+  return true;
+}
+/**
+ * Every conversation that says all of the words: [{ ...chat, hits: [{ messageId, role, ts, snippet }] }], newest first.
+ * A word in the title alone counts (no hits then).
+ */
+export function searchChats(loc, query, { limit = 40, perChat = 3 } = {}) {
+  const words = String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8); if (!words.length) return [];
+  const dir = dirOf(loc); const out = [];
+  for (const chat of listChats(loc)) {
+    const hits = [];
+    for (const m of parseChat(fileOf(dir, chat.id))) {
+      if (m.role !== 'founder' && m.role !== 'assistant') continue;
+      const text = flat(m.text); const low = text.toLowerCase();
+      if (!words.every((w) => low.includes(w))) continue;
+      if (hits.length < perChat) { const at = Math.max(0, low.indexOf(words[0]) - 50); hits.push({ messageId: m.id, role: m.role, ts: m.ts, snippet: `${at ? '…' : ''}${text.slice(at, at + 170)}${at + 170 < text.length ? '…' : ''}` }); }
+    }
+    const inTitle = words.every((w) => chat.title.toLowerCase().includes(w));
+    if (hits.length || inTitle) out.push({ ...chat, hits });
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- what it knows
@@ -157,7 +273,8 @@ export function roleFor(roster, home) {
  * conversation. Returns { cmd, args, cwd, env, session } where session is the one to save once the turn succeeds.
  */
 export function buildTurn({ home, stateDir, snap, message, session = null, history = [], claudeBin, env: base = {}, accounts = claudeAccounts(), switchAccount = false, avoid = null, agentPath, secretDeny = [] }) {
-  const now = briefing(snap);
+  // what the founder did in their own coding agents is part of what is true now (core/outside.mjs)
+  const out = outsideBrief({ stateDir }); const now = briefing(snap) + (out ? `\n\n${out}` : '');
   const fresh = !session || switchAccount;
   const acct = fresh
     ? (switchAccount && (avoid || session) ? accounts.find((a) => a.id !== (avoid ?? session.accountId)) ?? accounts[0] : accounts[(history.length >> 1) % accounts.length] ?? accounts[0])

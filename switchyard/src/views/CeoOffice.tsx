@@ -84,14 +84,19 @@ function DecisionItem({ q }: { q: Decision }) {
   const decide = () => act(() => append("decision.made", { id: q.id, choice, rationale: why.trim() }));
   const recInOptions = q.recommendation != null && q.options.includes(q.recommendation);
   const t = taskById(s, q.refs?.taskId);
+  const from = q.ask?.agentId ?? q.requestedBy;   // an app request is the agent's ask, recorded by the Switchyard
   return <details className="vb-item">
-    <summary><span className="vb-sum"><SevPill sev={q.severity} /><span className="t">{q.title}</span><span className="m">{q.department ? deptName(s, q.department) : q.requestedBy === "system" ? "switchyard setup" : nameOf(s, q.requestedBy)} · <Time ts={q.createdAt} /></span></span></summary>
+    <summary><span className="vb-sum"><SevPill sev={q.severity} /><span className="t">{q.title}</span><span className="m">{q.ask ? nameOf(s, from) : q.department ? deptName(s, q.department) : q.requestedBy === "system" ? "switchyard setup" : nameOf(s, q.requestedBy)} · <Time ts={q.createdAt} /></span></span></summary>
     <div className="vb-body">
       <KV plain rows={[
-        ["From", <From id={q.requestedBy} dept={q.department} />],
+        ["From", <From id={from} dept={q.ask?.department ?? q.department} />],
         ["Source", <Sources text={q.source} />],
         ...(t ? [["Task", <span><TaskLink id={t.id} full /> <TaskPill status={t.status} /></span>] as [string, ReactNode]] : []),
         ...(q.escalations ? [["Escalated", <div className="col gap-s">{escalationNotes(s, q)}</div>] as [string, ReactNode]] : []),
+        // Work an agent found on its round (core/rounds.mjs): a yes makes it the proposer's task by itself.
+        ...(q.proposal ? [["If yes", <span>a {q.proposal.priority} task for {nameOf(s, q.proposal.ownerId)}: {q.proposal.outcome}</span>] as [string, ReactNode],
+          ["Done when", <div className="col gap-s">{q.proposal.doneCriteria.map((d, i) => <span key={i}>{d}</span>)}</div>] as [string, ReactNode]] : []),
+        ...(q.ask ? [["If allowed", <span>{deptName(s, q.ask.department)} can {q.ask.changes ? "make changes with" : "use"} this app. Change it any time in Connections.</span>] as [string, ReactNode]] : []),
       ]} />
       <div className="col gap-s"><span className="label">Context</span><div className="vb-text">{q.context}</div></div>
       <div className="col gap-s">

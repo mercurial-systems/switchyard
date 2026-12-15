@@ -33,7 +33,7 @@ exports.applyPending = (userData) => {
   return moved;
 };
 
-exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDir, appInfo, cliOf, vault, running = () => false }) => {
+exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDir, appInfo, cliOf, vault, running = () => false, switchTo = null, known = null }) => {
   const handle = (ch, fn) => ipcMain.handle(ch, (_e, arg) => fn(arg));
   let modp = null;
   const A = () => (modp ??= import(pathToFileURL(path.join(coreDir, "archive.mjs")).href));
@@ -139,7 +139,8 @@ exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDi
     fs.mkdirSync(path.dirname(homeFile), { recursive: true });
     fs.writeFileSync(homeFile, JSON.stringify({ home, recent, changedAt: new Date().toISOString() }, null, 1) + "\n", { mode: 0o600 });
   };
-  const relaunchSoon = () => setTimeout(() => { app.relaunch(); app.quit(); }, 2500);
+  // In place when the app can (main.cjs switchTo: no restart); a restart only where it cannot.
+  const relaunchSoon = (dir = null) => { if (switchTo && dir) { setTimeout(() => void switchTo(dir).catch((e) => console.error("switch", e.message)), 300); return; } setTimeout(() => { app.relaunch(); app.quit(); }, 2500); };
 
   handle("switchyard:archive:restore", async (o) => {
     if (!canWrite) throw new Error("this window cannot restore a company (a smoke run on the real folder)");
@@ -208,7 +209,7 @@ exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDi
       if (had && t.id !== "replace") notes.push(`${currentCompany() || "The company that was open"} is untouched in ${pretty(HOME)}: File > Open Company… switches back to it.`);
       const relaunch = !SMOKE && (had || !pinned || fs.existsSync(path.join(userData, "harness.restore")));
       send("switchyard:changed");
-      if (relaunch) relaunchSoon();
+      if (relaunch) relaunchSoon((t.id === "beside" || t.id === "origin") && !fs.existsSync(path.join(userData, "harness.restore")) ? t.path : null);
       return { ...r, target: t, notes, relaunch, pretty: pretty(t.path), safety: safety ? safety.pretty : null, aside: aside ? pretty(aside) : null };
     } finally { busy = false; }
   });
@@ -221,15 +222,34 @@ exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDi
     dir = path.resolve(dir);
     if (!hasCompany(dir)) { await dialog.showMessageBox(w, { type: "info", message: "That folder holds no Switchyard company", detail: "Choose the folder that has the company's org, departments and state folders in it." }); return false; }
     if (dir === path.resolve(HOME)) return false;
+    if (switchTo) { writeChoice(dir); await switchTo(dir); return true; }   // the startup leaving keeps working unless it is stopped
     if (running()) { await dialog.showMessageBox(w, { type: "info", message: "Agents are working right now", detail: "Stop everything first, then switch companies." }); return false; }
     writeChoice(dir); app.relaunch(); app.quit(); return true;
   }
   handle("switchyard:archive:companies", async () => {
     let j = {}; try { j = JSON.parse(fs.readFileSync(homeFile, "utf8")) ?? {}; } catch { /* none yet */ }
     const name = (p) => { try { return String(JSON.parse(fs.readFileSync(path.join(p, "org", "roster.json"), "utf8")).company || ""); } catch { return ""; } };
-    return [HOME, ...(Array.isArray(j.recent) ? j.recent : [])].filter((p, i, xs) => typeof p === "string" && xs.indexOf(p) === i && hasCompany(p)).map((p) => ({ path: p, pretty: pretty(p), company: name(p), current: path.resolve(p) === path.resolve(HOME) }));
+    let found = []; try { const base = path.join(docs(), "Switchyard"); found = fs.readdirSync(base).map((n) => path.join(base, n)); } catch { /* none yet */ }
+    if (known) found = [...known(), ...found];
+    const back = (() => { try { return JSON.parse(fs.readFileSync(path.join(HOME, ".switchyard-new.json"), "utf8")).from; } catch { return null; } })();
+    return [HOME, ...(Array.isArray(j.recent) ? j.recent : []), ...(back ? [back] : []), ...found].map((p) => (typeof p === "string" ? path.resolve(p) : p)).filter((p, i, xs) => typeof p === "string" && xs.indexOf(p) === i && (hasCompany(p) || p === path.resolve(HOME)))
+      .map((p) => ({ path: p, pretty: pretty(p), company: name(p) || (p === path.resolve(HOME) ? "New startup" : path.basename(p)), current: p === path.resolve(HOME) }));
   });
   handle("switchyard:archive:open", async (dir) => openCompany(typeof dir === "string" && path.isAbsolute(dir) ? dir : null));
+  // New startup: an empty folder of its own under Documents/Switchyard; the app switches to it and its first-run setup
+  // builds the company there. The current company is untouched and stays one click away (companies, open).
+  handle("switchyard:archive:create", async (o) => {
+    const name = String(o?.name ?? "").trim().slice(0, 80);
+    if (!name) throw new Error("name the new startup");
+    if (process.env.SWITCHYARD_HOME || !switchTo) throw new Error("this window was started on one named folder and stays on it");
+    if (SMOKE) throw new Error("smoke runs don't create companies");
+    const dir = besidePath(name);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, ".switchyard-new.json"), JSON.stringify({ name, createdAt: new Date().toISOString(), from: HOME }) + "\n");
+    writeChoice(dir, { pendingName: name });
+    await switchTo(dir);   // in place: the setup screens open in this window, and the startup leaving keeps working
+    return { path: dir, pretty: pretty(dir) };
+  });
 
   // The switchyard CLI asks the open app for an export, so the app's own files travel too. The founder only.
   async function command({ who, op, args = [] }) {
@@ -258,5 +278,7 @@ exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDi
     } catch (e) { await dialog.showMessageBox(w, { type: "error", message: "The export did not finish", detail: e.message }); }
   }
 
-  return { command, doExport, menuExport, openCompany };
+  /** The next launch opens this startup (main.cjs switchTo). */
+  const remember = () => { if (!SMOKE) { try { writeChoice(path.resolve(HOME)); } catch (e) { console.error("remember", e.message); } } };
+  return { command, doExport, menuExport, openCompany, remember };
 };

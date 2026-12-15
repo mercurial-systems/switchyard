@@ -26,7 +26,7 @@ const inside = (root, p) => { const rel = path.relative(root, p); return rel ===
  * extra() gives the founder's own model sources as engine config ({ extraToml, extraEnv }, electron/models.cjs).
  * core: main's loader (resolves { store, runtime, harness }); send(channel, payload) pushes to the Switchyard windows.
  */
-function create({ core, LOC, HOME, SMOKE, SMOKE_WRITES, send, extra = null }) {
+function create({ core, LOC, HOME, homes = () => [HOME], SMOKE, SMOKE_WRITES, send, extra = null }) {
   const userData = app.getPath("userData");
   const home = path.resolve(process.env.SWITCHYARD_HARNESS_HOME || path.join(userData, "harness"));
   const settingsFile = path.join(userData, "harness.json");
@@ -40,6 +40,9 @@ function create({ core, LOC, HOME, SMOKE, SMOKE_WRITES, send, extra = null }) {
   const setState = (s) => { state = { ...s, since: s.since ?? Date.now() }; console.log(`harness: ${state.state}${state.error ? ` (${state.error})` : ""}`); send("switchyard:harness:state", status()); if (state.state !== "ready") hide(); };
   const status = () => ({ ...state, home, engine: bins.engine, codex: bins.codex, settingsFile, workbench: fs.existsSync(path.join(DIST, "index.html")) ? DIST : null });
 
+  // Agents may not write any startup's record, roster, app or CLI (every startup this app runs shares the one engine).
+  const protects = (harness) => [...new Set(homes().flatMap((h) => harness.protectedPathsFor({ home: h, stateDir: LOC.stateDir })))];
+  let protectedAtBoot = [];
   // ---------------------------------------------------------------- engine
   async function boot() {
     const { harness, store } = await core();
@@ -47,7 +50,7 @@ function create({ core, LOC, HOME, SMOKE, SMOKE_WRITES, send, extra = null }) {
     if (!bins.engine) { setState({ state: "missing", error: `no Verity Harness engine: set SWITCHYARD_HARNESS_BIN or "engine" in ${settingsFile}` }); return; }
     // Agents may not write the record, the roster, the app or its CLI from a shell (core names the folders; the machine
     // config adds the shared code root).
-    const protectedPaths = harness.protectedPathsFor({ home: HOME, stateDir: LOC.stateDir });
+    const protectedPaths = protects(harness); protectedAtBoot = protectedPaths;
     // The ceiling is always workspace_write: autonomous runs are sandboxed workspace_write with network and read grants
     // carried in their switchyard binding, so nothing the Switchyard starts needs full_access, and a higher ceiling would let a
     // shell start an unsandboxed engine session. 
@@ -230,7 +233,7 @@ function create({ core, LOC, HOME, SMOKE, SMOKE_WRITES, send, extra = null }) {
     ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(verity-harness:\/\/app\/|data:|blob:|devtools:)/.test(d.url) }));
   });
 
-  return { boot, reboot, engineConfig, status, providers, startRun, planPause, shutdown, view: () => view?.v ?? null };
+  return { boot, reboot, engineConfig, status, providers, startRun, planPause, shutdown, protects: () => protectedAtBoot, view: () => view?.v ?? null };
 }
 
 module.exports = { create, SCHEME, ORIGIN };

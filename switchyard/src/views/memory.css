@@ -1,0 +1,106 @@
+/* Company memory (Memory.tsx) and Hire for a job (Hire.tsx). Builds on the settings-page styles in settings.css. */
+.mem-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--hair-2); border-radius: 14px; background: #070707; overflow: hidden; }
+.mem-stats > div { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border-left: 1px solid var(--hair); }
+.mem-stats > div:first-child { border-left: 0; }
+.mem-stats b { font: 400 34px/1 var(--serif); letter-spacing: -.02em; color: var(--fg); font-variant-numeric: tabular-nums; }
+.mem-stats span { font-size: 12.5px; color: var(--fg-2); }
+
+.mem-add { border: 1px solid var(--hair-2); border-radius: 14px; background: #070707; padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 10px; }
+.mem-add textarea, .mem-edit { width: 100%; resize: vertical; background: transparent; border: 0; outline: none; color: var(--fg); font: 400 15px/1.5 var(--sans); padding: 4px 6px; }
+.mem-edit { border: 1px solid var(--hair-3); border-radius: 9px; padding: 8px 10px; background: var(--ink-1); }
+.mem-add-row { display: flex; align-items: center; gap: 10px; }
+.mem-add-row select, .hire-f select { background: var(--ink-1); border: 1px solid var(--hair-3); border-radius: 9px; color: var(--fg); font-size: 13px; padding: 7px 10px; }
+.mem-hint { margin-left: auto; font: 400 11.5px var(--mono); color: var(--fg-3); }
+
+.mem-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: -10px; }
+.mem-tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--hair-2); background: transparent; color: var(--fg-2); font-size: 13px; cursor: pointer; }
+.mem-tabs button:hover { color: var(--fg); border-color: var(--hair-3); }
+.mem-tabs button.on { background: var(--cream); border-color: var(--cream); color: #121212; }
+.mem-tabs i { font-style: normal; font: 400 11px var(--mono); opacity: .7; }
+
+.mem-row { align-items: start; }
+.mem-row .sp-ico { margin-top: 2px; color: var(--fg-1); }
+.mem-text { font-weight: 400 !important; font-size: 15px !important; line-height: 1.5; text-wrap: pretty; }
+.mem-meta { display: flex !important; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 4px; }
+.mem-meta a { color: var(--fg-1); text-decoration: underline; text-decoration-color: var(--hair-4); text-underline-offset: 3px; }
+.mem-meta a:hover { color: var(--fg); }
+.mem-rep { color: var(--caution); }
+.mem-flag { font: 400 11px var(--mono); color: var(--hold); border: 1px solid rgba(166, 152, 238, .35); border-radius: 99px; padding: 1px 7px; }
+.mem-when { color: var(--fg-3); }
+.mem-row .sp-acts { opacity: .5; transition: opacity var(--fast) var(--ease); }
+.mem-row:hover .sp-acts { opacity: 1; }
+
+.mem-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 46px 24px; border: 1px dashed var(--hair-3); border-radius: 14px; text-align: center; color: var(--fg-2); }
+.mem-empty b { font-weight: 500; color: var(--fg); font-size: 15px; }
+.mem-empty span { max-width: 52ch; font-size: 13.5px; line-height: 1.5; }
+.mem-foot { font-size: 12.5px; line-height: 1.55; color: var(--fg-3); max-width: 78ch; }
+.mem-foot b { font-weight: 500; color: var(--fg-2); }
+
+/* Hire */
+.hire-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; }
+.hire-card { position: relative; white-space: normal; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px 16px 15px; border-radius: 14px; border: 1px solid var(--hair-2); background: #070707; color: var(--fg); text-align: left; cursor: pointer; transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease), transform var(--fast) var(--ease); }
+.hire-card:hover { border-color: var(--hair-4); background: #0c0c0c; transform: translateY(-1px); }
+.hire-card.on { border-color: var(--cream); box-shadow: 0 0 0 1px var(--cream) inset; }
+.hire-card b { font-weight: 500; font-size: 14.5px; margin-top: 6px; }
+.hire-card i { white-space: normal; overflow-wrap: anywhere; font-style: normal; font-size: 12.5px; line-height: 1.45; color: var(--fg-2); }
+.hire-card em { font-style: normal; font: 400 11px var(--mono); color: var(--fg-3); margin-top: auto; padding-top: 4px; }
+.hire-face { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 16px; background: radial-gradient(circle at 50% 35%, #1b1b1b, #0a0a0a 70%); border: 1px solid var(--hair); }
+.hire-face.big { width: 96px; height: 96px; border-radius: 22px; }
+.hire-plus { color: var(--fg-2); }
+.hire-card.own { border-style: dashed; border-color: var(--hair-3); background: transparent; }
+.hire-card.own:hover { border-color: var(--hair-4); background: rgba(255, 255, 255, .02); }
+.hire-card.own .hire-plus { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 14px; border: 1px dashed var(--hair-3); }
+
+.hire-edit { display: flex; flex-direction: column; gap: 16px; padding: 22px; border: 1px solid var(--hair-3); border-radius: 18px; background: linear-gradient(#0b0b0b, #070707); scroll-margin-top: 20px; }
+.hire-edit-h { display: flex; align-items: center; gap: 16px; }
+.hire-edit-h b { display: block; font: 400 26px/1.15 var(--serif); letter-spacing: -.01em; color: var(--fg); }
+.hire-edit-h i { display: block; margin-top: 4px; font-style: normal; font-size: 13px; color: var(--fg-2); }
+.hire-f { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.hire-f > span { font-size: 12px; color: var(--fg-2); letter-spacing: .01em; }
+.hire-f > span em { font-style: normal; color: var(--fg-3); margin-left: 6px; }
+.hire-f input, .hire-f textarea { background: var(--ink-1); border: 1px solid var(--hair-3); border-radius: 10px; color: var(--fg); font: 400 14px/1.5 var(--sans); padding: 9px 11px; resize: vertical; }
+.hire-f input:focus, .hire-f textarea:focus, .hire-f select:focus { outline: none; border-color: var(--hair-4); }
+.hire-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.hire-three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.hire-what { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; background: #050505; border: 1px solid var(--hair); }
+.hire-what > div { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--fg-1); }
+.hire-what svg { flex: none; margin-top: 2px; color: var(--fg-2); }
+.hire-go { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 760px) { .hire-two, .hire-three, .mem-stats { grid-template-columns: 1fr; } }
+
+/* the memory review (core/memoryReview.mjs) */
+.mem-review { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 14px 16px; border: 1px solid var(--hair-2); border-radius: 14px; background: linear-gradient(180deg, rgba(166, 152, 238, .06), transparent 70%), #070707; }
+.mem-review-ico { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px; border: 1px solid rgba(166, 152, 238, .3); color: var(--hold); }
+.mem-review-t { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.mem-review-t b { font-size: 13.5px; font-weight: 500; color: var(--fg); }
+.mem-review-t > span { font-size: 12.5px; line-height: 1.5; color: var(--fg-2); }
+.mem-review-t i { font-style: normal; color: var(--fg-3); }
+.mem-sources { margin-top: 10px; border: 1px solid var(--hair); border-radius: 12px; overflow: hidden; }
+.mem-sources-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 16px; cursor: pointer; font-size: 12.5px; color: var(--fg); }
+.mem-sources-head:hover { background: rgba(255, 255, 255, .02); }
+.mem-sources-head i { flex: 1; min-width: 0; font-style: normal; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mem-chev { display: inline-flex; color: var(--fg-3); transform: rotate(90deg); transition: transform .15s; }
+.mem-chev.up { transform: rotate(-90deg); }
+.mem-sources-body { display: flex; flex-direction: column; gap: 16px; padding: 4px 16px 16px; border-top: 1px solid var(--hair); }
+.mem-check { display: flex; gap: 10px; align-items: flex-start; padding-top: 12px; cursor: pointer; }
+.mem-check span, .mem-feeds { display: flex; flex-direction: column; gap: 3px; }
+.mem-check b, .mem-feeds > b { font-size: 13px; font-weight: 500; color: var(--fg); }
+.mem-check i, .mem-feeds > i { font-style: normal; font-size: 12px; color: var(--fg-3); line-height: 1.5; }
+.mem-feed { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--hair); font-size: 12.5px; }
+.mem-feed code { flex: 1; min-width: 0; font: 400 11.5px var(--mono); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mem-feed-add { display: grid; grid-template-columns: 1fr 1fr 1fr 1.6fr auto; gap: 8px; margin-top: 8px; }
+.mem-feed-add select, .mem-feed-add input { min-width: 0; background: #0b0b0b; border: 1px solid var(--hair-2); border-radius: 8px; color: var(--fg); padding: 7px 9px; font: inherit; font-size: 12.5px; }
+.mem-src { color: var(--fg-3); max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mem-flag.off { color: var(--fg-3); border-color: var(--hair-2); }
+@media (max-width: 1100px) { .mem-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .mem-feed-add { grid-template-columns: 1fr 1fr; } }
+.mem-none { margin-top: 6px; font-size: 12px; color: var(--fg-3); }
+
+/* What the last Review now did */
+.mem-result { display: flex; align-items: center; gap: 12px; margin: -6px 0 18px; padding: 12px 16px; border: 1px solid rgba(160, 130, 255, .28); background: rgba(140, 110, 255, .07); border-radius: 12px; font-size: 13.5px; color: var(--text-2, #bbb); }
+.mem-result b { color: var(--text, #fff); font-weight: 600; white-space: nowrap; }
+.mem-result span { flex: 1; min-width: 0; }
+.mem-result.busy { border-color: rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .03); }
+.mem-x { background: none; border: 0; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; opacity: .6; padding: 0 2px; }
+.mem-x:hover { opacity: 1; }
+.mem-spin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid rgba(160, 130, 255, .25); border-top-color: rgba(180, 150, 255, .95); animation: mem-spin .8s linear infinite; }
+@keyframes mem-spin { to { transform: rotate(360deg); } }

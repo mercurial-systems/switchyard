@@ -10,9 +10,11 @@ import { org } from './rules.mjs';
 import { CODE_ROOT, WORK_ROOT, branchOf, cacheDir } from './workdir.mjs';
 import { BRIEF_TOKENS, budgetBatch, forwardBrief } from './handoff.mjs';
 import { knownLine } from './known.mjs';
+import { LESSON_OUT, lessonsBlock } from './lessons.mjs';
+import { roundLines } from './rounds.mjs';
 
 /** The real implementations; tests pass their own through `deps`. */
-export const DEPS = { forwardBrief, budgetBatch, knownLine };
+export const DEPS = { forwardBrief, budgetBatch, knownLine, lessonsBlock };
 const REPO_HOME = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => { try { return readFileSync(p, 'utf8'); } catch { return null; } };
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -47,6 +49,16 @@ export function missionOf(home, agent, max = 300) {
   return p ? cut(p, max) : '';
 }
 
+/** The agent's first-month goals from ROLE.md's "First month goals" section (hire for a job, core/jobs.mjs), joined in at most `max` chars. */
+export function goalsOf(home, agent, max = 320) {
+  const s = read(join(home, agent.dir, 'ROLE.md')); if (!s) return '';
+  const lines = s.split('\n'); const h = lines.findIndex((l) => /^#{2,3}\s+first[- ]month goals\b/i.test(l.trim()));
+  if (h < 0) return '';
+  const out = [];
+  for (let i = h + 1; i < lines.length && !/^#/.test(lines[i].trim()); i++) { const m = /^\s*[-*]\s+(.*)$/.exec(lines[i]); if (m) out.push(oneLine(m[1])); }
+  return out.length ? cut(out.join('; '), max) : '';
+}
+
 /** Who the agent is, in about 150 tokens: name, title, id, department, level, manager, reports, folders, write scope, mission. */
 export function roleCard({ home, agent, roster, autonomous = false }) {
   const o = org(roster);
@@ -54,12 +66,14 @@ export function roleCard({ home, agent, roster, autonomous = false }) {
   const reports = o.reportsOf(agent.id);
   const few = reports.slice(0, 3).map((a) => a.name).join(', ');
   const mission = missionOf(home, agent);
+  const goals = goalsOf(home, agent);
   return [
     `You are ${agent.name}, ${agent.title} at ${roster.company || 'the company'}. Switchyard id: @${agent.id}.`,
     `Department: ${dept?.name ?? agent.department} (${agent.department}), ${agent.level}; you report to ${o.who(agent.reportsTo)}. Direct reports: ${reports.length ? `${reports.length} (${few}${reports.length > 3 ? ', …' : ''})` : 'none'}.`,
     `Role folder (your cwd): ${join(home, agent.dir)}. Department workspace: ${join(home, 'departments', agent.department, 'workspace')}.`,
     `Write scope: ${autonomous ? `autonomous; company code only in your task's shared repo folders under ${WORK_ROOT}, on its branch.` : 'read-only on company code; write only in your role folder and department workspace.'} \`switchyard\` is your record of work.`,
     ...(mission ? [`Mission: ${mission}`] : []),
+    ...(goals ? [`First-month goals: ${goals}`] : []),
   ].join('\n');
 }
 
@@ -223,7 +237,7 @@ function harnessLines(harness, autonomous) {
  * { writable, workspace } for an engine session; review = the deliverable a review run judges. snap enables the [Known]
  * line (new session) and the changes (resumed); stateDir is where over-budget text is saved.
  */
-export function workPrompt({ home, stateDir, agent, task, grants = [], note = '', appNote = '', harness = null, review = null, autonomous = false, snap = null, resumed = false, sessionId = null, runId = null, deps = DEPS }) {
+export function workPrompt({ home, stateDir, agent, task, grants = [], note = '', appNote = '', harness = null, review = null, autonomous = false, snap = null, resumed = false, sessionId = null, runId = null, round = null, deps = DEPS }) {
   stateDir ??= join(home, 'state');
   const scopes = grants.map((g) => (typeof g === 'string' ? g : g.scope));
   const app = appContext({ stateDir, text: appNote, deps });
@@ -233,6 +247,15 @@ export function workPrompt({ home, stateDir, agent, task, grants = [], note = ''
     ...(app ? [`From the Switchyard: ${app}`] : []),
   ];
   let lines;
+  let lessons = '';
+  try { lessons = snap && !review ? (deps.lessonsBlock ?? lessonsBlock)(snap, agent, task) : ''; } catch (e) { if (process.env.SWITCHYARD_DEBUG_PROMPTS === '1') console.error(`[prompts] lessons: ${e.message}`); }
+  // A round (core/rounds.mjs): the agent's regular look for work nobody assigned. Short, so it is sent whole even in a resumed session.
+  if (round && !task) {
+    lines = roundLines({ agent, round, readFirst: READ_FIRST, memoryOut: MEMORY_OUT, lessonOut: LESSON_OUT });
+    if (lessons) lines.push(lessons);
+    lines.push(...harnessLines(harness, autonomous));
+    return [...lines, ...tail].join('\n');
+  }
   if (resumed) {
     const last = task && snap ? lastRunOn(snap, agent.id, task.id, { sessionId, before: runId }) : null;
     // An item the app note already carries (a rework verdict, a decision) is not repeated.
@@ -245,6 +268,7 @@ export function workPrompt({ home, stateDir, agent, task, grants = [], note = ''
         ...(autonomous ? [`Autonomous, as before: ${(task.repos ?? []).length ? `${task.repos.join(', ')} on ${branchOf(task.id)}` : 'no repo named yet'}; only the four review categories wait on the founder.`] : []),
         'Clear whatever is in your way yourself. Finish with `switchyard deliver` (or a review request for payments, personal info, private keys, authority & upgrades); then update memory/CONTEXT.md and memory/WORKLOG.md.',
       ] : ['Continue: run `switchyard inbox` and work the most urgent item; settle each with deliver, review, decide or escalate.'];
+    if (lessons && task && lessons.includes('raw correction on this task')) lines.push(lessons);
     if (harness && !harness.writable) lines.push('This run is read-only: put anything worth keeping in your last switchyard update.');
     return [...lines, ...tail].join('\n');
   }
@@ -273,6 +297,8 @@ export function workPrompt({ home, stateDir, agent, task, grants = [], note = ''
   ];
   if (known) lines.push(known);
   if (!review) lines.push(...OWNER_LINES);
+  if (lessons) lines.push(lessons);
+  if (!review) lines.push(LESSON_OUT);
   lines.push(...harnessLines(harness, autonomous));
   if (autonomous && task && !review) lines.push(...autonomousLines(task));
   return [...lines, ...tail].join('\n');

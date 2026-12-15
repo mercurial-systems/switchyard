@@ -511,7 +511,7 @@ export function createWorkspace(home, rawPlan, { cli = null } = {}) {
 export const ORG_LIMITS = { departments: 24, managers: 6, reports: 8, agents: 400 };
 export const libraryDepartment = (key) => (LIB[key] ? withNames({ departments: [fromLib(key)], more: [] }).departments[0] : null);
 export const libraryKeys = () => Object.keys(LIB);
-const readRoster = (home) => JSON.parse(readFileSyncOrg(join(home, 'org', 'roster.json'), 'utf8'));
+export const readRoster = (home) => JSON.parse(readFileSyncOrg(join(home, 'org', 'roster.json'), 'utf8'));
 function saveRoster(home, roster) {
   const p = join(home, 'org', 'roster.json');
   writeFileSync(`${p}.tmp`, JSON.stringify(roster, null, 1) + '\n'); renameSync(`${p}.tmp`, p);

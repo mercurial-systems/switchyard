@@ -104,7 +104,8 @@ const KEYS = { enter: ["Enter", "Enter", 13, "\r"], return: ["Enter", "Enter", 1
 const COLORS = ["#5b8cff", "#e0679c", "#35b38a", "#d98a2b", "#8f6be8", "#2aa7c9", "#d4574e", "#6e9a2e"];
 const colorFor = (id) => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
 
-function create({ SMOKE, send, win, home, canWrite, handle, userData, nameOf = async (id) => id }) {
+function create({ SMOKE, send, win, home: homeOf, canWrite, handle, userData, nameOf = async (id) => id }) {
+  const H = () => (typeof homeOf === "function" ? homeOf() : homeOf);   // the startup on screen
   const tabs = new Map();          // tab id -> { id, owner, name, view, at, lastOp, cdp }
   const active = new Map();        // owner -> tab id (the tab that owner's commands act on)
   const chains = new Map();        // owner -> promise: one command at a time per owner
@@ -120,7 +121,7 @@ function create({ SMOKE, send, win, home, canWrite, handle, userData, nameOf = a
   const saveCfg = () => { if (SMOKE) return; try { fs.mkdirSync(userData, { recursive: true }); fs.writeFileSync(cfgFile, JSON.stringify(cfg)); } catch { /* kept for this run */ } };
   const mayLocal = (owner) => owner === "founder" || cfg.localNetwork;
   const ownerOfWc = (id) => [...tabs.values()].find((x) => !x.view.webContents.isDestroyed() && x.view.webContents.id === id)?.owner ?? null;
-  const dlDir = (owner) => (owner === "founder" || owner === "assistant" ? path.join(home, "drive", "browser", "downloads") : path.join(home, "drive", "desks", owner, "downloads"));
+  const dlDir = (owner) => (owner === "founder" || owner === "assistant" ? path.join(H(), "drive", "browser", "downloads") : path.join(H(), "drive", "desks", owner, "downloads"));
   const safeName = (n) => { const b = path.basename(String(n || "download")).replace(/[\u0000-\u001f<>:"|?*\\/]+/g, "_").replace(/^\.+/, "").slice(0, 140) || "download"; return b; };
   const freeFile = (dir, name) => { let p = path.join(dir, name); if (!fs.existsSync(p)) return p; const e = path.extname(name), b = name.slice(0, name.length - e.length); for (let i = 2; i < 500; i++) { p = path.join(dir, `${b} (${i})${e}`); if (!fs.existsSync(p)) return p; } return path.join(dir, `${Date.now()}-${name}`); };
 
@@ -138,7 +139,7 @@ function create({ SMOKE, send, win, home, canWrite, handle, userData, nameOf = a
       if (!canWrite || (!cfg.downloads && who !== "founder")) { e.preventDefault(); log.push({ ts: new Date().toISOString(), who, name: who, op: "download refused", url: item.getURL() }); push(); return; }
       const dir = dlDir(who); fs.mkdirSync(dir, { recursive: true });
       const file = freeFile(dir, safeName(item.getFilename())); item.setSavePath(file);
-      const d = { id: `D${++seq}`, owner: who, name: path.basename(file), file, rel: path.relative(path.join(home, "drive"), file).split(path.sep).join("/"), bytes: 0, total: item.getTotalBytes(), state: "downloading", at: Date.now(), url: clip(item.getURL(), 300) };
+      const d = { id: `D${++seq}`, owner: who, name: path.basename(file), file, rel: path.relative(path.join(H(), "drive"), file).split(path.sep).join("/"), bytes: 0, total: item.getTotalBytes(), state: "downloading", at: Date.now(), url: clip(item.getURL(), 300) };
       downloads.push(d); if (downloads.length > 200) downloads.splice(0, downloads.length - 200);
       item.on("updated", () => { d.bytes = item.getReceivedBytes(); d.total = item.getTotalBytes(); push(); });
       item.once("done", (_e, st) => {
@@ -256,8 +257,8 @@ function create({ SMOKE, send, win, home, canWrite, handle, userData, nameOf = a
     await cdp(t, "Input.dispatchKeyEvent", { type: base.text ? "keyDown" : "rawKeyDown", modifiers: mods, ...base });
     await cdp(t, "Input.dispatchKeyEvent", { type: "keyUp", modifiers: mods, key: base.key, code: base.code, windowsVirtualKeyCode: base.windowsVirtualKeyCode });
   }
-  const inDrive = (p) => { let real; try { real = fs.realpathSync(p); } catch { return null; } const root = fs.realpathSync(path.join(home, "drive")); return real.startsWith(root + path.sep) && fs.statSync(real).isFile() ? real : null; };
-  const saveDir = () => { if (!canWrite) throw new Error("this window cannot save files"); const dir = path.join(home, "drive", "browser"); fs.mkdirSync(dir, { recursive: true }); return dir; };
+  const inDrive = (p) => { let real; try { real = fs.realpathSync(p); } catch { return null; } const root = fs.realpathSync(path.join(H(), "drive")); return real.startsWith(root + path.sep) && fs.statSync(real).isFile() ? real : null; };
+  const saveDir = () => { if (!canWrite) throw new Error("this window cannot save files"); const dir = path.join(H(), "drive", "browser"); fs.mkdirSync(dir, { recursive: true }); return dir; };
   const stampNow = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 
   const OPS = {
@@ -334,7 +335,7 @@ function create({ SMOKE, send, win, home, canWrite, handle, userData, nameOf = a
     async closetab(t, a) { const mine = tabsOf(t.owner); const x = a[0] ? mine[refOf(a[0]) - 1] : t; if (!x) throw new Error("no such tab: switchyard browser tabs"); closeTab(x.id); const left = tabsOf(t.owner).length; return left ? `Closed. ${left} tab${left === 1 ? "" : "s"} left: switchyard browser tabs` : "Closed your last tab."; },
     async upload(t, a) {
       const n = refOf(a[0]); const want = a.slice(1).join(" ").trim(); if (!want) throw new Error("use: switchyard browser upload <number> <file in your drive>");
-      const file = inDrive(path.isAbsolute(want) ? want : path.join(home, "drive", want)); if (!file) throw new Error("that file is not in the company drive (switchyard drive shows your folders). Only files from the drive are attached");
+      const file = inDrive(path.isAbsolute(want) ? want : path.join(H(), "drive", want)); if (!file) throw new Error("that file is not in the company drive (switchyard drive shows your folders). Only files from the drive are attached");
       const f = await js(t.view.webContents, FIELD(n, t.name, colorFor(t.owner))); if (f?.missing) throw gone();
       if (f.type !== "file") throw new Error("that number is not a file field: switchyard browser links file");
       const { root } = await cdp(t, "DOM.getDocument", { depth: 0 }); const { nodeId } = await cdp(t, "DOM.querySelector", { nodeId: root.nodeId, selector: `[data-sy-ref="${n}"]` });
