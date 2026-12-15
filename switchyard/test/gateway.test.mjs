@@ -299,7 +299,7 @@ test('the host: pair once, a stranger learns nothing, an order is done, a sugges
   const co2 = JSON.parse(readFileSync(join(s2.home, 'org', 'roster.json'), 'utf8')); co2.company = 'Second Co'; writeFileSync(join(s2.home, 'org', 'roster.json'), JSON.stringify(co2));
   t.say(7, 'switch second'); await until(() => /Now talking to Second Co/.test(t.last(7) ?? ''));
   assert.equal((await op('state')).channels[0].home, s2.home);
-  t.say(7, 'new'); await until(() => turns.some((x) => x[0] === 'reset' && x[1] === s2.home));
+  t.say(7, 'new'); await until(() => turns.some((x) => x[0] === 'reset' && x[1] === s2.home)); await until(() => /Fresh chat for Second Co/.test(t.last(7) ?? ''));
 
   // told when something needs them: nothing old on the first look, then the new decision
   await op('set', { id, home: s.home }); await host.tick(); const before = t.sent.length;
