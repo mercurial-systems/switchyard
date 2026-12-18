@@ -16,18 +16,24 @@ const load = () => (engine ??= import("../lib/cast3d").then((m) => m.create()));
 const flat = (c: Cast, f: Frame) => `data:image/svg+xml;utf8,${encodeURIComponent(svgFor(c, f))}`;
 /** A character's three still frames for the Workbench's /host/cast: 3D pictures (PNG), or the flat drawing without WebGL. */
 export async function castFrames(c: Cast): Promise<Record<Frame, string>> {
-  try { const e = await load(); return { open: e.still(c, "open"), blink: e.still(c, "blink"), talk: e.still(c, "talk") }; }
+  try {
+    const e = await load();
+    const [open, blink, talk] = await Promise.all([e.still(c, "open"), e.still(c, "blink"), e.still(c, "talk")]);
+    return { open, blink, talk };
+  }
   catch { return { open: svgFor(c, "open"), blink: svgFor(c, "blink"), talk: svgFor(c, "talk") }; }
 }
 
 export function Character({ c, mood = "idle", size = 28, title }: { c: Cast; mood?: Mood; size?: number; title?: string }) {
   const ref = useRef<HTMLCanvasElement>(null); const handle = useRef<Handle | null>(null); const now = useRef({ mood, size }); now.current = { mood, size };
   const [noGl, setNoGl] = useState(false);
+  // Parent views can reconstruct an equivalent character on each render.
+  // Keep its current blink, gaze and hover animation until the cast changes.
   useEffect(() => {
     let gone = false;
     load().then((e) => { if (!gone && ref.current) handle.current = e.mount(ref.current, c, now.current.mood, now.current.size); }, () => { if (!gone) setNoGl(true); });
     return () => { gone = true; handle.current?.dispose(); handle.current = null; };
-  }, [c]);
+  }, [c.form, c.color, c.eye, c.tall, c.lean, c.breathe, c.blink, c.sway, c.delay, c.dbl]);
   useEffect(() => { handle.current?.set(mood, size); }, [mood, size]);
   const small = size < 24;
   return <span className={`vc vc-${mood} vc-${c.tier}${small ? " vc-sm" : ""}`} title={title} role="img" aria-label={title} style={{ width: size, height: size }}

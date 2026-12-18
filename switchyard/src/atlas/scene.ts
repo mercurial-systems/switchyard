@@ -55,7 +55,7 @@ export class AtlasScene {
   private fitCam: Cam | null = null;
   private flight: { from: Cam; to: Cam; t0: number; ms: number; done: () => void } | null = null;
   private raf = 0; private camDirty = true; private paused = false;
-  private anchors: HTMLElement[] = [];
+  private anchors: { el: HTMLElement; kind: string; id: string }[] = [];
   private w = 1; private h = 1;
   private disposers: (() => void)[] = [];
   lod: Lod = "far";
@@ -84,6 +84,7 @@ export class AtlasScene {
     cancelAnimationFrame(this.raf); this.raf = 0;
     for (const d of this.disposers) d();
     this.clearBoard();
+    this.shadowTex.dispose(); this.spotTex.dispose();
     this.renderer.dispose(); this.renderer.domElement.remove();
   }
   private setPaused(p: boolean) { this.paused = p; if (!p) this.invalidate(); else { cancelAnimationFrame(this.raf); this.raf = 0; } }
@@ -106,11 +107,21 @@ export class AtlasScene {
   private kick() { if (!this.raf && !this.paused) this.raf = requestAnimationFrame(this.frame); }
 
   // ── board ──
+  // Materials do not dispose their shared textures. Keep one pair per scene,
+  // including across board updates, and release them on leaving Atlas.
+  private readonly shadowTex = softRect();
+  private readonly spotTex = softSpot();
   private clearBoard() {
-    this.root.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; if (Array.isArray(mat)) mat.forEach((x) => x.dispose()); else mat?.dispose?.(); });
+    this.root.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); const m = o as THREE.Mesh; m.geometry?.dispose?.(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; if (Array.isArray(mat)) mat.forEach((x) => x.dispose()); else mat?.dispose?.(); });
     this.root.clear(); this.chips.clear(); this.traces = []; this.vias = null; this.rings = [];
   }
+  private boardKey = "";
   setBoard(b: Board) {
+    // byId is a derived Map. The arrays include every layout, status and label
+    // input. Unrelated log updates must not destroy GPU buffers or active rings.
+    const key = JSON.stringify(b);
+    if (this.board && key === this.boardKey) return;
+    this.boardKey = key;
     const first = !this.board; this.clearBoard(); this.board = b;
     const W = b.width + 22, D = b.depth + 22;
     // the board: a matte slab with mounting holes
@@ -131,7 +142,7 @@ export class AtlasScene {
     // traces
     this.buildTraces(b);
     // chips
-    const shadowTex = softRect(), spotTex = softSpot();
+    const { shadowTex, spotTex } = this;
     const shadowM = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.85, depthWrite: false, color: 0x000000 });
     const pinsNS: THREE.Matrix4[] = [], pinsEW: THREE.Matrix4[] = [];
     for (const c of b.chips) {
@@ -371,19 +382,26 @@ export class AtlasScene {
   };
 
   // ── DOM anchors over the board ──
-  refreshAnchors() { this.anchors = [...this.overlay.querySelectorAll<HTMLElement>("[data-anchor]")]; this.layoutAnchors(); }
-  private project(x: number, y: number, z: number) { const p = new THREE.Vector3(x, y, z).project(this.camera); return { x: (p.x * 0.5 + 0.5) * this.w, y: (-p.y * 0.5 + 0.5) * this.h, ok: p.z < 1 && p.z > -1 }; }
+  refreshAnchors() {
+    this.anchors = [...this.overlay.querySelectorAll<HTMLElement>("[data-anchor]")].map((el) => {
+      const key = el.dataset.anchor ?? "", colon = key.indexOf(":");
+      return { el, kind: colon < 0 ? key : key.slice(0, colon), id: key.slice(colon + 1) };
+    });
+    this.layoutAnchors();
+  }
+  private readonly projected = new THREE.Vector3();
+  private project(x: number, y: number, z: number) { const p = this.projected.set(x, y, z).project(this.camera); return { x: (p.x * 0.5 + 0.5) * this.w, y: (-p.y * 0.5 + 0.5) * this.h, ok: p.z < 1 && p.z > -1 }; }
   private layoutAnchors() {
     const b = this.board; if (!b) return;
-    for (const el of this.anchors) {
-      const [kind, ...rest] = (el.dataset.anchor ?? "").split(":"); const id = rest.join(":");
+    for (const { el, kind, id } of this.anchors) {
       let box: { x: number; y: number; w: number; h: number } | null = null;
       if (kind === "chip" || kind === "callout") {
         const cm = this.chips.get(id); if (!cm) continue; const c = cm.chip, y = cm.h + 0.05;
-        const ps = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => this.project(c.x + (sx * c.w) / 2, y, c.z + (sz * c.d) / 2));
-        if (ps.some((p) => !p.ok)) { el.style.visibility = "hidden"; continue; }
-        const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
-        box = kind === "chip" ? { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) } : { x: Math.max(...xs) + 6, y: Math.min(...ys), w: 0, h: 0 };
+        const x0 = c.x - c.w / 2, x1 = c.x + c.w / 2, z0 = c.z - c.d / 2, z1 = c.z + c.d / 2;
+        const a = this.project(x0, y, z0), d = this.project(x1, y, z0), e = this.project(x0, y, z1), f = this.project(x1, y, z1);
+        if (!a.ok || !d.ok || !e.ok || !f.ok) { el.style.visibility = "hidden"; continue; }
+        const left = Math.min(a.x,d.x,e.x,f.x), right = Math.max(a.x,d.x,e.x,f.x), top = Math.min(a.y,d.y,e.y,f.y);
+        box = kind === "chip" ? { x: left, y: top, w: right - left, h: Math.max(a.y,d.y,e.y,f.y) - top } : { x: right + 6, y: top, w: 0, h: 0 };
       } else if (kind === "region") {
         const r = b.regions.find((x) => x.id === id); if (!r) continue; const p = this.project(r.x - r.w / 2 + 0.6, 0.05, r.z - r.d / 2);
         box = { x: p.x, y: p.y, w: 0, h: 0 };

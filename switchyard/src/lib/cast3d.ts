@@ -99,14 +99,16 @@ interface State { yaw: number; pitch: number; roll: number; bob: number; gx: num
 interface Rig { root: THREE.Group; turn: THREE.Group; body: THREE.Mesh; eyes: [THREE.Mesh, THREE.Mesh]; glints: [THREE.Mesh, THREE.Mesh]; mouth: THREE.Mesh; rx: number; ry: number }
 interface Inst { el: HTMLCanvasElement; ctx: CanvasRenderingContext2D; c: Character; mood: Mood; size: number; hidden: boolean; hoverAt: number; over: boolean; rig: Rig; st: State; rect: DOMRect | null; dirty: boolean }
 export interface Handle { set(mood: Mood, size: number): void; hover(on: boolean): void; dispose(): void }
-export interface Engine { mount(el: HTMLCanvasElement, c: Character, mood: Mood, size: number): Handle; still(c: Character, frame: Frame, px?: number): string }
+export interface Engine { mount(el: HTMLCanvasElement, c: Character, mood: Mood, size: number): Handle; still(c: Character, frame: Frame, px?: number): Promise<string> }
 
 const NEAR = 460;    // px: how close the pointer comes before a character turns to it
-const ATLAS = 1024;
+// A 512px sheet fits sixteen 64px portraits per pair of rows. Larger groups
+// flush in batches, with the same pixel density and antialiasing for every slot.
+const ATLAS = 512;
 
 export function create(): Engine {
   const gl = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
-  gl.setPixelRatio(1); gl.setSize(ATLAS, ATLAS, false); gl.setClearColor(0x000000, 0); gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.NoToneMapping;
+  gl.autoClear = false; gl.setPixelRatio(1); gl.setSize(ATLAS, ATLAS, false); gl.setClearColor(0x000000, 0); gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.NoToneMapping;
   const scene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(25, 1, 0.1, 20); cam.position.set(0, 0, 5.4); cam.lookAt(0, 0, 0);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x2a2622, 1.5));
@@ -161,7 +163,7 @@ export function create(): Engine {
   }
 
   // ---------------------------------------------------------------- one character's pose at a moment
-  let px = -1e5, py = -1e5, moved = 0;
+  let px = -1e5, py = -1e5, moved = -Infinity;
   function pose(i: Inst, t: number, dt: number, frozen = false) {
     const c = i.c, s = i.st, m = i.mood, R = i.rig; const T = t - c.delay * 3;
     let yaw = 0.2 * Math.sin((TAU * T) / c.sway) + 0.08 * Math.sin((TAU * T) / (c.sway * 0.37) + 1.3);
@@ -211,14 +213,15 @@ export function create(): Engine {
   }
 
   // ---------------------------------------------------------------- drawing: slots on one canvas, copied out
-  const live = new Set<Inst>(); let raf = 0, frame = 0, prev = 0;
+  const live = new Set<Inst>(); let raf = 0, frame = 0;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const io = new IntersectionObserver((es) => { for (const e of es) { const i = byEl.get(e.target as HTMLCanvasElement); if (i) { i.hidden = !e.isIntersecting; if (!i.hidden) { i.dirty = true; i.rect = null; wake(); } } } }, { rootMargin: "60px" });
   const byEl = new Map<HTMLCanvasElement, Inst>();
-  let slots: { i: Inst; x: number; y: number; s: number }[] = [], cx = 0, cy = 0, row = 0;
+  const slots: { i: Inst; x: number; y: number; s: number }[] = [];
+  let cx = 0, cy = 0, row = 0;
   function flush() {
     for (const { i, x, y, s } of slots) { i.ctx.clearRect(0, 0, s, s); i.ctx.drawImage(gl.domElement, x, ATLAS - y - s, s, s, 0, 0, s, s); }
-    slots = []; cx = cy = row = 0;
+    slots.length = 0; cx = cy = row = 0;
   }
   function begin() { gl.setScissorTest(false); gl.clear(); gl.setScissorTest(true); }
   function draw(i: Inst, s: number) {
@@ -230,26 +233,43 @@ export function create(): Engine {
   }
   function px2(size: number) { return Math.min(320, Math.max(24, Math.round(size * Math.min(2, devicePixelRatio || 1)))); }
   function tick(now: number) {
-    raf = 0; if (!live.size) return; raf = requestAnimationFrame(tick);
-    if (document.hidden) return;
-    const t = now / 1000; frame++; prev = t; let any = false;
+    raf = 0;
+    if (document.hidden || !live.size) return;
+    const t = now / 1000, frozen = reduced.matches;
+    frame++;
+    // Read geometry before changing canvas dimensions. Refresh moving targets in
+    // staggered groups and skip layout reads while the pointer is inactive.
+    let index = 0;
+    if (!frozen && t - moved < 3.2) {
+      for (const i of live) {
+        if (!i.hidden && (!i.rect || ((frame + index) & 15) === 0)) i.rect = i.el.getBoundingClientRect();
+        index++;
+      }
+    }
+    let any = false;
     for (const i of live) {
-      if (i.hidden) continue;
-      if (reduced.matches ? !i.dirty : (i.size < 56 && (frame & 1) && !i.dirty)) continue;   // small ones draw every other frame
-      const s = px2(i.size); if (i.el.width !== s) { i.el.width = i.el.height = s; }
-      if (!i.rect || ((frame + s) & 31) === 0) i.rect = i.el.getBoundingClientRect();
+      if (i.hidden || (frozen && !i.dirty)) continue;
+      const s = px2(i.size);
+      if (i.el.width !== s || i.el.height !== s) { i.el.width = i.el.height = s; i.rect = null; }
       const first = i.st.last === 0; const dt = clamp(t - (i.st.last || t), 0, 0.1); i.st.last = t;
-      pose(i, reduced.matches ? 0 : t, dt, reduced.matches || first);
+      pose(i, frozen ? 0 : t, dt, frozen || first);
       if (!any) { begin(); any = true; }
       draw(i, s); i.dirty = false;
     }
     if (any) flush();
+    if (any && !frozen) wake();
   }
-  function wake() { if (!raf && live.size) raf = requestAnimationFrame(tick); }
-  addEventListener("pointermove", (e) => { px = e.clientX; py = e.clientY; moved = performance.now() / 1000; }, { passive: true });
+  function wake() { if (!raf && live.size && !document.hidden) raf = requestAnimationFrame(tick); }
+  function invalidate() { for (const i of live) { i.rect = null; i.dirty = true; } wake(); }
+  reduced.addEventListener("change", invalidate);
+  document.addEventListener("visibilitychange", invalidate);
+  addEventListener("pointermove", (e) => {
+    const now = performance.now() / 1000;
+    if (now - moved >= 3.2) for (const i of live) i.rect = null;
+    px = e.clientX; py = e.clientY; moved = now;
+  }, { passive: true });
   addEventListener("scroll", () => { for (const i of live) i.rect = null; }, { passive: true, capture: true });
-  addEventListener("resize", () => { for (const i of live) { i.rect = null; i.dirty = true; } }, { passive: true });
-  void prev;
+  addEventListener("resize", invalidate, { passive: true });
 
   const fresh = (): State => ({ yaw: 0, pitch: 0, roll: 0, bob: 0, gx: 0, gy: 0, ol: 1, or: 1, big: 1, blinkAt: 0, second: false, last: 0 });
   return {
@@ -258,8 +278,8 @@ export function create(): Engine {
       const i: Inst = { el, ctx, c, mood, size, hidden: false, hoverAt: -10, over: false, rig: rig(c), st: fresh(), rect: null, dirty: true };
       live.add(i); byEl.set(el, i); io.observe(el); wake();
       return {
-        set(m, s) { i.mood = m; i.size = s; i.dirty = true; wake(); },
-        hover(on) { if (on && !i.over) i.hoverAt = performance.now() / 1000; i.over = on; i.dirty = true; },
+        set(m, s) { i.mood = m; i.size = s; i.rect = null; i.dirty = true; wake(); },
+        hover(on) { if (on && !i.over) i.hoverAt = performance.now() / 1000; i.over = on; i.dirty = true; wake(); },
         dispose() { live.delete(i); byEl.delete(el); io.unobserve(el); },
       };
     },
@@ -272,7 +292,17 @@ export function create(): Engine {
       if (frame2 === "talk") { i.rig.mouth.visible = true; i.rig.mouth.scale.set(0.07, 0.06, 1); }
       begin(); gl.setViewport(0, 0, size, size); gl.setScissor(0, 0, size, size); scene.add(i.rig.root); gl.render(scene, cam); scene.remove(i.rig.root);
       ctx.drawImage(gl.domElement, 0, ATLAS - size, size, size, 0, 0, size, size);
-      return el.toDataURL("image/png");
+      // Let Chromium schedule the PNG encoding instead of synchronously
+      // reading and compressing the GPU surface on the animation thread.
+      return new Promise<string>((resolve, reject) => {
+        el.toBlob((blob) => {
+          if (!blob) { reject(new Error("No cast image")); return; }
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(blob);
+        }, "image/png");
+      });
     },
   };
 }

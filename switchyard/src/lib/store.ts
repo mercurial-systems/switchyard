@@ -9,6 +9,9 @@ let state: State = { snapshot: null, loading: true, error: null, loadedAt: null,
 const subs = new Set<() => void>();
 const emit = (next: Partial<State>) => { state = { ...state, ...next }; subs.forEach((f) => f()); };
 
+// IPC returns a fresh JSON tree even for an unrelated event. Preserve the
+// roster identity so a new log line does not regenerate every Workbench PNG.
+let rosterKey: string | undefined;
 let inflight: Promise<void> | null = null; let again = false;
 /** Re-read the log now. Safe to call often. */
 export function reload(): Promise<void> {
@@ -16,7 +19,13 @@ export function reload(): Promise<void> {
   inflight = (async () => {
     do {
       again = false;
-      try { emit({ snapshot: await api.load(), error: null, loading: false, loadedAt: Date.now(), setup: false }); }
+      try {
+        const snapshot = await api.load();
+        const key = JSON.stringify(snapshot.roster);
+        if (state.snapshot && key === rosterKey) snapshot.roster = state.snapshot.roster;
+        rosterKey = key;
+        emit({ snapshot, error: null, loading: false, loadedAt: Date.now(), setup: false });
+      }
       catch (e) {
         // A folder with no company is not an error: it is a founder who has not set up yet.
         const fresh = !state.snapshot && Boolean((await api.info().catch(() => null))?.needsSetup);

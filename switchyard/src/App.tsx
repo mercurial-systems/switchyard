@@ -104,10 +104,9 @@ function AppBody() {
     let gone = false;
     void (async () => {
       const agents: Record<string, { name: string; title: string; frames: { open: string; blink: string; talk: string } }> = {};
-      for (const [n, a] of roster.agents.entries()) {
+      for (const a of roster.agents) {
         if (gone) return;
         agents[a.id] = { name: a.name, title: a.title, frames: await castFrames(characterFor(a)) };
-        if (n % 6 === 5) await new Promise((r) => setTimeout(r, 30));
       }
       if (!gone) api.harnessCast({ agents });
     })();
@@ -365,7 +364,12 @@ function Banners({ info, stopped }: { info: SwitchyardInfo | null; stopped: bool
 /** Spaces, departments, agents and tasks (newest first). ⌘K is the shell's own shortcut, so the palette's is off. While
  * open it leaves a [data-overlay] marker: the Workbench is a native view and HarnessFrame hides it under overlays. */
 function Palette({ s, open, onClose }: { s: Snapshot; open: boolean; onClose: () => void }) {
+  // Keep the palette mounted for its exit animation, but don't build and
+  // search every agent/task on each event while the palette is closed.
+  const source = open ? s : null;
   const items = useMemo<CommandItem[]>(() => {
+    if (!source) return [];
+    const s = source;
     const out: CommandItem[] = SPACES.map((x) => ({ id: `space:${x.label}`, label: x.label, group: "Spaces", onSelect: () => navigate(x.route) }));
     for (const d of s.roster.departments) out.push({ id: `dept:${d.id}`, label: d.name, group: "Departments", hint: d.group, keywords: [d.id, d.group], onSelect: () => navigate({ name: "dept", id: d.id }) });
     const dn = new Map(s.roster.departments.map((d) => [d.id, d.name]));
@@ -374,7 +378,7 @@ function Palette({ s, open, onClose }: { s: Snapshot; open: boolean; onClose: ()
     for (const t of [...s.tasks].reverse()) out.push({ id: `task:${t.id}`, label: t.title, group: "Tasks", keywords: [t.id, t.department, dn.get(t.department) ?? ""],
       badge: <span className="truncate text-xs text-muted-foreground">{t.id} · {dn.get(t.department) ?? t.department} · {t.status.replace("_", " ")}</span>, onSelect: () => openTask(t.id) });
     return out;
-  }, [s]);
+  }, [source]);
   return <>
     {open && <i data-overlay hidden />}
     <CommandPalette items={items} shortcut="" open={open} onOpenChange={(o) => { if (!o) onClose(); }} placeholder="Jump to an agent, department, space or task…" emptyMessage="No match." />
