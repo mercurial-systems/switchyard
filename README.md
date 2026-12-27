@@ -69,7 +69,7 @@ For longer projects, use the conversation timeline, import an earlier session or
 
 Draft a pitch deck, research investors, track applications and prepare a data room. **Ask team** brings a teammate's perspective into a fundraising conversation. [See how Raise uses company context and stores records](docs/raise-integration.md).
 
-### The harness
+### Switchyard Harness
 
 Switchyard's runtime schedules work, passes context between agents and records what happened.
 
