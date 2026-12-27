@@ -140,7 +140,7 @@ Workspace files default to `~/Switchyard Community`. The public build keeps its 
 
 ## Thanks
 
-Thank you to [Happy](https://github.com/slopus/happy) and its contributors for the work that informed the original Switchyard engine and session interface. The desktop app also builds on Electron, React, libSQL, xterm.js and the projects listed in [credits](switchyard/CREDITS.md). Provider names and logos belong to their respective owners.
+Switchyard builds on Electron, React, libSQL, xterm.js and the projects listed in [credits](switchyard/CREDITS.md). Provider names and logos belong to their respective owners.
 
 ## License
 
