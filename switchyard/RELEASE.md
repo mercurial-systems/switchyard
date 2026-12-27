@@ -1,4 +1,4 @@
-# Building Switchyard Community
+# Building Switchyard
 
 Run commands from the repository’s `switchyard/` directory with Node.js 24, npm and Git. Run `npm ci` first. Run `npm start` for the desktop or `npm run live` for renderer hot reload. Use `npm test` for the unit, type and fundraising checks. The Linux desktop check runs with `xvfb-run -a node scripts/setup-check.mjs` and uses a disposable home.
 

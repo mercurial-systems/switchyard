@@ -138,7 +138,7 @@ export default function Onboarding({ onDone }: { onDone: (code?: boolean) => Pro
     <div className="ob-scroll">
       {!exp && step === "hello" && <div className="ob-intro" key="hello">
         <div className="ob-cast" aria-hidden>{CAST.map((c, k) => <span key={k} style={{ animationDelay: `${420 + k * 90}ms` }}><Character c={c} mood={k === 4 ? "talking" : "idle"} size={k === 4 ? 78 : k % 2 ? 54 : 62} /></span>)}</div>
-        <h1>Switchyard Community</h1>
+        <h1>Switchyard</h1>
         <p className="ob-lede">Start coding with an agent on this computer, or set up a company. Your workspace stays local. No Switchyard account required.</p>
         {err && <div role="alert" className="ob-err">{err}</div>}
         <div className="ob-hello-acts">

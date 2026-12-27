@@ -46,7 +46,8 @@ const TEST = SMOKE || realOr(STATE) !== realOr(path.join(HOME, "state")) || real
 const SMOKE_WRITES = SMOKE && Boolean(process.env.SWITCHYARD_STATE_DIR) && realOr(STATE) !== realOr(path.join(HOME, "state"));
 const SMOKE_RUNS = SMOKE_WRITES && process.env.SWITCHYARD_SMOKE_RUNS === "1";
 const DEV_URL = process.env.SWITCHYARD_DEV_URL || "";
-app.setName("Switchyard Community");
+// The public profile directory stays stable across product renames.
+app.setName("Switchyard");
 if (!UDD_EARLY) app.setPath("userData", path.dirname(HOME_FILE));
 const ICON = path.join(__dirname, "..", "build", "icon.png");   // dock icon when run from source; the packaged app uses icon.icns
 // --user-data-dir=<dir> keeps a test instance's browser profile apart from the real app's. Smoke runs without one get a
