@@ -1,12 +1,12 @@
 /**
- * The model rule, enforced here and in the engine config, never by a setting:
+ * The model rule, enforced here and by the vendor runner, never by a setting:
  * - Fable is never used. The best model any run may use is Opus 5.5.
  * - Any run that touches code uses Opus 5.5. Never Sonnet for code, and never a fallback: if Opus 5.5 is not
  *   available the run is refused.
  * - Sonnet 5.5 may be used for work that is not coding (writing in a department the roster marks as not code,
  *   inbox triage, read-only notes).
- * - A second Claude sign-in is optional: $SWITCHYARD_CLAUDE_2_DIR names its Claude config folder. With two, the engine
- *   pools them as one round-robin provider (claude_pool) and moves on when one runs dry.
+ * - A second Claude sign-in is optional: $SWITCHYARD_CLAUDE_2_DIR names its Claude config folder. With two, the runtime
+ *   rotates accounts between runs.
  */
 import { existsSync } from 'node:fs';
 
@@ -65,23 +65,6 @@ export function claudeAccounts(env = process.env) {
   const list = [{ id: 'claude', name: 'Claude (main)', configDir: null }];
   if (two && two !== 'off' && existsSync(two)) list.push({ id: 'claude_two', name: 'Claude 2', configDir: two });
   return list;
-}
-
-/** The engine TOML for both accounts and the pool over them. */
-export function claudeProvidersToml(accounts = claudeAccounts(), q = JSON.stringify) {
-  const arr = (xs) => `[${xs.map(q).join(', ')}]`;
-  const lines = [];
-  for (const a of accounts) {
-    lines.push(`[providers.${a.id}]`, 'type = "claude"', `name = ${q(a.name)}`, 'enabled = true',
-      ...(a.configDir ? [`config_dir = ${q(a.configDir)}`] : []),
-      `include_models = ${arr(CLAUDE_ALLOWED)}`, `include_subagent_models = ${arr(CLAUDE_SUBAGENT_ALLOWED)}`, '');
-  }
-  if (accounts.length > 1) {
-    lines.push(`[providers.${POOL_ID}]`, 'type = "smart"', `name = ${q('Claude (both sign-ins)')}`, 'enabled = true', 'strategy = "round_robin"',
-      `providers = ${arr(accounts.map((a) => a.id))}`,
-      `include_models = ${arr(CLAUDE_ALLOWED)}`, `include_subagent_models = ${arr(CLAUDE_SUBAGENT_ALLOWED)}`, '');
-  }
-  return lines.join('\n');
 }
 
 /** Round-robin account for the claude-cli fallback runtime: { CLAUDE_CONFIG_DIR } or {} for the main account. */

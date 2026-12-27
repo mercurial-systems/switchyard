@@ -60,7 +60,7 @@ export function goalsOf(home, agent, max = 320) {
 }
 
 /** Who the agent is, in about 150 tokens: name, title, id, department, level, manager, reports, folders, write scope, mission. */
-export function roleCard({ home, agent, roster, autonomous = false }) {
+export function roleCard({ home, agent, roster, autonomous = false, includeWorkspace = true }) {
   const o = org(roster);
   const dept = o.depts.get(agent.department);
   const reports = o.reportsOf(agent.id);
@@ -70,8 +70,10 @@ export function roleCard({ home, agent, roster, autonomous = false }) {
   return [
     `You are ${agent.name}, ${agent.title} at ${roster.company || 'the company'}. Switchyard id: @${agent.id}.`,
     `Department: ${dept?.name ?? agent.department} (${agent.department}), ${agent.level}; you report to ${o.who(agent.reportsTo)}. Direct reports: ${reports.length ? `${reports.length} (${few}${reports.length > 3 ? ', …' : ''})` : 'none'}.`,
-    `Role folder (your cwd): ${join(home, agent.dir)}. Department workspace: ${join(home, 'departments', agent.department, 'workspace')}.`,
-    `Write scope: ${autonomous ? `autonomous; company code only in your task's shared repo folders under ${WORK_ROOT}, on its branch.` : 'read-only on company code; write only in your role folder and department workspace.'} \`switchyard\` is your record of work.`,
+    ...(includeWorkspace ? [
+      `Role folder (your cwd): ${join(home, agent.dir)}. Department workspace: ${join(home, 'departments', agent.department, 'workspace')}.`,
+      `Write scope: ${autonomous ? `autonomous; company code only in your task's shared repo folders under ${WORK_ROOT}, on its branch.` : 'read-only on company code; write only in your role folder and department workspace.'} \`switchyard\` is your record of work.`,
+    ] : []),
     ...(mission ? [`Mission: ${mission}`] : []),
     ...(goals ? [`First-month goals: ${goals}`] : []),
   ].join('\n');

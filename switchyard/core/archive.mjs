@@ -2,8 +2,8 @@
 //
 // The export holds the company itself (org, departments, company, atlas, the founder's office, the record under state/,
 // the drive, anything else the founder keeps in the folder) and, when the app passes them, a few files of the app on this
-// computer (the sign-in file and its sealed vault, the engine's session history). It never holds the product's own code
-// (switchyard/, engine/, workbench/), git history, installed packages or running-process files.
+// computer (the sign-in file and its sealed vault). It never holds the product's own code
+// (including old source checkouts), git history, installed packages or running-process files.
 //
 // A restore checks every file against the list in the export (size and sha256) before it writes anything, never leaves
 // the folder it was given, never runs anything, and refuses a folder that already holds a company. When the folder is not
@@ -117,7 +117,7 @@ function summaryOf(home, eventsBuf) {
 }
 
 /**
- * Write the export. `extra` is [{ name: 'app/…', abs }] from the app (sign-in file, engine history).
+ * Write the export. `extra` is [{ name: 'app/…', abs }] from the app (sign-in file and sealed vault).
  * Returns { file, bytes, files, summary, left }.
  */
 export function exportWorkspace({ home, out, extra = [], app = {}, now = new Date() }) {

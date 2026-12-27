@@ -1,0 +1,92 @@
+.cx-rail { display: flex; flex: 1; flex-direction: column; min-height: 0; color: var(--fg-1); font: 400 13.5px/1.4 var(--sans); }
+.cx-rail button {
+  display: flex; min-width: 0; align-items: center; gap: 8px; border-radius: 7px; text-align: left;
+  cursor: pointer; transition: background-color .13s, color .13s, opacity .13s;
+}
+.cx-rail button:disabled { opacity: .45; cursor: default; }
+.cx-rail button:focus-visible, .cx-rail dialog input:focus-visible { outline: 2px solid var(--ice); outline-offset: -2px; }
+.cx-rail svg { flex: none; }
+.cx-rail .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cx-rail .cx-shortcuts { display: grid; gap: 1px; padding: 0 10px 12px; }
+.cx-rail .cx-shortcuts > * { display: flex; align-items: center; min-width: 0; gap: 11px; height: 32px; padding: 0 10px; }
+.cx-rail .cx-shortcuts svg, .cx-rail .cx-age { color: var(--fg-2); }
+.cx-rail kbd { margin-left: auto; color: var(--fg-3); font: 11.5px var(--sans); }
+.cx-rail .cx-filter { background: var(--ink-3); padding-right: 4px; border-radius: 7px; box-shadow: inset 0 0 0 1px var(--ice-line); }
+.cx-rail .cx-filter input { flex: 1; min-width: 0; color: var(--fg); outline: none; }
+
+.cx-rail .cx-folders { flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; overscroll-behavior: contain; padding: 0 10px 16px; }
+.cx-rail .cx-kicker { padding: 8px 10px 5px; color: var(--fg-2); }
+.cx-rail .cx-rail-empty { padding: 3px 10px; color: var(--fg-2); line-height: 1.5; }
+.cx-rail .cx-folder + .cx-folder { margin-top: 6px; }
+.cx-rail .cx-folder-name { display: flex; align-items: center; padding-right: 4px; }
+.cx-rail .cx-folder-name > :first-child { flex: 1; height: 31px; padding: 0 8px; color: var(--fg); font-weight: 500; }
+.cx-rail .cx-folder-name svg { color: var(--fg-2); }
+.cx-rail .cx-folder-name button:not(:first-child), .cx-rail .cx-filter button, .cx-rail .cx-thread-menu > button {
+  width: 25px; height: 25px; justify-content: center; flex: none; color: var(--fg-2);
+}
+.cx-rail .cx-first { width: 100%; padding: 6px 0 6px 34px; color: var(--fg-2); }
+.cx-rail .cx-thread { position: relative; display: flex; gap: 8px; align-items: center; min-height: 32px; margin: 1px 0; border-radius: 7px; }
+.cx-rail .cx-thread:has(> svg) { padding-left: 17px; }
+.cx-rail .cx-thread > button { flex: 1; height: 32px; padding: 0 10px 0 20px; }
+.cx-rail .cx-age { flex: none; min-width: 22px; text-align: right; margin-left: auto; font-size: 11.5px; }
+.cx-rail .cx-thread-menu { anchor-scope: --session; position: absolute; right: 4px; }
+.cx-rail .cx-thread-menu > button { anchor-name: --session; }
+.cx-rail .cx-folder { position: relative; }
+.cx-rail .cx-closed-menu { top: 3px; }
+.cx-rail .cx-folder:has(> .cx-closed-menu) .cx-folder-name { padding-right: 32px; }
+.cx-rail .cx-closed-menu .cx-flyout button:last-child { color: var(--nogo); }
+.cx-rail dialog footer button[data-danger] { background: var(--nogo); color: var(--ink-0); }
+.cx-rail .cx-folder-name:not(:hover,:focus-within) > button:nth-child(2),
+.cx-rail .cx-thread:not(:hover,:focus-within,:has(.cx-flyout)) .cx-thread-menu > button { opacity: 0; pointer-events: none; }
+.cx-rail .cx-thread:is(:hover,:focus-within,:has(.cx-flyout)) .cx-age { visibility: hidden; }
+.cx-rail .cx-thread:is(.current,:hover,:has(.cx-flyout)), .cx-rail button:enabled:hover { background: var(--ink-4); color: var(--fg); }
+.cx-rail .cx-thread-menu > button:enabled:hover { background: var(--ink-5); }
+
+/* Keep the menu outside the scrolling list's clip and flip it above the last row when needed. */
+.cx-rail .cx-flyout {
+  position: fixed; position-anchor: --session; position-area: bottom span-left; justify-self: end;
+  position-try-fallbacks: flip-block; position-visibility: anchors-visible; z-index: 100;
+  width: 152px; padding: 4px; background: var(--ink-3); border: 1px solid var(--hair-3); border-radius: 10px; box-shadow: var(--shadow-o);
+}
+.cx-rail .cx-flyout button { width: 100%; padding: 7px 10px; }
+.cx-rail .cx-flyout button:last-child:enabled:hover, .cx-rail [role=alert] { color: var(--nogo); }
+.cx-rail dialog {
+  margin: auto; width: min(390px,100% - 32px); padding: 22px; border: 1px solid var(--hair-3); border-radius: 16px;
+  background: var(--ink-3); color: var(--fg); box-shadow: var(--shadow-o); scrollbar-width: none;
+}
+.cx-rail dialog::backdrop { background: #0009; }
+.cx-rail form { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
+.cx-rail h2 { font: 500 23px/1.15 var(--serif); }
+.cx-rail dialog p { color: var(--fg-1); line-height: 1.5; overflow-wrap: anywhere; }
+.cx-rail dialog input { padding: 9px 11px; background: var(--ink-1); border-radius: 8px; border: 1px solid var(--hair-3); }
+.cx-rail footer { display: flex; justify-content: flex-end; gap: 8px; }
+.cx-rail footer button { padding: 7px 13px; }
+.cx-rail footer button[type=submit] { color: var(--ink-1); background: var(--cream); font-weight: 500; }
+.cx-rail footer button[type=submit]:enabled:hover { background: var(--fg); color: var(--ink-1); }
+.cx-rail .cx-thread > .cx-fold{position:absolute;left:0;padding:0;width:18px;justify-content:center}
+.cx-rail .cx-flyout{width:185px;max-height:70vh;overflow:auto}
+.cx-rail dialog textarea{padding:12px;width:100%;box-sizing:border-box;resize:vertical;min-height:100px;background:var(--ink-1);color:var(--fg);border:1px solid var(--hair-3);border-radius:10px}
+.cx-rail dialog input[type=checkbox]{width:auto;height:auto}
+.cx-rail .cx-shortcuts{max-height:45vh;overflow-y:auto;scrollbar-width:thin}
+.cx-rail .cx-shortcuts .cx-more{height:auto;display:block;padding:0}
+.cx-more button,.cx-more label{display:flex;align-items:center;gap:11px;width:100%;min-height:32px;padding:0 10px;cursor:pointer}
+.cx-more>div{background:var(--ink-2);border-radius:10px;border:1px solid var(--hair-3);padding:4px}
+.cx-more input{margin-left:auto;accent-color:var(--ice)}
+.cx-overview{display:flex;flex-direction:column;flex:1;min-height:0;padding:4px 16px 16px;overflow:auto;font:14px/1.4 var(--sans);color:var(--fg)}
+.cx-overview > * {flex:none}
+.cx-overview-yard {display:block;width:100%;max-width:620px;align-self:center;margin-top:auto;padding-top:24px;aspect-ratio:2.5;object-fit:cover;object-position:60% 76%;border-radius:0 0 12px 12px;mask-image:linear-gradient(transparent,#000 58%);pointer-events:none}
+.cx-overview h3{margin:16px 8px 6px;font:500 13px var(--sans);color:var(--fg-2)}
+.cx-overview h3:not(:first-child){border-top:1px solid var(--hair-3);padding-top:16px}
+.cx-overview>button,.cx-overview>div{display:flex;align-items:center;text-align:left;gap:10px;width:100%;padding:8px;border-radius:8px}
+.cx-overview>button:hover{background:var(--ink-3)}
+.cx-overview svg,.cx-overview small{flex:none;color:var(--fg-2)}
+.cx-overview small{margin-left:auto}
+.cx-overview span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cx-instructions{margin:auto;width:min(720px,90vw);padding:24px;border:1px solid var(--hair-3);border-radius:20px;background:var(--ink-2);color:var(--fg);overflow-wrap:anywhere}
+.cx-instructions::backdrop{background:#0009}
+.cx-instructions p{margin:12px 0;color:var(--fg-1)}
+.cx-instructions textarea{box-sizing:border-box;width:100%;height:48vh;padding:16px;border-radius:12px;background:var(--ink-1);color:inherit;font:14px/1.6 var(--mono);resize:vertical}
+.cx-instructions footer{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+.cx-instructions footer button{border-radius:9px;padding:8px 14px}
+.cx-instructions footer button:last-child{background:var(--cream);color:var(--ink-1)}
+.cx-instructions button:disabled{opacity:.45}

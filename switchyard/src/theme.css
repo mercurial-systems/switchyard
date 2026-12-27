@@ -2,13 +2,13 @@
  * "legacy", scoped to .switchyard and stopping at any .beui subtree), then beUI's utilities, so a beUI component is never
  * restyled by the Switchyard element rules (button, input, table) and the Switchyard never by Tailwind's preflight. */
 @layer theme, base, legacy, components, utilities;
-@import "tailwindcss";
+/* Scan the renderer only. Agent distributions can contain large binaries. */
+@import "tailwindcss" source(none);
+@import "./fundraising/tokens.css";
 @source "./";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@font-face { font-family: Aeonik; src: url("./fonts/aeonik-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: Aeonik; src: url("./fonts/aeonik-medium.woff2") format("woff2"); font-weight: 500 700; font-display: swap; }
 @font-face { font-family: JetBrains; src: url("./fonts/jetbrains-mono-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: JetBrains; src: url("./fonts/jetbrains-mono-medium.woff2") format("woff2"); font-weight: 500 700; font-display: swap; }
 
@@ -34,8 +34,7 @@
 }
 
 /* Whole-app scale: desktop widths only.
- * Viewport units are not scaled by zoom, so the vh in use are divided back by --z. The Workbench is a native view
- * placed from getBoundingClientRect (window pixels), so it lines up without a change. */
+ * Viewport units are not scaled by zoom, so the vh in use are divided back by --z. */
 :root { --z: 1; }
 /* The width of the system's window buttons when they sit over the app (Windows): 0 everywhere else. */
 :root { --wco: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
@@ -75,7 +74,7 @@
   --s-violet: #b9a7ff; --s-rose: #f5a3c7; --s-sand: #d8c69a;
 
 
-  --sans: "Aeonik", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: "JetBrains", "SF Mono", ui-monospace, Menlo, monospace;
 
   /* type scale: 10 caps labels · 11 meta and mono sub-lines · 12 tables, kv, buttons · 13 body · 15 lead · 17 h1 and readouts · 26 metric · 28 clock · 34 display */
@@ -606,7 +605,7 @@
     table.vb-t tbody tr.click { cursor: pointer; }
     table.vb-t .x { max-width: 0; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg-1); }
     .vb-calm { display: flex; align-items: center; gap: var(--s3); padding: 14px var(--s4); border: 1px solid var(--hair-2); border-radius: var(--radius); background: var(--ink-2); color: var(--fg-1); font-size: 13px; }
-    /* Harness: the Workbench is a native view main lays over .harness-frame; the frame only reserves its place. */
+    /* Shared session panel, including Review Room and agent profiles. */
     .view.harness-space { height: 100%; padding-bottom: var(--s4); }
     .harness-strip { display: flex; align-items: center; gap: var(--s5); min-height: 24px; flex-wrap: wrap; margin-top: -6px; }
     .harness-frame { position: relative; flex: none; border: 1px solid var(--hair-2); border-radius: var(--radius); background: var(--ink-1); min-height: 160px; overflow: hidden; }

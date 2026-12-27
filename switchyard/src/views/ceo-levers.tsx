@@ -103,15 +103,15 @@ export function SettingsPanel() {
       {cap("Tokens per run (max)", st.runTokenCap, tokens, setTokens, (n) => n.toLocaleString("en-US"), Number)}
       {cap("Minutes per run (max)", st.runMinutes, minutes, setMinutes, (n) => `${n} min`, Number)}
       {row("SSD floor for code runs (GB)", st.diskFloorGb ? `${st.diskFloorGb} GB` : "off", <input type="number" min={0} step={1} style={{ width: 120 }} value={floor} onChange={(e) => setFloor(e.target.value)} />, () => save("diskFloorGb", Number(floor) || 0), (Number(floor) || 0) === st.diskFloorGb)}
-      {row("Claude model (Harness)", st.defaultModelClaude ?? "balanced: newest Sonnet", <input style={{ width: 220 }} value={claudeModel} onChange={(e) => setClaudeModel(e.target.value)} placeholder="empty = newest Sonnet, e.g. haiku" />, () => save("defaultModelClaude", claudeModel.trim() || null), (claudeModel.trim() || null) === st.defaultModelClaude)}
-      {row("Codex model (Harness)", st.defaultModelCodex ?? "balanced: newest Sol", <input style={{ width: 220 }} value={codexModel} onChange={(e) => setCodexModel(e.target.value)} placeholder="empty = newest Sol, e.g. codex-cli/gpt-6-luna" />, () => save("defaultModelCodex", codexModel.trim() || null), (codexModel.trim() || null) === st.defaultModelCodex)}
+      {row("Claude model (Harness)", st.defaultModelClaude ?? "Sonnet 5.5", <input style={{ width: 220 }} value={claudeModel} onChange={(e) => setClaudeModel(e.target.value)} placeholder="Default is Sonnet 5.5" />, () => save("defaultModelClaude", claudeModel.trim() || null), (claudeModel.trim() || null) === st.defaultModelClaude)}
+      {row("Codex model (Harness)", st.defaultModelCodex ?? "Codex CLI default", <input style={{ width: 220 }} value={codexModel} onChange={(e) => setCodexModel(e.target.value)} placeholder="Leave blank for CLI default" />, () => save("defaultModelCodex", codexModel.trim() || null), (codexModel.trim() || null) === st.defaultModelCodex)}
       {row("Model (claude CLI)", st.defaultModel ?? "Claude Code default", <input style={{ width: 220 }} value={model} onChange={(e) => setModel(e.target.value)} placeholder="empty = Claude Code default" />, () => save("defaultModel", model.trim() || null), (model.trim() || null) === st.defaultModel)}
       <div className="row nowrap" style={{ gap: 12 }}><span className="small" style={{ width: 170, color: "var(--fg-1)" }}>Pause at plan limit</span>
         <Select value={st.planPause ? "on" : "off"} onChange={(v) => { const on = v === "on"; if (on !== st.planPause) void save("planPause", on).catch(() => {}); }} options={[{ value: "off", label: "off (don't pause on the window)" }, { value: "on", label: "on (pause at 80%)" }]} />
         <span className="muted tiny">Off by default: runs keep going regardless of the 5-hour plan window. Turn on to hold the queue at 80% of the window.</span></div>
       <div className="row nowrap" style={{ gap: 12 }}><span className="small" style={{ width: 170, color: "var(--fg-1)" }}>Runtime</span>
-        <Select value={st.runtime} onChange={(v) => { if (v !== st.runtime) void save("runtime", v).catch(() => {}); }} options={[{ value: "harness", label: "Harness (Claude Code and Codex sessions)" }, { value: "claude-cli", label: "claude CLI (fallback)" }]} />
-        <span className="muted tiny">Harness caps are off by default; set one above and it is checked on every usage event. An agent's own model (roster) wins over the subscription's; a model the engine does not list is refused, never swapped.</span></div>
+        <Select value={st.runtime} onChange={(v) => { if (v !== st.runtime) void save("runtime", v).catch(() => {}); }} options={[{ value: "harness", label: "Switchyard Harness" }, { value: "claude-cli", label: "claude CLI (fallback)" }]} />
+        <span className="muted tiny">Run limits are off by default. Token and cost limits use the data your provider reports. Some providers report usage only at the end of a turn.</span></div>
       {st.runtime === "harness" && <div className="row nowrap" style={{ gap: 12 }}><span className="small" style={{ width: 170, color: "var(--fg-1)" }}>Plan windows</span><SignIns /></div>}
       <div className="row nowrap" style={{ gap: 12 }}><span className="small" style={{ width: 170, color: "var(--fg-1)" }}>Default subscription</span>
         <Select value={st.provider} onChange={(v) => { if (v !== st.provider) void save("provider", v).catch(() => {}); }} options={PROV} />
@@ -151,7 +151,7 @@ export function KillSwitch({ small, from }: { small?: boolean; from: "the Founde
   return <span className="row nowrap" style={{ gap: 8 }}>
     {paused
       ? <Button small={small} tier="write" icon="play" onClick={() => act(() => append("autonomy.resumed", { note: `resumed from ${from}` }))} title="let sessions, queues and the automatic steps start again">Resume</Button>
-      : <button className={`stop-all${small ? " small" : ""}`} onClick={() => void act(() => stopAll(from).then(() => undefined))} title="stop every session in every department now: live runs stop, queues hold, nothing starts or settles until you press Resume">Stop all sessions</button>}
+      : <button className={`stop-all${small ? " small" : ""}`} onClick={() => void act(() => stopAll(from).then(() => undefined))} title="Stop all department work and hold the queues. Code sessions keep running.">Stop company sessions</button>}
     <ErrLine err={err} />
   </span>;
 }
@@ -162,8 +162,8 @@ export function AutonomyPanel() {
   const save = (key: string, value: unknown) => act(() => append("settings.updated", { key, value }));
   return <div className="col gap-m">
     <div className="col gap-s">
-      <span className="label">Stop all sessions</span>
-      <span className="muted tiny">The same switch as STOP in the top bar. When stopped, every live session in every department stops (autonomous or supervised), the queues hold, and nothing starts or settles on its own — not Start work, Start fixing, reviews, reworks, decisions, cleared reviews or resumes — until you press Resume.</span>
+      <span className="label">Stop company sessions</span>
+      <span className="muted tiny">This stops all department sessions and holds their queues until you press Resume. Code sessions keep running. To interrupt one, use Stop in Code.</span>
       <KillSwitch from="the Founder's Office" />
     </div>
     <div className="col gap-s">

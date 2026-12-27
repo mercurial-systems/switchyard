@@ -15,6 +15,21 @@ const userPath = () => (pathp ??= new Promise((ok) => {
 /** The full path of a program on the founder's PATH, or null. */
 async function which(cmd) {
   if (path.isAbsolute(cmd)) { try { fs.accessSync(cmd, fs.constants.X_OK); return cmd; } catch { return null; } }
+  // A stale global npm CLI can overwrite the desktop account's model cache
+  // with a smaller catalogue. Keep discovery, sign-in and sends on one CLI.
+  // Absolute paths (including verified managed installs) retain precedence.
+  if (cmd === "codex" && process.platform === "darwin" && !process.env.SWITCHYARD_SMOKE) {
+    for (const app of ["ChatGPT", "Codex"]) {
+      const resources = "/Applications/" + app + ".app/Contents/Resources";
+      for (const bin of ["codex-cli/CodexCLI.app/Contents/MacOS/codex", "codex"]) {
+        const candidate = path.join(resources, bin);
+        try {
+          fs.accessSync(candidate, fs.constants.X_OK);
+          if (fs.statSync(candidate).isFile()) return candidate;
+        } catch { /* Try the next desktop layout, then PATH. */ }
+      }
+    }
+  }
   // Windows names programs with an extension (claude.exe, npx.cmd); elsewhere the bare name is the file.
   const names = process.platform === "win32" && !path.extname(cmd) ? [`${cmd}.exe`, `${cmd}.cmd`, cmd] : [cmd];
   for (const d of (await userPath()).split(path.delimiter)) for (const n of names) { const p = path.join(d, n); try { fs.accessSync(p, fs.constants.X_OK); if (fs.statSync(p).isFile()) return p; } catch { /* not here */ } }

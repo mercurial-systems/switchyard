@@ -1,19 +1,14 @@
-# Switchyard: credits
+# Switchyard credits
 
-Switchyard ships third-party software. Their notices are kept with them; this file lists where.
+The following notices accompany the desktop app.
 
-- **Verity Harness engine** (`Contents/Resources/harness/verity-harness`): built from a fork of MIT-licensed
-  projects. Every notice and licence text, including the Apache License 2.0 in full, is in
-  `Contents/Resources/harness/CREDITS.md`.
-- **OpenAI Codex 0.160.1** (`Contents/Resources/harness/codex/`): the official release binaries (`codex`,
-  `codex-code-mode-host`, the bundled `rg` and zsh), unmodified. Copyright 2025 OpenAI, Apache License 2.0
-  (text and NOTICE in `harness/CREDITS.md`).
-- **Workbench** (inside `app.asar`, `dist-workbench/CREDITS.md`): the session interface, from a fork of an
-  MIT-licensed project, with its font, icon and dependency licences.
-- **Electron and Chromium**: `LICENSE.electron.txt` and `LICENSES.chromium.html` beside this file.
-- **Fonts**: Inter and JetBrains Mono, SIL Open Font License 1.1.
+- **Electron and Chromium** include `LICENSE.electron.txt` and `LICENSES.chromium.html` beside this file.
+- **Be UI** components are covered by the MIT license in `LICENSE.beui.txt`, copyright 2026 Saurabh Chauhan.
+- **Raise** includes Presenton templates, Phosphor icons and beUI components. See `NOTICE.fundraising.txt` and `LICENSE.fundraising-beui.txt`.
+- **Code terminal** uses xterm.js and its fit addon (see `LICENSE.xterm.txt` and `LICENSE.addon-fit.txt`) and the MIT-licensed @lydell distribution of node-pty.
+- **Fonts** include JetBrains Mono (SIL Open Font License 1.1) and the operating system’s UI fonts.
 
-Claude Code is not shipped: the Switchyard uses the copy each person installs.
+Claude Code, Codex and other external agent programs are installed separately by the user.
 
 ## Icons and app marks
 
@@ -21,3 +16,9 @@ Claude Code is not shipped: the Switchyard uses the copy each person installs.
 - The marks in Connections and Models (src/assets/apps) are each app's own logo, fetched by `npm run app-icons` from the
   app's site icon, or as a vector from the open collections github.com/gilbarbara/logos and simpleicons.org (both CC0
   collections). Every mark stays its owner's trademark and is shown only to name that app.
+- The Crow CLI, Devin, Goose, Harn and Kilo marks come from the [ACP registry](https://github.com/agentclientprotocol/registry).
+  They identify the respective agents in Models and remain the property of their owners.
+
+## Included coding agents
+
+Packaged builds include Gemini CLI 0.74.1. Its Apache 2.0 license and upstream notices accompany the bundle. Other provider tools retain their own licenses and billing.

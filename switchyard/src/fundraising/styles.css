@@ -1,0 +1,355 @@
+/* Keep fundraising tools in the same cascade as the rest of the shell.
+   This sheet stays loaded after the founder navigates away. */
+@scope (.fundraising) {
+:scope {
+    --bg-0: var(--ink-0);
+    --bg-1: var(--ink-1);
+    --bg-2: var(--ink-2);
+    --bg-3: var(--ink-4);
+    --line-1: var(--hair-2);
+    --line-2: var(--hair-3);
+    --text-0: var(--fg);
+    --text-1: var(--fg-1);
+    --text-2: var(--fg-2);
+    --signal: var(--ice);
+    --signal-dim: var(--ice-dim);
+    --signal-glow: var(--ice-line);
+    --signal-deep: var(--ice-3);
+    --ember: var(--nogo);
+    --iris: var(--ice);
+    --sky: var(--ice-2);
+    --gold: var(--caution);
+    --danger: var(--nogo);
+    --font-sans: var(--sans);
+    --font-mono: var(--mono);
+    --display: var(--serif);
+    color: var(--fg);
+    font: 400 var(--t-body)/1.5 var(--sans);
+    text-align: left;
+
+    /* Graph and canvas-only shades (Sigma and canvas drawing read these via getComputedStyle). */
+    --graph-fund: #a5dcff;
+    --graph-person-far: #5d6470;
+    --graph-edge: #2a3039;
+    --graph-spoke: #14171b;
+    --graph-edge-strong: #4a525e;
+    --graph-dim: #15181d;
+    --graph-dim-edge: #0f1114;
+    --graph-selected-edge: #7d8796;
+    --graph-ring-outer: #1a1e24;
+    --graph-ring-inner: #15191e;
+    --graph-ring-label: #3b424c;
+    --text-inferred: #6b7380;
+    --iris-deep: var(--ice-3);
+
+    --primary: var(--cream);
+    --border-strong: var(--hair-3);
+    --warning: var(--caution);
+    --success: var(--go);
+    --destructive-foreground: var(--fg);
+    --glass-bg: rgb(13 15 18 / 0.72);
+    --glass-border: rgb(255 255 255 / 0.08);
+    --glass-strong-bg: rgb(7 8 10 / 0.86);
+    --glass-thin-bg: rgb(13 15 18 / 0.58);
+    --gradient-bg: #000000;
+    --gradient-accent: linear-gradient(90deg, var(--signal), var(--iris));
+    --radius: 10px;
+
+    /* Legacy rim colors (animated gradient edges). Agent surfaces glow iris→sky; scoped
+       classes below swap the rim for approvals (ember) and live/primary moments (signal). */
+    --rim-primary: linear-gradient(90deg, #8b7cff, #5b4fd6, #4db8ff, #8b7cff);
+    --rim-secondary: linear-gradient(90deg, #4db8ff, #8b7cff, #3a3f8f);
+    --rim-tertiary: linear-gradient(90deg, #5b4fd6, #4db8ff, #8b7cff);
+    --rim-progress: linear-gradient(90deg, #8b7cff, #4db8ff, var(--signal));
+}
+
+.rim-ember {
+    --rim-primary: linear-gradient(90deg, #ff6b3d, #ff4d6a, #ffc94d, #ff6b3d);
+    --rim-secondary: linear-gradient(90deg, #ffc94d, #ff6b3d, #7a2a12);
+    --rim-tertiary: linear-gradient(90deg, #ff4d6a, #ff6b3d, #ffc94d);
+}
+
+/* Founder-chosen accent (Settings → Appearance). Every value passes the contrast test in tests/settings.test.ts. */
+:scope[data-accent="mint"] { --signal: #64efc4; }
+:scope[data-accent="lime"] { --signal: #c6f432; }
+:scope[data-accent="aqua"] { --signal: #38e1ff; }
+:scope[data-accent="ice"] { --signal: #dfe7f2; }
+
+.rim-signal {
+    --rim-primary: linear-gradient(90deg, var(--signal), var(--signal-deep), var(--sky), var(--signal));
+    --rim-secondary: linear-gradient(90deg, var(--sky), var(--signal), color-mix(in srgb, var(--signal) 30%, black));
+    --rim-tertiary: linear-gradient(90deg, var(--signal-deep), var(--signal), var(--sky));
+}
+
+.rim-iris {
+    --rim-primary: linear-gradient(90deg, #8b7cff, #b3a8ff, #5b4fd6, #8b7cff);
+    --rim-secondary: linear-gradient(90deg, #5b4fd6, #8b7cff, #2e2766);
+    --rim-tertiary: linear-gradient(90deg, #b3a8ff, #8b7cff, #5b4fd6);
+}
+
+.rim-quiet {
+    --rim-primary: linear-gradient(90deg, #262b33, #3a404a, #262b33);
+    --rim-secondary: linear-gradient(90deg, #1c2026, #3a404a, #1c2026);
+    --rim-tertiary: linear-gradient(90deg, #3a404a, #262b33, #3a404a);
+}
+
+@layer base {
+    *, ::before, ::after { border-color: var(--border); }
+}
+
+* { scrollbar-width: none; }
+button:not(:disabled), select:not(:disabled) { cursor: pointer; }
+
+button,
+a,
+input,
+textarea,
+[role="button"] {
+    -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="option"]:focus-visible {
+    outline: 1px solid var(--signal);
+    outline-offset: 3px;
+}
+
+/* Text fields show focus on their own shell (composer rim, cmdk row, shadcn ring), not a second box. */
+input:focus-visible,
+textarea:focus-visible {
+    outline: none;
+}
+
+button:disabled {
+    cursor: not-allowed;
+}
+
+::selection {
+    color: var(--text-0);
+    background: color-mix(in srgb, var(--signal) 22%, transparent);
+}
+
+.glass {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(20px) saturate(140%);
+}
+
+.glass-strong {
+    background: var(--glass-strong-bg);
+    backdrop-filter: blur(18px);
+}
+
+.glass-thin {
+    background: var(--glass-thin-bg);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(12px);
+}
+
+.panel {
+    background: var(--bg-1);
+    border-color: var(--line-1);
+}
+
+.raised {
+    background: var(--bg-2);
+    border: 1px solid var(--line-1);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+.mono {
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+
+.numeric {
+    font-variant-numeric: tabular-nums;
+}
+
+.signal-text {
+    color: var(--signal);
+}
+
+.signal-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--signal);
+    box-shadow: 0 0 12px var(--signal-glow);
+}
+
+.skeleton {
+    position: relative;
+    overflow: hidden;
+    background: var(--bg-3);
+}
+
+.skeleton::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.035), transparent);
+    animation: skeleton-sweep 1.8s infinite;
+}
+
+@keyframes skeleton-sweep {
+    to { transform: translateX(100%); }
+}
+
+.transcript-markdown {
+    color: var(--text-0);
+    font-size: 13px;
+    line-height: 1.72;
+}
+
+.transcript-markdown > :first-child { margin-top: 0; }
+.transcript-markdown > :last-child { margin-bottom: 0; }
+.transcript-markdown p { margin: 0 0 12px; }
+.transcript-markdown h1,
+.transcript-markdown h2,
+.transcript-markdown h3,
+.transcript-markdown h4 {
+    margin: 22px 0 10px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+}
+.transcript-markdown h1 { font-size: 20px; }
+.transcript-markdown h2 { font-size: 17px; }
+.transcript-markdown h3 { font-size: 15px; }
+.transcript-markdown h4 { font-size: 13px; }
+.transcript-markdown ul,
+.transcript-markdown ol { margin: 8px 0 14px; padding-left: 22px; }
+.transcript-markdown li { margin: 5px 0; }
+.transcript-markdown li::marker { color: var(--text-2); }
+.transcript-markdown a { color: var(--sky); text-decoration: none; }
+.transcript-markdown a:hover { text-decoration: underline; }
+.transcript-markdown blockquote {
+    margin: 14px 0;
+    padding: 2px 0 2px 14px;
+    color: var(--text-1);
+    border-left: 1px solid var(--line-2);
+}
+.transcript-markdown code:not(pre code) {
+    padding: 2px 5px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-0);
+    background: var(--bg-3);
+    border: 1px solid var(--line-1);
+    border-radius: 4px;
+}
+.transcript-markdown > pre {
+    max-width: 100%;
+    margin: 14px 0;
+    padding: 14px;
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.65;
+    background: var(--bg-1);
+    border: 1px solid var(--line-1);
+    border-radius: 8px;
+}
+.transcript-markdown table {
+    width: 100%;
+    margin: 14px 0;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+.transcript-markdown th,
+.transcript-markdown td {
+    padding: 8px 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--line-1);
+}
+.transcript-markdown th { color: var(--text-1); font-weight: 500; }
+.transcript-markdown hr { margin: 20px 0; border: 0; border-top: 1px solid var(--line-1); }
+
+.streaming-caret::after {
+    display: inline-block;
+    width: 5px;
+    height: 14px;
+    margin-left: 4px;
+    vertical-align: -2px;
+    content: "";
+    background: var(--signal);
+    animation: caret-blink 1s steps(2) infinite;
+}
+
+@keyframes caret-blink { 50% { opacity: 0; } }
+
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+.scrollbar-hide { scrollbar-width: none; }
+
+/* Signature agent pulse: a soft accent ring on whatever the agent just touched. */
+.agent-pulse {
+    box-shadow: 0 0 0 1px var(--signal), 0 0 18px var(--signal-dim);
+    animation: agent-pulse 1.4s var(--ease-out, ease-out);
+}
+@keyframes agent-pulse {
+    0% { box-shadow: 0 0 0 1px var(--signal), 0 0 0 var(--signal-glow); }
+    40% { box-shadow: 0 0 0 1px var(--signal), 0 0 22px var(--signal-glow); }
+    100% { box-shadow: 0 0 0 1px transparent, 0 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* Graph filter + timeline sliders */
+.graph-range {
+    appearance: none;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--line-2);
+    accent-color: var(--text-0);
+}
+.graph-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 11px;
+    height: 11px;
+    border-radius: 999px;
+    background: var(--text-0);
+    border: 2px solid var(--bg-0);
+}
+.graph-range:focus-visible {
+    outline: 1px solid var(--ring);
+    outline-offset: 4px;
+}
+
+.deck-grid {
+    background-image: radial-gradient(var(--line-2) .8px, transparent 1px);
+    background-size: 18px 18px;
+}
+/* Shared beUI surfaces. Slides and print previews retain template typography. */
+.raise-page {font-size:13px}
+.raise-page :where(button,select):focus-visible {outline:2px solid color-mix(in srgb,var(--signal) 65%,transparent);outline-offset:2px}
+.raise-page :where(button.bg-signal,button.border-line-strong):not([role="option"]) {border-radius:var(--radius)}
+.raise-page :where(select) {cursor:pointer}
+.raise-page :where([role=dialog],[role=alertdialog]) {border-radius:18px}
+.studio-home {background:var(--bg-0);color:var(--text-0)}
+.studio-builder {background:var(--bg-0)}
+.studio-bar :is(button,input) {-webkit-app-region:no-drag}
+.studio-bar button {border-radius:999px}
+.studio-tool,.studio-chip {display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:7px 11px;font-size:13px;font-weight:500;border-radius:999px}
+.studio-tool:hover,.studio-tool[aria-selected=true] {background:var(--bg-3)}
+.studio-card[aria-current=true] {box-shadow:0 0 0 2px var(--signal)}
+.studio-card:not([aria-current=true]):hover {box-shadow:0 0 0 2px var(--line-2)}
+.studio-home select {background:transparent;cursor:pointer}
+.studio-chip {background:var(--bg-1);border:1px solid var(--line-2);padding:9px 16px}
+.studio-chip:hover {background:var(--bg-3);border-color:var(--signal)}
+.studio-mark {width:48px;height:48px;display:grid;place-items:center;margin:0 auto 17px;background:var(--signal-dim);border:1px solid var(--signal-deep);border-radius:15px;color:var(--signal)}
+@media(prefers-reduced-motion:no-preference){
+.studio-home section[aria-label] .grid> :is(button,.group) {transition:transform .16s,box-shadow .16s}
+.studio-home section[aria-label] .grid> :is(button,.group):hover {transform:translateY(-3px);box-shadow:0 8px 24px #0003}
+}
+}

@@ -1,5 +1,4 @@
 // Export a whole company to one zip and bring one back on a new install (core/archive.mjs does the files).
-// This side adds what only the app knows: the sign-in file and its sealed vault, the engine's session history, and
 // which folder the app opens next time.
 const { ipcMain, app, dialog, shell } = require("electron");
 const path = require("node:path");
@@ -7,30 +6,11 @@ const fs = require("node:fs");
 const os = require("node:os");
 const { pathToFileURL } = require("node:url");
 
-const ENGINE_DBS = ["agent.sqlite", "auto-agent.sqlite"];
 const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 
 /** <userData>/home.json: the folder a restore chose for this install ({ home, recent? }), or null. */
 exports.readChoice = (file) => {
   try { const j = JSON.parse(fs.readFileSync(file, "utf8")); return j && typeof j.home === "string" && path.isAbsolute(j.home) && fs.existsSync(j.home) ? j : null; } catch { return null; }
-};
-
-/** Before the engine starts: move a restored session history into place (the engine's own new files step aside). */
-exports.applyPending = (userData) => {
-  const from = path.join(userData, "harness.restore");
-  if (!fs.existsSync(from)) return null;
-  const to = path.join(userData, "harness", "state", "agent"); const aside = path.join(userData, `harness.replaced-${stamp()}`); const moved = [];
-  try {
-    fs.mkdirSync(to, { recursive: true });
-    for (const n of ENGINE_DBS) {
-      if (!fs.existsSync(path.join(from, n))) continue;
-      for (const x of [n, `${n}-wal`, `${n}-shm`]) { const p = path.join(to, x); if (fs.existsSync(p)) { fs.mkdirSync(aside, { recursive: true }); fs.renameSync(p, path.join(aside, x)); } }
-      fs.renameSync(path.join(from, n), path.join(to, n)); moved.push(n);
-    }
-    fs.rmSync(from, { recursive: true, force: true });
-    if (moved.length) console.log(`restore: engine history put back (${moved.join(", ")})`);
-  } catch (e) { console.error("restore: engine history not put back:", e.message); }
-  return moved;
 };
 
 exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDir, appInfo, cliOf, vault, running = () => false, switchTo = null, known = null }) => {
@@ -42,26 +22,6 @@ exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDi
   const pretty = (p) => (p.startsWith(os.homedir() + path.sep) ? `~/${p.slice(os.homedir().length + 1)}` : p);
   let busy = false;
 
-  // The engine keeps its sessions in two database files. Copy each with its journal, fold the journal in on the copy and
-  // check it; a copy that does not check out is left out rather than carried damaged.
-  function engineCopies(tmp) {
-    const out = []; const dir = path.join(userData, "harness", "state", "agent");
-    let sqlite = null; try { sqlite = require("node:sqlite"); } catch { /* this build has none: the plain copy is checked by size only */ }
-    for (const n of ENGINE_DBS) {
-      const src = path.join(dir, n); if (!fs.existsSync(src)) continue;
-      try {
-        const dst = path.join(tmp, n);
-        for (const x of ["", "-wal", "-shm"]) if (fs.existsSync(src + x)) fs.copyFileSync(src + x, dst + x);
-        if (sqlite) {
-          const db = new sqlite.DatabaseSync(dst);
-          try { db.exec("PRAGMA wal_checkpoint(TRUNCATE)"); const ok = db.prepare("PRAGMA quick_check").get(); if (Object.values(ok ?? {})[0] !== "ok") throw new Error("the copy did not pass its check"); } finally { db.close(); }
-        } else if (fs.existsSync(dst + "-wal") && fs.statSync(dst + "-wal").size > 0) continue;   // a journal we cannot fold in
-        out.push({ name: `app/harness/${n}`, abs: dst, note: "the engine's session history" });
-      } catch (e) { console.error(`export: engine history ${n} left out:`, e.message); }
-    }
-    return out;
-  }
-
   async function doExport(out) {
     if (busy) throw new Error("an export or a restore is already running");
     busy = true; try { return await exportNow(out); } finally { busy = false; }
@@ -72,8 +32,6 @@ exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDi
     try {
       const a = await A(); fs.mkdirSync(tmp, { recursive: true });
       const extra = [];
-      for (const n of ["account.json", "vault.bin"]) { const p = path.join(userData, "account", n); if (fs.existsSync(p)) extra.push({ name: `app/account/${n}`, abs: p, note: n === "vault.bin" ? "sealed by this computer's key vault; it opens only on this computer" : "who is signed in" }); }
-      extra.push(...engineCopies(tmp));
       const r = a.exportWorkspace({ home: HOME, out, extra, app: appInfo() });
       return { ...r, file: r.file, pretty: pretty(r.file) };
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
@@ -113,7 +71,7 @@ exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDi
   const currentCompany = () => { try { return String(JSON.parse(fs.readFileSync(path.join(HOME, "org", "roster.json"), "utf8")).company || ""); } catch { return ""; } };
   const docs = () => (SMOKE && process.env.SWITCHYARD_SMOKE_DOCS) || app.getPath("documents");
   const hasRuns = () => { try { return fs.readdirSync(path.join(HOME, "state", "runs")).some((n) => !n.startsWith(".")); } catch { return false; } };
-  function besidePath(company) { const base = path.join(docs(), "Switchyard"); let p = path.join(base, slug(company)); for (let i = 2; fs.existsSync(p) && i < 300; i++) p = path.join(base, `${slug(company)}-${i}`); return p; }
+  function besidePath(company) { const base = path.join(docs(), "Switchyard Community"); let p = path.join(base, slug(company)); for (let i = 2; fs.existsSync(p) && i < 300; i++) p = path.join(base, `${slug(company)}-${i}`); return p; }
   function targets(m) {
     const has = hasCompany(HOME); const pinned = Boolean(process.env.SWITCHYARD_HOME);   // a window started on a named folder stays on it
     const list = [];
@@ -130,7 +88,7 @@ exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDi
   handle("switchyard:archive:inspect", async (file) => {
     if (typeof file !== "string" || !path.isAbsolute(file)) throw new Error("no file was chosen");
     const a = await A(); const v = a.inspectExport(file);
-    return { ...v, targets: targets(v), needsSetup: !hasCompany(HOME), current: hasCompany(HOME) ? { company: currentCompany(), home: HOME, pretty: pretty(HOME), hasRuns: hasRuns() } : null, history: (v.appFiles ?? []).some((f) => ENGINE_DBS.includes(path.basename(f))) };
+    return { ...v, targets: targets(v), needsSetup: !hasCompany(HOME), current: hasCompany(HOME) ? { company: currentCompany(), home: HOME, pretty: pretty(HOME), hasRuns: hasRuns() } : null };
   });
 
   const writeChoice = (home) => {
@@ -150,7 +108,7 @@ exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDi
     try {
       const a = await A(); const s = await setup(); const v = a.inspectExport(file);
       const had = hasCompany(HOME); const pinned = Boolean(process.env.SWITCHYARD_HOME);
-      const wantHistory = !had || o?.history === true;   // with a company already open, its engine history is only swapped when the founder says so
+
       const want = ["here", "origin", "beside", "replace"].includes(o?.target) ? o.target : had ? null : "here";
       const t = targets(v).find((x) => x.id === want); if (!t) throw new Error("choose where the company should go"); if (!t.ok) throw new Error(t.why ?? "that folder cannot take the company");
       const notes = []; let safety = null, aside = null; const moved = [];
@@ -170,7 +128,7 @@ exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDi
       const cli = cliOf(); let r;
       try {
         // back in the folder that also holds the product's code, the company's own launcher (which runs that code) is kept as it was
-        r = a.restoreWorkspace({ file, home: t.path, appDir: !had || wantHistory ? staging : null, launcher: (home) => (fs.existsSync(path.join(home, "switchyard", "cli", "switchyard.mjs")) ? null : s.launcherText(home, cli)) });
+        r = a.restoreWorkspace({ file, home: t.path, appDir: !had ? staging : null, launcher: (home) => (fs.existsSync(path.join(home, "switchyard", "cli", "switchyard.mjs")) ? null : s.launcherText(home, cli)) });
       } catch (e) {
         if (t.id === "replace") {
           // put the open company back exactly as it was; whatever the failed restore wrote goes into the aside folder
@@ -181,35 +139,13 @@ exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDi
         }
         throw e;
       }
-      if (!had) {
-        // sign-in: only a vault this computer can open comes back; otherwise the sign-in made on this install stays
-        try {
-          const acc = path.join(staging, "account");
-          if (fs.existsSync(path.join(acc, "account.json")) && !SMOKE) {
-            let opens = true;
-            if (fs.existsSync(path.join(acc, "vault.bin"))) { try { vault(acc).file("vault.bin").read(); } catch { opens = false; } }
-            if (opens) {
-              const live = path.join(userData, "account");
-              if (fs.existsSync(live)) fs.renameSync(live, path.join(userData, `account.before-restore-${stamp()}`));
-              fs.renameSync(acc, live); notes.push("Your sign-in came back with the company.");
-            } else notes.push("The export's sign-in was sealed on another computer, so the sign-in on this one is kept.");
-          }
-        } catch (e) { notes.push(`The sign-in was left as it is (${e.message}).`); }
-      } else notes.push("You stay signed in as you are.");
-      if (wantHistory) {
-        // engine history: put in place before the engine next starts (exports.applyPending); what was there is set aside, not deleted
-        try {
-          const eng = path.join(staging, "harness"); const hold = path.join(userData, "harness.restore");
-          if (fs.existsSync(eng) && fs.readdirSync(eng).some((n) => ENGINE_DBS.includes(n))) { fs.rmSync(hold, { recursive: true, force: true }); fs.renameSync(eng, hold); notes.push(had ? "Its session history returns when the app reopens; the history that was here is set aside in the app's data folder." : "Session history returns when the app reopens."); }
-        } catch (e) { notes.push(`Session history was not carried over (${e.message}).`); }
-      } else notes.push("This install keeps the session history it has; the export's was not brought in.");
       fs.rmSync(staging, { recursive: true, force: true });
       // which folder the app opens from now on
       if (!pinned && t.id !== "replace") writeChoice(t.path);
       if (had && t.id !== "replace") notes.push(`${currentCompany() || "The company that was open"} is untouched in ${pretty(HOME)}: File > Open Company… switches back to it.`);
-      const relaunch = !SMOKE && (had || !pinned || fs.existsSync(path.join(userData, "harness.restore")));
+      const relaunch = !SMOKE && (had || !pinned);
       send("switchyard:changed");
-      if (relaunch) relaunchSoon((t.id === "beside" || t.id === "origin") && !fs.existsSync(path.join(userData, "harness.restore")) ? t.path : null);
+      if (relaunch) relaunchSoon((t.id === "beside" || t.id === "origin") ? t.path : null);
       return { ...r, target: t, notes, relaunch, pretty: pretty(t.path), safety: safety ? safety.pretty : null, aside: aside ? pretty(aside) : null };
     } finally { busy = false; }
   });
@@ -229,7 +165,7 @@ exports.create = ({ SMOKE, HOME, userData, homeFile, canWrite, send, win, coreDi
   handle("switchyard:archive:companies", async () => {
     let j = {}; try { j = JSON.parse(fs.readFileSync(homeFile, "utf8")) ?? {}; } catch { /* none yet */ }
     const name = (p) => { try { return String(JSON.parse(fs.readFileSync(path.join(p, "org", "roster.json"), "utf8")).company || ""); } catch { return ""; } };
-    let found = []; try { const base = path.join(docs(), "Switchyard"); found = fs.readdirSync(base).map((n) => path.join(base, n)); } catch { /* none yet */ }
+    let found = []; try { const base = path.join(docs(), "Switchyard Community"); found = fs.readdirSync(base).map((n) => path.join(base, n)); } catch { /* none yet */ }
     if (known) found = [...known(), ...found];
     const back = (() => { try { return JSON.parse(fs.readFileSync(path.join(HOME, ".switchyard-new.json"), "utf8")).from; } catch { return null; } })();
     return [HOME, ...(Array.isArray(j.recent) ? j.recent : []), ...(back ? [back] : []), ...found].map((p) => (typeof p === "string" ? path.resolve(p) : p)).filter((p, i, xs) => typeof p === "string" && xs.indexOf(p) === i && (hasCompany(p) || p === path.resolve(HOME)))

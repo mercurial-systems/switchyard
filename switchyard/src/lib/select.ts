@@ -158,7 +158,7 @@ export function goalRollup(s: Snapshot, roots: Goal[] = s.goals.filter((g) => g.
 export const crossDeptTasks = (s: Snapshot) => s.tasks.filter((t) => t.request || t.handoffs?.length || t.collaborators?.some((c) => c !== t.department));
 /** Messages of one channel (`townhall`, `hub`, `dept:<id>`, `task:<id>`, `review`), oldest first. */
 export const channelMessages = (s: Snapshot, channel: string) => s.messages.filter((m) => m.channel === channel);
-/** A harness run's tokens as the Workbench shows them: the cap's measure as the headline, cache reads
+/** A harness run's tokens as the Harness shows them: the cap's measure as the headline, cache reads
  * beside it. { short: "18k tok", detail: "18,352 tokens counted toward the cap · 52,439 cache reads (not counted)" }. */
 export function runTokens(r: { tokens?: number | null; cacheRead?: number | null; cap?: string | null }): { short: string; detail: string } | null {
   if (r.tokens == null) return null;

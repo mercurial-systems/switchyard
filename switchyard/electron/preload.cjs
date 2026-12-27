@@ -1,5 +1,10 @@
 // The renderer's whole bridge (window.switchyard). Every call is validated again in main.cjs; nothing here touches disk.
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
+require("./fundraising/preload.ts");
+
+// The offscreen deck exporter shares the renderer bundle, but has no desktop privileges.
+if (!process.argv.includes("--switchyard-print")) exposeDesktop();
+function exposeDesktop() {
 
 const listen = (channel, withPayload) => (cb) => {
   const f = (_e, m) => cb(withPayload ? m : undefined);
@@ -7,8 +12,7 @@ const listen = (channel, withPayload) => (cb) => {
   return () => ipcRenderer.removeListener(channel, f);
 };
 
-const ACCOUNT_OPS = new Set(["state", "createWallet", "importWallet", "signIn", "signOut", "rename", "setEmail", "unlink", "revealSecret", "cancel", "google", "github", "githubStart", "githubWait"]);
-const CONN_OPS = new Set(["state", "connect", "reconnect", "disconnect", "toggle", "test", "cancel", "search", "tools"]);
+const CONN_OPS = new Set(["organizations", "state", "connect", "reconnect", "disconnect", "toggle", "test", "cancel", "search", "tools"]);
 const INTAKE_OPS = new Set(["pick", "stage", "list", "show", "github", "think", "apply"]);
 const BROWSER_OPS = new Set(["state", "show", "go", "nav", "close", "enable", "clear", "set", "newtab"]);
 const DRIVE_OPS = new Set(["list", "open", "usage", "reveal"]);
@@ -16,9 +20,18 @@ const ARCHIVE_OPS = new Set(["plan", "export", "reveal", "pick", "inspect", "res
 const ORG_OPS = new Set(["library", "addDepartment", "hire", "jobs", "hireJob"]);
 const GATEWAY_OPS = new Set(["state", "slackManifest", "add", "remove", "set", "unpair", "pair", "retry", "test", "signalLink", "openPrivacy", "alwaysOn"]);
 const BRIDGE_OPS = new Set(["state", "add", "setup", "key", "connect", "remove", "set", "server", "tailscale", "quick", "test"]);
-const MODEL_OPS = new Set(["state", "scan", "enable", "disable", "findModels", "apply"]);
+const CODE_OPS = new Set(["instructions", "login", "cancelLogin", "terminal", "browser", "projects", "preview", "pick", "forget", "tree", "read", "search", "changes", "diff",
+  "state", "thread", "threadSummary", "retarget", "importSources","importList","importTarget","importSession","workerPreview", "insights", "earlier", "recall", "memory", "send", "prepareSwarm", "cancelSwarm", "resume", "lowerAccess", "profile", "steer", "stop", "answer", "organize", "rename", "delete", "deleteClosed"]);
+const MODEL_OPS = new Set(["cancelLogin", "state", "scan", "enable", "disable", "apply", "installAgent", "cancelInstall", "probeAgent", "rollbackAgent"]);
 
 contextBridge.exposeInMainWorld("switchyard", {
+  code: (op, args) => CODE_OPS.has(op) ? ipcRenderer.invoke("switchyard:code", op, args ?? {}) : Promise.reject(Error("Unknown Code operation.")),
+  onCodeChange: listen("switchyard:code:change", true),
+  onCodeBrowser: listen("switchyard:code:browser", true),
+  onCodeTerminal: listen("switchyard:code:terminal", true),
+  onRaiseActivity: listen("switchyard:raise:activity", true),
+  raiseSummary: () => ipcRenderer.invoke("switchyard:raise:summary"),
+  raise: (args) => ipcRenderer.invoke("switchyard:raise",args),
   load: () => ipcRenderer.invoke("switchyard:load"),
   append: (type, data) => ipcRenderer.invoke("switchyard:append", { type, data }),
   readFile: (path) => ipcRenderer.invoke("switchyard:readFile", String(path ?? "")),
@@ -37,10 +50,6 @@ contextBridge.exposeInMainWorld("switchyard", {
   setupDraft: (answers) => ipcRenderer.invoke("switchyard:setup:draft", answers ?? {}),
   setupTailor: (answers) => ipcRenderer.invoke("switchyard:setup:tailor", answers ?? {}),
   setupCreate: (plan) => ipcRenderer.invoke("switchyard:setup:create", plan ?? {}),
-  // The founder's account on this computer (electron/account.cjs), the connections store (electron/connections.cjs)
-  // and the model providers (electron/providers.cjs). One door each: op is checked against the list here and in main.
-  account: (op, arg) => (ACCOUNT_OPS.has(op) ? ipcRenderer.invoke(`switchyard:account:${op}`, arg ?? {}) : Promise.reject(new Error("unknown account call"))),
-  onAccount: listen("switchyard:account:update", true),
   memory: (op, arg) => (["state", "set", "review"].includes(op) ? ipcRenderer.invoke(`switchyard:memory:${op}`, arg ?? {}) : Promise.reject(new Error("unknown memory call"))),
   onMemory: listen("switchyard:memory:changed", true),
   connections: (op, arg) => (CONN_OPS.has(op) ? ipcRenderer.invoke(`switchyard:conn:${op}`, arg ?? {}) : Promise.reject(new Error("unknown connections call"))),
@@ -71,13 +80,13 @@ contextBridge.exposeInMainWorld("switchyard", {
   onChanged: listen("switchyard:changed", false),
   onRunLine: listen("switchyard:run:line", true),
   onRunUsage: listen("switchyard:run:usage", true),
-  // Verity Harness: engine status, sign-ins, and where the Workbench view sits over this window (electron/harness.cjs).
+  // Switchyard Harness run controls (electron/harness.cjs).
   harnessStatus: () => ipcRenderer.invoke("switchyard:harness:status"),
   harnessProviders: () => ipcRenderer.invoke("switchyard:harness:providers"),
   harnessRestart: () => ipcRenderer.invoke("switchyard:harness:restart"),
-  harnessShow: (bounds, hash) => ipcRenderer.send("switchyard:harness:show", { bounds, hash: String(hash ?? "") }),
-  harnessHide: () => ipcRenderer.send("switchyard:harness:hide"),
-  harnessCast: (cast) => ipcRenderer.send("switchyard:harness:cast", cast),
+  harnessQuestion: sessionId => ipcRenderer.invoke("switchyard:harness:question", sessionId),
+  harnessAnswer: (sessionId,questionId,answer) => ipcRenderer.invoke("switchyard:harness:answer", sessionId, questionId, answer),
+  harnessSteer: (runId,text) => ipcRenderer.invoke("switchyard:harness:steer", runId, text),
   onHarnessState: listen("switchyard:harness:state", true),
   onHarnessNotice: listen("switchyard:harness:notice", true),
   onNavigate: listen("switchyard:navigate", true),
@@ -96,3 +105,4 @@ contextBridge.exposeInMainWorld("switchyard", {
 
 // sessions (Review Room): the Sessions tab's one extra read (electron/main.cjs, same block name).
 contextBridge.exposeInMainWorld("switchyardSessions", { questions: (ids) => ipcRenderer.invoke("switchyard:sessions:questions", Array.isArray(ids) ? ids.map(String).slice(0, 32) : []) });
+}

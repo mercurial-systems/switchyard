@@ -1,6 +1,6 @@
 // Review Room · Sessions: the session docked under the overview. Left, everything about it (task, where it came from,
-// who, the department's authority, engine, tokens, autonomy actions); right, the live Workbench session
-// for that run's engine agent (harness-kit HarnessFrame: main lays the Workbench view over this box and deep-links it),
+// who, the department's authority, engine, tokens, autonomy actions); right, the live Harness session
+// for that agent in the shared Harness panel,
 // where the founder reads, types and steers. Stop, Start now (a queued run), Open task, Open agent; drag the top edge to resize.
 import { providerName } from "../lib/models";
 import { useEffect, useRef, useState, type PointerEvent as PE, type ReactNode } from "react";
@@ -26,7 +26,7 @@ export default function SessionDock({ c, s, height, onHeight, onClose }: { c: Se
   const auth = authorityOf(s, c.deptId);
   const cap = typeof s.settings.runTokenCap === "number" && s.settings.runTokenCap > 0 ? s.settings.runTokenCap : null;
 
-  // Resize by the top edge: the dock's height in px (0 = the default share), kept between a usable Workbench and a
+  // Resize by the top edge: the dock's height in px (0 = the default share), kept between a usable Harness and a
   // usable overview.
   const drag = useRef<{ y: number; h: number } | null>(null);
   const down = (e: PE<HTMLDivElement>) => { const el = box.current; if (!el) return; drag.current = { y: e.clientY, h: el.getBoundingClientRect().height }; e.currentTarget.setPointerCapture(e.pointerId); };
@@ -92,7 +92,7 @@ export default function SessionDock({ c, s, height, onHeight, onClose }: { c: Se
 
 function Info({ k, children }: { k: string; children: ReactNode }) { return <div className="rs-i"><span className="label">{k}</span>{children}</div>; }
 
-/** No Workbench session (a claude CLI run, or one that never got one): its live tail, else its saved log. */
+/** No Harness session (a claude CLI run, or one that never got one): its live tail, else its saved log. */
 function LogPane({ c }: { c: SessionCard }) {
   const live = useLiveRuns().find((r) => r.id === c.runId); const [log, setLog] = useState<RunLog | null>(null); const [err, setErr] = useState<string | null>(null);
   const pre = useRef<HTMLPreElement>(null);

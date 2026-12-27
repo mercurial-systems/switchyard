@@ -32,3 +32,11 @@ export function scratch() {
     cleanup: () => rmSync(home, { recursive: true, force: true }),
   };
 }
+
+// Queue tests simulate launches. Keep their eligibility independent of the host
+// disk while allowing explicit low-space cases to override the default.
+export function scratchQueue() {
+  const s = scratch();
+  s.opts.diskFree = () => 300;
+  return s;
+}

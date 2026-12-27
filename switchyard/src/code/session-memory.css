@@ -1,0 +1,67 @@
+.code-transcript .ct-memory { position:sticky; top:6px; height:0; z-index:3; display:flex; justify-content:flex-end; padding-right:5px }
+.code-transcript .ct-memory>button { display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:var(--ink-2); color:var(--fg-1) }
+.sy-recall { width:min(900px,94vw); height:min(660px,88dvh); margin:auto; padding:22px; background:var(--ink-2); color:var(--fg); border:1px solid var(--hair-3); border-radius:18px; font:14px/1.5 var(--sans); text-align:left; overflow-wrap:anywhere }
+.sy-recall[open] { display:flex; flex-direction:column; gap:10px }
+.sy-recall::backdrop { background:#000a; backdrop-filter:blur(5px) }
+.sy-recall :is(header,form,footer,form label) { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.sy-recall header { justify-content:space-between }
+.sy-recall h2 { font:28px/1.2 var(--serif); color:var(--cream) }
+.sy-recall small { color:var(--fg-1); font-size:12px }
+.sy-recall form label { flex:1; min-width:min(100%,210px) }
+.sy-recall :is(input,textarea) { flex:1; min-width:0; font:inherit; background:var(--ink-0); color:inherit; padding:8px; border:1px solid var(--hair-3); border-radius:8px }
+.sy-recall textarea { width:100%; min-height:90px; resize:vertical; display:block; margin:6px 0 }
+.code-transcript .sy-recall button { min-height:36px; padding:6px 12px; border-radius:9px; background:var(--ink-4); text-align:left }
+.sy-recall button:disabled { opacity:.55 }
+.sy-recall :is(button,input,textarea,pre):focus-visible { outline:2px solid var(--ice); outline-offset:1px }
+.sy-recall .sr-columns { display:grid; grid-template-columns:34% minmax(0,1fr); flex:1; min-height:200px; gap:14px }
+.sy-recall :is(nav,article) { overflow:auto; padding:4px; scrollbar-width:thin }
+.code-transcript .sy-recall nav>button { display:block; width:100%; background:transparent; margin-bottom:4px; white-space:normal }
+.sy-recall nav span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.code-transcript .sy-recall button[aria-pressed=true] { box-shadow:inset 3px 0 var(--ice); background:var(--ink-4) }
+.sy-recall pre,.ct-source pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; padding:16px; background:var(--ink-0); border-radius:10px; margin:12px 0; max-height:30vh; overflow:auto }
+.sy-recall footer { margin:12px 0 }
+.sy-recall [role=status],.ct-source b { color:var(--ice) }
+@media(max-width:640px){
+  .sy-recall { padding:14px }
+  .sy-recall .sr-columns { grid-template-columns:100%; grid-template-rows:32% 1fr; min-height:350px }
+  .sy-recall button { min-height:42px }
+}
+.code-transcript :is([data-event],.ct-source):focus { outline:2px solid var(--ice); outline-offset:4px; border-radius:10px }
+.code-transcript .ct-source { padding:18px; margin:12px 0 24px; background:var(--ink-2); scroll-margin-top:42px }
+.ct-source p { font-size:14px; color:var(--fg-1); margin-bottom:14px }
+.code-transcript .ct-retry-text { display:block; margin:6px 0; width:100%; resize:vertical; padding:10px; border-radius:8px; background:var(--ink-0); color:var(--fg); font:14px/1.5 var(--sans) }
+.code-transcript .ct-retry-text:focus-visible { outline:2px solid var(--ice) }
+
+/* Event references use the same accent in the handoff and transcript. */
+.sy-recall .sr-handoff h3 { font:22px/1.3 var(--serif); color:var(--cream); margin:0 0 6px }
+.code-transcript .sr-handoff > :is(div,button) {
+  display:grid; gap:4px; width:100%; margin-top:10px; padding:10px 12px;
+  border-left:3px solid var(--ice); background:var(--ink-0); border-radius:4px 10px 10px 4px;
+  white-space:normal; overflow-wrap:anywhere; font:inherit;
+}
+.sr-handoff > button small,.sy-recall .sr-correction,.ct-source .sr-correction { color:var(--ice) }
+.sr-handoff > button small { text-decoration:underline; text-underline-offset:3px }
+.sy-recall article header { margin:12px 0 }
+.sy-recall p,.ct-source p { white-space:pre-wrap; overflow-wrap:anywhere }
+.sy-recall article p { margin:6px 0 14px }
+.code-transcript :is(.sy-recall,.ct-source,.ct-user) mark {
+  color:var(--ink-0); background:var(--ice); border-radius:3px; scroll-margin-block:64px;
+}
+.code-transcript .ct-source button { min-height:40px; padding:8px 12px; border-radius:9px; background:var(--ink-4) }
+.code-transcript .ct-source button:focus-visible { outline:2px solid var(--ice) }
+.sy-recall .sr-columns > * { min-width:0; min-height:0 }
+.sy-recall .sr-coverage { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+.sr-coverage progress { flex:1; min-width:72px; height:6px; accent-color:var(--ice) }
+.sy-recall form .sr-filter { flex:0 1 auto; min-width:0 }
+.sy-recall select {
+  min-height:40px; max-width:100%; padding:6px 8px; color:inherit; font:inherit;
+  background:var(--ink-0); border:1px solid var(--hair-3); border-radius:8px;
+}
+.sy-recall select:focus-visible { outline:2px solid var(--ice); outline-offset:2px }
+.sy-recall nav time { display:block; font-variant-numeric:tabular-nums }
+.sy-recall[open] { overflow:auto }
+.sy-recall[open] > :not(.sr-columns) { flex-shrink:0 }
+@media(max-width:640px){
+  .code-transcript .sy-recall button { min-height:44px }
+  .sy-recall .sr-columns { grid-template-rows:minmax(105px,30%) minmax(230px,1fr) }
+}

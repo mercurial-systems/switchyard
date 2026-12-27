@@ -3,5 +3,4 @@ dist
 release
 .tmp
 .DS_Store
-dist-workbench
 electron/oauth.json

@@ -28,14 +28,20 @@ const VECTOR = {
   canva: 'canva', square: 'square', atlassian: 'atlassian', asana: 'asana-icon', airtable: 'airtable', 'microsoft-365': 'microsoft-icon', intercom: 'intercom-icon', sentry: 'sentry-icon',
   cloudflare: 'cloudflare-icon', 'model-copilot': 'github-copilot', firecrawl: 'firecrawl', attio: 'attio',
 };
+const acpMarks = new Map(["crow-cli","devin","goose","harn","kilo","autohand","antigravity-acp","poolside","sigit","kimchi","gitlab-duo","claude-acp"].map(name => ["model-"+name.replaceAll("-","_"),name]));
 const only = process.argv.slice(2);
 mkdirSync(OUT, { recursive: true });
 let bad = 0;
-for (const [id, name] of Object.entries(VECTOR)) {
+for (const [id, name] of [...Object.entries(VECTOR), ...acpMarks]) {
   if (only.length ? !only.includes(id) : existsSync(join(OUT, `${id}.svg`))) continue;
   try {
-    const r = await fetch(`https://raw.githubusercontent.com/gilbarbara/logos/main/logos/${name}.svg`, { signal: AbortSignal.timeout(15_000) });
+    const url = acpMarks.has(id) ? `https://cdn.agentclientprotocol.com/registry/v1/latest/${name}.svg`
+      : `https://raw.githubusercontent.com/gilbarbara/logos/main/logos/${name}.svg`;
+    const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     const t = r.ok ? await r.text() : '';
+    if (acpMarks.has(id) && /<(?!\/?(?:svg|path)\b)|url\s*\(|\s(?:style|on\w+|[\w:]*href)\s*=/i.test(t)) {
+      throw Error("Unexpected ACP icon content");
+    }
     // a picture only: nothing that runs or loads anything else
     if (!/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/.test(t) || /<script|<foreignObject|\son\w+=|href=["'](?!#)/i.test(t) || t.length > 60_000) { console.log(`${id}: no vector mark named ${name} (${r.status})`); continue; }
     writeFileSync(join(OUT, `${id}.svg`), t); rmSync(join(OUT, `${id}.png`), { force: true });

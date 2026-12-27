@@ -1,0 +1,10 @@
+html:has([data-print-root]) { zoom: 1 !important; }
+/* Print route: one slide per 13.333in × 7.5in page (= 1280×720 CSS px). */
+@page { size: 1280px 720px; margin: 0; }
+.deck-print { background: #fff; }
+.deck-print-slide { width: 1280px; height: 720px; overflow: hidden; break-after: page; }
+@media print {
+    /* The app shell pins html/body to the viewport and adds a film-grain overlay; neither belongs on paper. */
+    html, body, #root, .fundraising { height: auto !important; overflow: visible !important; }
+    body::before { display: none !important; }
+}

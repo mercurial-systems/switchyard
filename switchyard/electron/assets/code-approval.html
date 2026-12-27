@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'">
+<title>Switchyard Code</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:15px/1.5 system-ui,-apple-system,sans-serif;color:#f3f1eb}
+body{margin:0;background:transparent}
+dialog::backdrop{background:#000a}
+dialog{padding:0;width:min(478px,94vw);max-width:none;max-height:92vh;color:inherit;overflow:hidden;
+ background:#101110;border:1px solid #ffffff21;border-radius:20px;box-shadow:0 28px 90px #000a}
+dialog[open]{display:flex;flex-direction:column}
+main{overflow:auto;scrollbar-width:thin;overflow-wrap:anywhere;padding:0 28px 5px}
+.art{margin:0 -28px -8px;aspect-ratio:3.45;position:relative;isolation:isolate;pointer-events:none;
+ background:url(../../src/assets/art/yard-b.webp) center 73% / 146% auto no-repeat;
+ mask-image:linear-gradient(black 68%,transparent)}
+.art:before{content:"";position:absolute;left:63.5%;top:74%;width:5px;height:5px;border-radius:50%;
+ box-shadow:0 0 8px 3px #ffca5bbb,0 0 21px 6px #ffd17b55;background:#fff8cb}
+.mega-cook .art{background:#070909;mask-image:linear-gradient(black 84%,transparent)}
+.mega-cook .art:before{content:none}
+.mega-cook .art img{position:absolute;inset:0;margin:auto;width:80%;height:100%;object-fit:cover;object-position:center top;mask-image:linear-gradient(to right,transparent,black 14% 86%,transparent)}
+.mega-cook h1 span{display:block}
+.mega-cook #close{background:#101110e6}
+.context{display:flex;align-items:center;gap:8px;color:#aaa9a3;font-size:13px;margin:4px 0 13px}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#folder{white-space:pre-wrap;unicode-bidi:plaintext}
+#identity{font-weight:500;color:#dacba7;margin-bottom:10px}
+h1{font:400 32px/1.1 "Iowan Old Style",Palatino,Georgia,serif;letter-spacing:-.032em;margin:0 0 12px;text-wrap:balance}
+p{margin:10px 0 0;color:#bdbdb7;white-space:pre-line;text-wrap:pretty}
+code{color:#e5d8b7;font: .91em ui-monospace,monospace}
+#excerpt{color:#969891;margin-top:18px;font-size:13px}
+#request{color:#d4d2ce;white-space:pre-wrap;unicode-bidi:plaintext;margin:3px 0}
+footer{display:flex;gap:12px;justify-content:flex-end;align-items:center;flex-wrap:wrap;padding:18px 26px 24px}
+button{cursor:pointer;color:#bbbcb7;font:500 14px/1.4 system-ui,sans-serif;border:0;border-radius:10px;padding:10px 16px;background:none}
+button:hover{background:#ffffff0c;color:white}
+button:focus-visible{outline:1px solid #dbc496;outline-offset:2px}
+#allow{background:#f0ebdc;color:#151512;padding-inline:20px}
+#allow:hover{background:#fff9ea}
+#close{display:grid;place-items:center;padding:7px;position:absolute;right:13px;top:13px;color:#eee;background:#1011109e;border-radius:50%}
+#close:hover{background:#333}
+@media(prefers-reduced-motion:no-preference){
+ dialog[open]{animation:arrive .2s cubic-bezier(.22,.85,.2,1)}
+ .art:before{animation:light 3.8s ease-in-out infinite}
+ @keyframes light{50%{opacity:.3}}
+ @keyframes arrive{from{opacity:0;transform:translateY(6px)}}
+}
+@media(max-height:540px){.art{display:none}main{padding-top:24px}.context{margin-right:26px}}
+@media(max-width:420px){main,footer{padding-inline:19px}.art{margin-inline:-19px}footer{gap:4px}button{padding-inline:10px}h1{font-size:27px}}
+</style></head><body>
+<dialog id="modal" aria-labelledby="title" aria-describedby="detail">
+<main>
+<div class="art" aria-hidden="true"></div>
+<div class="context"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/></svg>
+<div id="folder"></div></div>
+<h1 id="title"></h1><div id="identity"></div><div id="detail"></div>
+<div id="excerpt" hidden>Request<div id="request"></div></div></main>
+<button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<footer><button id="cancel" autofocus>Cancel</button><button id="allow"></button></footer>
+</dialog></body></html>

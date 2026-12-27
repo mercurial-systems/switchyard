@@ -73,9 +73,10 @@ export default function Home() {
     <textarea ref={box} rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} disabled={!bridge}
       placeholder={bridge ? (fresh ? "Ask about the company, or say what you want done" : "Reply") : "The assistant runs in the desktop app."} />
     <div className="composer-row">
+      <button type="button" className="ghost small" title="Open the fundraising workspace" onClick={e => {e.stopPropagation();navigate({name:"raise"});}}><Icon name="wallet" size={14}/> Raise</button>
       <span className="meta" title="The model the assistant runs on, and the subscription it used last">{model}{v?.account ? ` · ${v.account === "claude_two" ? "second" : "main"} plan` : ""}</span>
       <span className="meta" title="The assistant reads the whole record and proposes moves; it changes nothing until you apply a card">Proposes, you apply</span>
-      {s.settings.autonomyPaused && <span className="meta stop" title="Everything is stopped: the assistant still answers, and nothing it proposes starts a run until you press Resume"><Dot s="nogo" />Stopped</span>}
+      {s.settings.autonomyPaused && <span className="meta stop" title="Company work is paused. The assistant can still answer and Code sessions can run."><Dot s="nogo" />Stopped</span>}
       <span className="grow" />
       {msgs.length > 0 && <button className="ghost small" onClick={(e) => { e.stopPropagation(); newChat(); }} title="Start a new chat. This one stays in your chats.">New chat</button>}
       {busy
@@ -138,12 +139,12 @@ function FirstDay({ s, ask, canAsk }: { s: Snapshot; ask: (q: string) => void; c
   const key = `switchyard.firstday.${s.roster.company}`;
   const [closed, setClosed] = useState(() => { try { return localStorage.getItem(key) === "closed"; } catch { return false; } });
   if (closed || !s.settings.autonomyPaused || s.settings.pausedAt) return null;
-  const model = m ? m.sources.some((x) => x.on && (x.kind === "key" ? x.hasKey || x.keyless : x.installed)) : null;
+  const model = m ? m.sources.some((x) => x.on && x.inEngine && (x.kind === "key" ? x.hasKey || x.keyless : x.kind==="builtin"?x.installed:x.readiness==="session ready")) : null;
   const work = s.tasks.length > 0;
   const rows: { done: boolean | null; title: string; note: string; act?: { label: string; go: () => void; disabled?: boolean } }[] = [
-    { done: model, title: "Connect what your agents run on", note: model ? "A model source is ready on this computer." : "Your own Claude, ChatGPT or other plan, an API key, or a model on this machine.", act: model ? undefined : { label: "Open Models", go: () => navigate({ name: "models" }) } },
+    { done: model, title: "Connect what your agents run on", note: model ? "A source is configured. The first request checks model access." : "Connect Codex, Claude Code, Gemini, Grok or Devin on this computer.", act: model ? undefined : { label: "Open Models", go: () => navigate({ name: "models" }) } },
     { done: work, title: "Give the team its first work", note: work ? `${plural(s.tasks.length, "task")} on the board.` : "Ask the assistant to turn your first goal into tasks for each department. It proposes, you apply.", act: work ? undefined : { label: "Draft the tasks", go: () => ask("Turn my first goal into tasks for each department."), disabled: !canAsk } },
-    { done: false, title: "Press Resume when you like the plan", note: "Top right. Nothing starts before that, and Stop all holds everything again at any time." },
+    { done: false, title: "Press Resume when you like the plan", note: "Use Resume in the top right to start company work. Stop all pauses it again." },
   ];
   return <div className="firstday">
     <div className="firstday-h"><b>Your first day at {s.roster.company}</b><button className="ghost small" onClick={() => { try { localStorage.setItem(key, "closed"); } catch { /* private window */ } setClosed(true); }} title="Hide this for good">Hide</button></div>
@@ -170,7 +171,7 @@ function SidePanel({ s, plan }: { s: Snapshot; plan: Plan | null }) {
         ? working.map((a) => { const t = taskById(s, s.presence[a.id]?.taskId); return <button key={a.id} className="hp-row" onClick={() => navigate({ name: "agent", id: a.id })}>
           <Avatar name={a.name} id={a.id} size={26} /><span className="hp-main"><b>{a.name}</b><i>{t ? t.title : a.title}</i></span>
         </button>; })
-        : <div className="hp-empty"><Dot s="unknown" />Nobody is working right now.{s.settings.autonomyPaused ? " Everything is stopped; press Resume to put the ready work to work." : ""}</div>)}
+        : <div className="hp-empty"><Dot s="unknown" />Nobody is working right now.{s.settings.autonomyPaused ? " Press Resume to start company work." : ""}</div>)}
     </div>
   </aside>;
 }
@@ -202,7 +203,7 @@ function PlanView({ s, p }: { s: Snapshot; p: Plan }) {
       {cell(p.steps.length, "rounds", `${tasks} tasks at ${p.caps.total} runs at once and ${p.caps.perDept} per department`)}
       {p.cycles.length > 0 && cell(p.cycles.length, "loops", "tasks that wait on each other in a circle", true)}
     </div>
-    {p.stopped && <div className="hp-note">Everything is stopped: nothing starts until you press Resume. This is what would run.</div>}
+    {p.stopped && <div className="hp-note">Company work is paused. Here’s what would run after you press Resume.</div>}
     {p.steps.slice(0, 3).map((st) => <div key={st.label} className="hp-round">
       <div className="hp-h">{st.label} <i>{st.runs.length}</i></div>
       {st.runs.slice(0, 6).map((r) => { const t = taskById(s, r.taskId); return <button key={r.taskId} className="hp-row slim" onClick={() => openTask(r.taskId)}><Dot s="data" /><span className="hp-main"><b>{t ? t.title : tTitle(s, r.taskId)}</b>{t && <i>{deptName(s, t.department)}</i>}</span></button>; })}

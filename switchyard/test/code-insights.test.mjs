@@ -1,0 +1,48 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {mkdtempSync,rmSync} from "node:fs";
+import {allocate} from "../core/agent/assign.mjs";
+import {routingPolicy} from "../core/agent/router.mjs";
+import {insights} from "../electron/code-insights.cjs";
+test("Project outcomes survive reopen and drive manual seat allocation without crossing projects",t=>{
+ const dir=mkdtempSync(join(tmpdir(),"sy-insights-"));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const a=insights(dir,"a");
+ a.configure({tokenLimit:100,blockKeys:true,shareMap:false});
+ a.record(Array.from({length:5},()=>({provider:"x",model:"b",area:"Testing",ok:true,tokens:100,ms:40,cost:.1})),["src/main.ts",".env","../private"]);
+ const d=insights(dir,"a").read();
+ assert.equal(d.rows[0].tokens,500);
+ assert.deepEqual(d.areas,["src"]);
+ assert.deepEqual(insights(dir,"other").read().rows,[]);
+ assert.throws(()=>a.guard([{kind:"key"}]),/blocks/);
+ a.guard([{id:"local",kind:"key",keyless:true}]);
+ const tasks=[{goal:"tests",files:["a.spec.ts"]},{goal:"layout",files:["x.css"]}];
+ const evidence=(seat,area)=>d.rows.find(r=>r.area===area&&seat===2);
+ assert.deepEqual(allocate(tasks,2,evidence).map(r=>r.seat),[2,1]);
+ const router=routingPolicy();
+ const sources={x:{id:"x",enabled:true,kind:"builtin",codeCatalogue:[{value:"a"},{value:"b"}]}};
+ const opts={sources,mode:"auto",selected:"x",model:"a",evidence:(p,m)=>d.rows.find(r=>r.model===m)};
+ assert.equal(router.choose(opts).model,"b");
+ assert.equal(router.choose({...opts,mode:"manual"}).model,"a");
+});
+test("local providers are preserved when project key access is blocked", t=>{
+ const dir=mkdtempSync(join(tmpdir(),"sy-budget-"));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const ledger=insights(dir,"example");
+ const policy={blockKeys:false,shareMap:false,tokenLimit:0,cents:250};
+ ledger.configure(policy);
+ const source={id:"gemini",kind:"agent"};
+ ledger.configure({...policy,blockKeys:true});
+ assert.equal(ledger.bind(source),source);
+ assert.throws(()=>ledger.bind({id:"custom",kind:"key"}),/blocks/);
+});
+test("automatic backup requires a grant and is excluded on pinned requests",()=>{
+ const {choose}=routingPolicy();
+ const sources={a:{id:"a",kind:"builtin",enabled:true,authRejected:true},b:{id:"b",kind:"builtin",enabled:true,models:["unit"]}};
+ const options={sources,mode:"auto",selected:"a",model:"original"};
+ assert.throws(()=>choose(options));
+ assert.throws(()=>choose({...options,pinned:true,grants:["b"]}));
+ assert.equal(choose({...options,grants:["b"]}).providerId,"b");
+});

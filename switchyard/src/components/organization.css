@@ -1,0 +1,9 @@
+.sy-org{flex:none;width:100%;box-sizing:border-box;border-bottom:1px solid #ffffff18;padding:5px 0;color:#ebeae6;font:inherit;font-size:13px}
+.sy-org button{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;background:transparent;border:0;border-radius:8px;color:inherit;text-align:left;font:inherit;padding:6px 10px;cursor:pointer}
+.sy-org button:hover,.sy-org button:focus-visible{background:#ffffff0e}
+.sy-org small,.sy-org p{color:#aaa9a5;font-size:12px;line-height:1.5}
+.sy-org small{margin-left:auto}
+.sy-org p{margin:6px 10px}
+.sy-org button[aria-pressed=true]{color:#7de4ca;background:#6cdbc612}
+.sy-org>div{max-height:190px;overflow:auto}
+.sy-org span,.sy-org strong,.sy-org small{overflow-wrap:anywhere;min-width:0}

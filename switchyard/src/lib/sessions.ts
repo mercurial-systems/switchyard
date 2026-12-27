@@ -1,7 +1,7 @@
 // The Review Room's Sessions tab: every agent session the Switchyard knows (queued, live, and those that ended in the last
 // 24 h), as cards grouped by group -> department. A session is one agent on one task (core/harness.mjs harnessAgentId:
 // a rework run continues the same session), so the card shows the session's newest run. Pure: the snapshot, the app's
-// live runs (useLiveRuns: place in line, text tail, live tokens) and the sessions the Workbench says wait on a person
+// live runs (useLiveRuns: place in line, text tail, live tokens) and the sessions the Harness says wait on a person
 // (useWaiting). Type imports only, so test/sessions.test.mjs runs this file under Node.
 import type { Agent, Deliverable, LiveRun, Priority, Provider, RunRecord, Snapshot, Status, Task } from "./types";
 
@@ -128,7 +128,7 @@ export function autonomyActions(s: Snapshot): AutonomyAction[] {
 }
 
 export interface SessionCard {
-  /** agent/task (or the run id for a run without a task): one Workbench session */ key: string;
+  /** agent/task (or the run id for a run without a task): one Harness session */ key: string;
   runId: string; runs: number;
   taskId: string | null; title: string; priority: Priority | null; taskStatus: Task["status"] | null;
   agentId: string; agentName: string; agentTitle: string; level: Agent["level"] | null;
@@ -165,7 +165,7 @@ const providerFor = (s: Snapshot, a: Agent | undefined): Provider => (a && (s.se
 /**
  * Every session to show: live, queued, waiting or blocked ones, and those whose newest run ended within 24 h of `now`.
  * questions: the engine's pending question per session id (switchyard:sessions:questions), the truth when present;
- * waiting: Workbench session ids whose latest notice is a question (used only without questions).
+ * waiting: Harness session ids whose latest notice is a question (used only without questions).
  */
 export function sessionCards(s: Snapshot, live: LiveRun[], { now = Date.now(), waiting = [] as Iterable<string>, questions = undefined as Record<string, string> | undefined } = {}): SessionCard[] {
   const wait = new Set(waiting); const liveById = new Map(live.map((l) => [l.id, l]));

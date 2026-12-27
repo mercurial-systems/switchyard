@@ -25,7 +25,7 @@ export const DEFAULT_HOME = resolve(dirname(fileURLToPath(import.meta.url)), '..
 
 /** The core contract's version: raise it whenever core/ changes what electron/main.cjs relies on. The desktop app runs
  * the Switchyard folder's core (the CLI's files) only when it carries the same version as the app's own bundled copy. */
-export const CORE_VERSION = 20261218;
+export const CORE_VERSION = 20261220;
 /** Which core the app runs: { use: 'switchyard' | 'bundled', notice }. switchyardVersion: the Switchyard folder's CORE_VERSION (null
  * when it has no core/, 0 when it predates the export). Mismatched code never runs: on any difference the app uses the
  * copy it was built with, which matches its own main process, and says why. */
@@ -143,7 +143,7 @@ function endsClean(file) {
   } catch { return true; } finally { if (fd !== undefined) closeSync(fd); }
 }
 
-// runtime: 'harness' runs agents as Verity Harness sessions (core/harness.mjs); 'claude-cli' is the claude -p fallback.
+// runtime: 'harness' runs agents as Switchyard Harness sessions (core/harness.mjs); 'claude-cli' is the claude -p fallback.
 // provider: the subscription a harness run uses ('claude' | 'codex'); providerDept/providerAgent override it.
 // defaultModelClaude/defaultModelCodex: the harness model per subscription (null = the balanced one, harness.mjs
 // balancedModel); a roster agent's own model wins; defaultModel is the older shared setting (and the claude CLI's).

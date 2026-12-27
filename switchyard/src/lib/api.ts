@@ -28,15 +28,16 @@ interface Bridge {
   harnessStatus(): Promise<HarnessStatus>;
   harnessProviders(): Promise<ProviderStatus[]>;
   harnessRestart(): Promise<boolean>;
-  harnessShow(bounds: { x: number; y: number; width: number; height: number }, hash: string): void;
-  harnessHide(): void;
-  harnessCast(cast: { agents: Record<string, { name: string; title: string; frames: { open: string; blink: string; talk: string } }> }): void;
+  harnessQuestion(sessionId:string): Promise<HarnessQuestion|null>;
+  harnessAnswer(sessionId:string,questionId:string,answer:string): Promise<boolean>;
+  harnessSteer(runId:string,text:string): Promise<boolean>;
   onHarnessState(cb: (s: HarnessStatus) => void): () => void;
   onHarnessNotice(cb: (n: HarnessNotice) => void): () => void;
   onNavigate(cb: (route: string) => void): () => void;
 }
 /** access: harness runs only (read_only or workspace_write in the role folder); without it core decides from the task. */
-export type RunOpts = { taskId?: string; prompt?: string; runId?: string; access?: AccessMode };
+export type HarnessQuestion = { id:string; title:string; options?:{id:string;label:string}[] };
+export type RunOpts = { sessionId?:string; taskId?: string; prompt?: string; runId?: string; access?: AccessMode };
 declare global { interface Window { switchyard?: Bridge } }
 
 const b = typeof window !== "undefined" ? window.switchyard : undefined;
@@ -107,14 +108,13 @@ export const api = {
   setupCreate: (plan: SetupPlan): Promise<{ company: string; departments: number; agents: number; files: number; home: string }> => (b ? call(() => b.setupCreate(plan)) : preview()),
   onChanged: (cb: () => void): (() => void) => (b ? b.onChanged(cb) : () => {}),
   onRunLine: (cb: (m: RunLine) => void): (() => void) => (b ? b.onRunLine(cb) : () => {}),
-  // Verity Harness (electron/harness.cjs). In a plain browser there is no engine.
+  // Switchyard Harness (electron/harness.cjs). In a plain browser there is no engine.
   harnessStatus: async (): Promise<HarnessStatus | null> => (b?.harnessStatus ? call(() => b.harnessStatus()) : null),
   harnessProviders: (): Promise<ProviderStatus[]> => (b ? call(() => b.harnessProviders()) : preview()),
   harnessRestart: (): Promise<boolean> => (b ? call(() => b.harnessRestart()) : preview()),
-  harnessShow: (bounds: { x: number; y: number; width: number; height: number }, hash: string): void => b?.harnessShow?.(bounds, hash),
-  harnessHide: (): void => b?.harnessHide?.(),
-  /** Every agent's name and mascot frames, for the Workbench's /host/cast (its agents wear the same characters). */
-  harnessCast: (cast: { agents: Record<string, { name: string; title: string; frames: { open: string; blink: string; talk: string } }> }): void => b?.harnessCast?.(cast),
+  harnessQuestion: (sessionId:string) => b ? call(() => b.harnessQuestion(sessionId)) : Promise.resolve(null),
+  harnessAnswer: (sessionId:string,questionId:string,answer:string) => b ? call(() => b.harnessAnswer(sessionId,questionId,answer)) : Promise.resolve(false),
+  harnessSteer: (runId:string,text:string) => b ? call(() => b.harnessSteer(runId,text)) : Promise.resolve(false),
   onHarnessState: (cb: (s: HarnessStatus) => void): (() => void) => (b?.onHarnessState ? b.onHarnessState(cb) : () => {}),
   onHarnessNotice: (cb: (n: HarnessNotice) => void): (() => void) => (b?.onHarnessNotice ? b.onHarnessNotice(cb) : () => {}),
   onNavigate: (cb: (route: string) => void): (() => void) => (b?.onNavigate ? b.onNavigate(cb) : () => {}),

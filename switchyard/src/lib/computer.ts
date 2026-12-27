@@ -95,14 +95,14 @@ export const fmtBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(
 export type ExportDone = { file: string; pretty: string; bytes: number; files: number; summary: ExportSummary; left: { path: string; why: string }[] };
 export type ExportSummary = { company: string; founder: string; departments: number; agents: number; executives: number; managers: number; employees: number; events: number };
 export type RestoreTarget = { id: "here" | "origin" | "beside" | "replace"; path: string; pretty: string; ok: boolean; why: string | null; same?: boolean; replace?: boolean };
-export type ExportView = { file: string; createdAt: string; home: string; summary: ExportSummary; files: number; bytes: number; appFiles: string[]; leftOut: { path: string; why: string }[]; problems: string[]; targets: RestoreTarget[]; needsSetup: boolean; current: { company: string; home: string; pretty: string; hasRuns: boolean } | null; history: boolean };
+export type ExportView = { file: string; createdAt: string; home: string; summary: ExportSummary; files: number; bytes: number; appFiles: string[]; leftOut: { path: string; why: string }[]; problems: string[]; targets: RestoreTarget[]; needsSetup: boolean; current: { company: string; home: string; pretty: string; hasRuns: boolean } | null };
 export type Restored = { home: string; pretty: string; written: number; kept: number; repointed: number; repointedFiles: number; summary: ExportSummary; notes: string[]; relaunch: boolean; safety?: string | null; aside?: string | null };
 export const archive = {
   export: () => need().archive("export") as Promise<ExportDone | null>,
   reveal: (file: string) => need().archive("reveal", file),
   pick: () => need().archive("pick") as Promise<string | null>,
   inspect: (file: string) => need().archive("inspect", file) as Promise<ExportView>,
-  restore: (file: string, target: RestoreTarget["id"], o: { confirm?: boolean; history?: boolean } = {}) => need().archive("restore", { file, target, ...o }) as Promise<Restored>,
+  restore: (file: string, target: RestoreTarget["id"], o: { confirm?: boolean } = {}) => need().archive("restore", { file, target, ...o }) as Promise<Restored>,
   companies: () => need().archive("companies") as Promise<{ path: string; pretty: string; company: string; current: boolean }[]>,
   open: (dir?: string) => need().archive("open", dir ?? null) as Promise<boolean>,
   create: (name: string) => need().archive("create", { name }) as Promise<{ path: string; pretty: string }>,

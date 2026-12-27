@@ -1,3 +1,4 @@
+import { RaiseBrief } from "./Raise";
 // The Founder's Office: the founder's central view, and only what needs the CEO (OPERATING-MODEL §2, ceo/CEO.md). Decision-first and
 // calm: what waits on the founder sits on top as one-line items that expand to everything needed to act; direction (company
 // goals), the department pulse and the record (recently approved work) follow; the levers (directive, access, settings)
@@ -28,6 +29,7 @@ export default function CeoOffice() {
 
     <button className="vb-calm vb-asst" onClick={() => navigate({ name: "home" })} title="Open the chat with your assistant"><Icon name="spark" size={16} /><span className="grow">Talk it through with your assistant: it knows your decisions, your inbox, every task and the work plan. It proposes, you apply.</span><span className="c-data">Open the chat</span><Icon name="chevron" size={13} /></button>
 
+    <RaiseBrief />
     {c.count === 0
       ? <div className="vb-calm"><Dot s="go" />Nothing needs you right now. No decision, review or sign-off is waiting on you. Only payments, personal information, private keys, and authority & upgrades come here; the agents clear everything else themselves.</div>
       : <Panel title="Needs you" status={s1 ? "nogo" : undefined} right={<span>{plural(c.count, "item")}</span>}>

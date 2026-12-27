@@ -10,7 +10,7 @@ const subs = new Set<() => void>();
 const emit = (next: Partial<State>) => { state = { ...state, ...next }; subs.forEach((f) => f()); };
 
 // IPC returns a fresh JSON tree even for an unrelated event. Preserve the
-// roster identity so a new log line does not regenerate every Workbench PNG.
+// roster identity so a new log line leaves existing character views intact.
 let rosterKey: string | undefined;
 let inflight: Promise<void> | null = null; let again = false;
 /** Re-read the log now. Safe to call often. */

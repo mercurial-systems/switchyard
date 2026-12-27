@@ -11,9 +11,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
-// The address an app sends the founder back to when it needs an app the founder registered (they type this address
-// into that app's settings, so it cannot change from run to run).
-const FIXED_PORT = 47823;
+const browserApproval = require("./oauth-return.cjs");
 
 exports.create = function create({ SMOKE, send, stateDir, canWriteState, routes = {}, record = null }) {
   const DIR = path.join(app.getPath("userData"), "connections");
@@ -82,7 +80,7 @@ exports.create = function create({ SMOKE, send, stateDir, canWriteState, routes 
   async function state() {
     const c = await C(); const st = c.readState(DIR);
     const [npx, uvx] = await Promise.all([has("npx"), has("uvx")]);
-    return { items: Object.values(st.items).map((x) => c.publicConn(x)), catalog: c.catalogView(), categories: c.CATEGORIES, uses: c.recentUses(DIR, 40), vault: vault.kind(), programs: { npx, uvx }, gateway: gate ? { port: gate.port } : null, returnAddress: `http://127.0.0.1:${FIXED_PORT}/callback`, readOnly: SMOKE && !process.env.SWITCHYARD_SMOKE_ACCOUNT };
+    return { githubCode: pending?.githubCode, items: Object.values(st.items).map((x) => c.publicConn(x)), catalog: c.catalogView(), categories: c.CATEGORIES, uses: c.recentUses(DIR, 40), vault: vault.kind(), programs: { npx, uvx }, gateway: gate ? { port: gate.port } : null, returnAddress: browserApproval.redirect, readOnly: SMOKE && !process.env.SWITCHYARD_SMOKE_ACCOUNT };
   }
   const changed = async () => { const s = await state(); send("switchyard:conn:update", s); return s; };
   /** Ask the app for its tools and save what it answered (also the proof the connection works). */
@@ -96,33 +94,34 @@ exports.create = function create({ SMOKE, send, stateDir, canWriteState, routes 
 
   // ---------------------------------------------------------------- connecting
   let pending = null;   // one approval in the browser at a time
-  /** Wait on 127.0.0.1 for the app to send the founder back with a code. */
-  function waitForCode({ port, state: st, name }) {
-    let cancel, ready; const port2 = new Promise((ok) => { ready = ok; });
-    const done = new Promise((resolve, reject) => {
-      const server = http.createServer((req, res) => {
-        const u = new URL(req.url, "http://127.0.0.1"); if (u.pathname !== "/callback") { res.writeHead(404).end(); return; }
-        const code = u.searchParams.get("state") === st ? u.searchParams.get("code") : null;
-        res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(`<!doctype html><meta charset="utf-8"><title>Switchyard</title><body style="background:#000;color:#edece8;font:16px -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0"><p>${code ? `${name.replace(/[<>&]/g, "")} is connected. You can close this tab and go back to Switchyard.` : "That did not complete. Go back to Switchyard and try again."}</p>`);
-        finish(); code ? resolve(code) : reject(new Error(u.searchParams.get("error") === "access_denied" ? "you cancelled on the app's page" : `the app did not approve the connection${u.searchParams.get("error_description") ? `: ${u.searchParams.get("error_description")}` : ""}`));
-      });
-      const timer = setTimeout(() => { finish(); reject(new Error("the approval was not finished in time")); }, 5 * 60_000);
-      const finish = () => { clearTimeout(timer); server.close(); server.closeIdleConnections?.(); if (pending?.server === server) pending = null; };
-      cancel = () => { finish(); reject(new Error("cancelled")); };
-      server.on("error", (e) => { finish(); reject(e.code === "EADDRINUSE" ? new Error(`another program is using port ${port}, which this app's approval needs`) : e); });
-      pending = { server, cancel: () => cancel() };
-      server.listen(port, "127.0.0.1", () => { ready(server.address().port); });
-    });
-    done.catch(() => {});
-    return { port: port2, code: done, cancel: () => cancel?.() };
-  }
   async function approve(c, { conn, way, fields }) {
+    if (way.githubDevice) {
+      pending?.cancel();
+      const controller=new AbortController();
+      const flow=pending={cancel:()=>controller.abort()};
+      try {
+        const result=await require("./github-device.cjs").githubDevice({
+          fetch,signal:controller.signal,includePrivate:fields.includePrivate===true,
+          show:async code=>{
+            flow.githubCode=code;
+            await changed();
+            controller.signal.throwIfAborted();
+            await shell.openExternal("https://github.com/login/device");
+          }
+        });
+        app.focus({steal:true});
+        return result;
+      } finally {
+        if(pending===flow) pending=null;
+        void changed().catch(()=>{});
+      }
+    }
     const d = await c.discover({ fetch, url: way.url });
     if (d.open) return { kind: "open" };
     pending?.cancel();
-    const p = c.pkce(); const wait = waitForCode({ port: way.app ? FIXED_PORT : 0, state: p.state, name: conn.name });
+    const p = c.pkce(); const wait = pending = browserApproval.begin(p.state);
     try {
-      const redirect = `http://127.0.0.1:${await Promise.race([wait.port, wait.code])}/callback`;
+      const redirect = browserApproval.redirect;
       const client = way.app
         ? { clientId: String(fields.clientId ?? "").trim() || (() => { throw new Error(`paste the client id of ${way.app.label}`); })(), clientSecret: String(fields.clientSecret ?? "").trim() || null }
         : await c.registerClient({ fetch, meta: d.meta, redirect });
@@ -132,7 +131,7 @@ exports.create = function create({ SMOKE, send, stateDir, canWriteState, routes 
       const t = await c.exchangeCode({ fetch, tokenEndpoint: d.meta.token_endpoint, client, code, verifier: p.verifier, redirect, resource: d.resource });
       try { app.focus({ steal: true }); } catch { /* the window is still there */ }
       return { kind: "oauth", oauth: { ...t, tokenEndpoint: d.meta.token_endpoint, client, resource: d.resource } };
-    } catch (e) { wait.cancel(); throw e; }
+    } finally { wait.cancel(); if (pending===wait) pending=null; }
   }
 
   handle("state", state);
@@ -184,11 +183,27 @@ exports.create = function create({ SMOKE, send, stateDir, canWriteState, routes 
     noWrites(); const c = await C(); const conn = (await read()).items[id]; if (!conn || conn.way.kind !== "oauth") throw new Error("that connection has nothing to approve");
     const entry = conn.catalogId ? c.catalogEntry(conn.catalogId) : null; const src = entry?.ways.find((w) => w.kind === "oauth" && w.url === conn.way.url) ?? { kind: "oauth", url: conn.way.url };
     const old = secrets()[id]?.oauth?.client;
-    const got = await approve(c, { conn, way: src, fields: { clientId: fields.clientId ?? (src.app ? old?.clientId : undefined), clientSecret: fields.clientSecret ?? (src.app ? old?.clientSecret : undefined) } });
+    const got = await approve(c, { conn, way: src, fields: { includePrivate: src.githubDevice && secrets()[id]?.oauth?.scope?.split(/[, ]+/).includes("repo"), clientId: fields.clientId ?? (src.app ? old?.clientId : undefined), clientSecret: fields.clientSecret ?? (src.app ? old?.clientSecret : undefined) } });
     if (got.kind === "oauth") setSecret(id, { oauth: got.oauth });
+    await patch(id,{organization:null,connectedAt:new Date().toISOString()});
     drop(id); await refreshTools(id); return changed();
   });
   handle("disconnect", async ({ id }) => { noWrites(); const c = await C(); const st = c.readState(DIR); delete st.items[id]; c.writeState(DIR, st); setSecret(id, null); drop(id); return changed(); });
+  handle("organizations", async ({id,connectedAt,select})=>{
+    noWrites();
+    const c=await C(),conn=(await read()).items[id];
+    if(!conn?.enabled || conn.connectedAt!==connectedAt || !c.publicConn(conn).supportsOrganizations)
+      throw Error("Check the connection and try again.");
+    const rows=c.organizationChoices(await withClient(conn,cl=>cl.callTool("list_organizations",{})));
+    if(select===undefined)return rows;
+    const choice=rows.find(r=>r.id===select);
+    const state=c.readState(DIR),current=state.items[id];
+    if(!choice || !current?.enabled || current.connectedAt!==connectedAt)throw Error("Organization unavailable. Refresh the list.");
+    current.organization=choice;
+    c.writeState(DIR,state);
+    await changed();
+    return rows;
+  });
   handle("toggle", async ({ id, enabled, changes, assistant, departments }) => {
     noWrites(); const ch = {};
     if (typeof enabled === "boolean") ch.enabled = enabled;
@@ -204,10 +219,14 @@ exports.create = function create({ SMOKE, send, stateDir, canWriteState, routes 
   // ---------------------------------------------------------------- the gateway (for `switchyard connections` / `switchyard use`)
   let gate = null;
   const gateFile = stateDir ? path.join(stateDir, ".gateway.json") : null;
-  async function use({ who, connection, tool, args }) {
+  async function use({ who, connection, tool, args, readOnly=false, expectedAccount, expectedOrganization }) {
     const c = await C(); const conn = (await read()).items[String(connection ?? "")];
+    if(expectedAccount && conn?.connectedAt!==expectedAccount) return {ok:false,error:"Connection changed. Select the account again."};
     const no = c.refusal(conn, who, String(tool ?? ""));
     if (no) { const asked = conn && typeof who === "object" ? await askFor(conn, who, String(tool ?? ""), no).catch(() => null) : null; return { ok: false, error: asked ? `${no}. ${asked}` : no }; }
+    if(readOnly && !conn.tools.find(t=>t.name===tool)?.readOnly) return {ok:false,error:"This tool is no longer read-only."};
+    if(expectedOrganization!==undefined && expectedOrganization!==(conn.organization?.id??null))return {ok:false,error:"Organization changed. Review the target again."};
+    try { args=c.organizationArgs(conn,tool,args); } catch(e){return {ok:false,error:e.message};}
     const t0 = Date.now(); const whoName = typeof who === "object" ? who.id : who;
     try {
       const r = await withClient(conn, (cl) => cl.callTool(tool, args && typeof args === "object" ? args : {}));
@@ -276,8 +295,14 @@ exports.create = function create({ SMOKE, send, stateDir, canWriteState, routes 
     });
   }
   function stop() {
+    pending?.cancel();
     for (const id of [...clients.keys()]) drop(id);
     if (gate) { try { gate.server.close(); } catch { /* closing */ } try { const j = JSON.parse(fs.readFileSync(gateFile, "utf8")); if (j.pid === process.pid) fs.rmSync(gateFile, { force: true }); } catch { /* gone */ } gate = null; }
   }
-  return { state, startGateway, stop, use, applyAsks };
+  async function codeList(who) {
+    const c=await C(),st=await read();
+    return Object.values(st.items).filter(x=>!c.refusal(x,who,null))
+      .map(x=>({id:x.id,name:x.name,connectedAt:x.connectedAt,organization:x.organization,changesDisabled:!x.changes && x.tools.some(t=>!t.readOnly),tools:x.tools.filter(t=>x.changes||t.readOnly)}));
+  }
+  return { state, startGateway, stop, use, applyAsks, codeList };
 };

@@ -1,7 +1,7 @@
 // Review Room · Sessions: every agent session the Switchyard knows, high level first. The band (running now, queued,
 // waiting on someone, ended in 24 h, tokens), the groups with a pip per department, then the lanes: group ->
 // department (authority, live count) -> session cards (what, where it came from, who, state, tokens, latest
-// line, autonomy actions). A card opens the session docked below (review-dock.tsx): the live Workbench session to read,
+// line, autonomy actions). A card opens the session docked below (review-dock.tsx): the live Harness session to read,
 // type and steer in. Arrows move between cards, Enter opens, Esc closes. Derivations: src/lib/sessions.ts.
 import { providerName } from "../lib/models";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KE } from "react";
@@ -40,7 +40,7 @@ function useQuestions(ids: string): Record<string, string> | undefined {
   return q;
 }
 
-/** Cards and the band, re-derived when the record, the live runs, the pending questions or the Workbench's waiting
+/** Cards and the band, re-derived when the record, the live runs, the pending questions or the Harness's waiting
  * sessions change. */
 export function useSessions() {
   const s = useSnapshot(); const live = useLiveRuns(); const waiting = useWaiting().map((n) => n.sessionId).join(",");

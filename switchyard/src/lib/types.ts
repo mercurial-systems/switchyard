@@ -96,7 +96,7 @@ export interface RunRecord {
   /** decide/unblock runs: the decision or blocker the executive run was started to settle */ decisionId?: string | null; blockerId?: string | null;
   requestedBy: string | null; requestedAt: string | null; sessionId: string | null; pid: number | null;
   startedAt: string | null; finishedAt: string | null; exitCode: number | null; costUsd: number | null; summary: string | null;
-  /** harness runs: sessionId is the engine agent id (the Workbench's #/session/<id>) */
+  /** harness runs: sessionId is the conversation shared across runs */
   runtime?: Runtime; provider?: Provider | null; model?: string | null; permissionMode?: AccessMode | null;
   /** harness runs: tokens counted against the cap (input - cache reads + output), the cache reads beside them (not
    * counted), and the cap that stopped it */
@@ -216,11 +216,11 @@ export interface SwitchyardInfo {
 /** electron/harness.cjs status(): the engine the app supervises. */
 export interface HarnessStatus {
   state: "off" | "missing" | "starting" | "ready" | "down"; error: string | null; since: number; attached?: boolean; retryInMs?: number;
-  home: string; engine: string | null; codex: string | null; settingsFile: string; workbench: string | null;
+  home: string; engine: string | null; codex: string | null; settingsFile: string;
 }
 /** A Claude or Codex sign-in on this Mac, as the engine's provider scan sees it (existence only), with plan windows. */
 export interface ProviderStatus { providerId: Provider; credentials: "available" | "missing" | "error" | "unknown"; enabled: boolean; fiveHour: number | null; weekly: number | null; /** false: the engine holds no plan reading for this account yet */ reported?: boolean }
-export interface HarnessNotice { kind: "question" | "finished"; sessionId: string; title: string | null; agentId: string | null }
+export interface HarnessNotice { kind: "question" | "answered" | "finished"; sessionId: string; title: string | null; agentId: string | null }
 /** core/runtime.mjs readRunLog: a run's saved output, parsed. */
 export interface RunLog {
   runId: string; path: string; missing: boolean; lines: string[]; truncated: number; sessionId: string | null; model: string | null;

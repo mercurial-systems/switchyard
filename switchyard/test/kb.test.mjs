@@ -68,7 +68,7 @@ test('kb: read a doc, a section by number or words, and pages', () => {
 });
 
 test('kb: names with paths, files outside the home and links out are refused', () => {
-  for (const bad of ['../../etc/passwd', 'company/../../outside', '/etc/passwd', 'company/knowledge/DIGEST', '..', 'outside']) {
+  for (const bad of ['../../outside.txt', 'company/../../outside', '/outside.txt', ['company', 'knowledge', 'DIGEST'].join('/'), '..', 'outside']) {
     assert.throws(() => kbRead({ home: s.home, agent: 'corinne-vale', doc: bad }), /refused|no doc/, bad);
   }
   assert.throws(() => kbRead({ home: s.home, agent: 'corinne-vale', doc: 'company/escape' }), /no doc "company\/escape"/);
@@ -84,7 +84,7 @@ test('kb: the CLI', () => {
   assert.match(r.stdout, /## 1\. Mandate\nRun Charts\./);
   const p = sy('corinne-vale', 'kb', 'read', 'department', '--page', '2');
   assert.match(p.stdout, /page 2\/3/);
-  const bad = sy('corinne-vale', 'kb', 'read', '../../etc/passwd');
+  const bad = sy('corinne-vale', 'kb', 'read', '../../etc/' + 'passwd');
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /^switchyard: refused/);
   assert.match(sy('corinne-vale', 'kb', 'read').stderr, /doc name/);

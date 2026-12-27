@@ -1,0 +1,74 @@
+.cx-input-wrap { position:relative; margin-bottom:12px; }
+.cx-compose .cx-input-wrap textarea { position:relative; margin:0; z-index:1; }
+.cx-mirror, .cx-compose .cx-input-wrap textarea {
+  box-sizing:border-box; font:400 17px/1.5 var(--sans); padding:2px 6px; letter-spacing:normal;
+  white-space:pre-wrap; overflow-wrap:break-word; tab-size:8; font-kerning:none;
+}
+.cx-mirror { position:absolute; inset:0; color:var(--fg); pointer-events:none; overflow:hidden; }
+.cx-mirror + textarea[data-code=prompt] { color:transparent; caret-color:var(--cream); }
+.cx-mirror + textarea::selection { background:#76acfe55; color:transparent; }
+.cx-at-slot { position:relative; color:transparent; }
+.cx-app-mark { width:18px; height:18px; display:inline-grid; place-items:center; flex:none; color:#91bff8; }
+.cx-app-mark img, .cx-app-mark svg { width:100%; height:100%; object-fit:contain; border-radius:3px; display:block; }
+.cx-app-mark[data-brand=github] img { filter:invert(1); }
+.cx-app-mark[data-brand=linear] img {filter:brightness(0) saturate(100%) invert(69%) sepia(34%) saturate(1900%) hue-rotate(198deg) brightness(112%);}
+.cx-at-slot .cx-app-mark { position:absolute; width:min(16px, 96%); height:16px; top:50%; right:2px; transform:translateY(-50%); }
+.cx-context {
+  position:absolute; bottom:calc(100% + 8px); left:0; width:100%; z-index:9;
+  max-height:min(370px,40vh); overflow:auto; overscroll-behavior:contain; padding:6px;
+  border:1px solid #ffffff21; border-radius:17px; background:#1b1b1b; box-shadow:0 12px 36px #0009;
+  scrollbar-width:thin; scrollbar-color:#ffffff32 transparent;
+}
+.empty-session .cx-context {max-height:min(325px,34vh)}
+.cx-context .cx-group {font:500 13px/20px var(--sans); color:#a7a6a2; padding:11px 11px 4px;}
+.cx-context > div:first-child .cx-group {padding-top:4px}
+.cx-compose .cx-context button {
+  width:100%; border:0; background:transparent; justify-content:flex-start; gap:10px;
+  padding:0 11px; height:36px; border-radius:9px; color:#f4f3ef; font:400 15px/1.3 var(--sans);
+  text-align:left; white-space:nowrap; transition:none;
+}
+.cx-compose .cx-context button[aria-selected=true] {background:#ffffff12;}
+.cx-context button>svg {width:18px; height:18px; flex:none; stroke-width:1.65; color:#c7c6c1}
+.cx-context button>svg:last-child {margin-left:auto;}
+.cx-context button>span:not(.cx-app-mark),.cx-context small {overflow:hidden;text-overflow:ellipsis;}
+.cx-context small {font-size:13px; color:#a7a6a2; flex:0 1 auto; min-width:0;}
+.cx-context button>span:not(.cx-app-mark) {flex-shrink:0;max-width:72%;}
+@media(prefers-reduced-motion:no-preference){
+  .cx-context { animation:cx-context-enter .12s ease-out; }
+  @keyframes cx-context-enter {from{transform:translateY(4px);opacity:.4}}
+}
+/* Keep the textarea's advance widths and space breaks, even for multiword names. */
+.cx-connection-word {
+  display:inline-block;
+  transform:scale(1.01,1.08);
+  transform-origin:center 65%;
+  -webkit-text-stroke:.68px currentColor;
+  filter:brightness(1.13);
+}
+
+.cx-compose .cx-commands {
+  width:min(100%,530px); padding:7px; background:linear-gradient(#222,#191919);
+  box-shadow:0 14px 46px #0009, inset 0 1px #ffffff08;
+}
+.cx-commands .cx-group {padding:10px 12px 5px;color:#aaa9a5}
+.cx-commands > div:not(:first-child) .cx-group {margin-top:5px;border-top:1px solid #ffffff12}
+.cx-compose .cx-commands button {height:38px;gap:12px}
+.cx-compose .cx-commands button[aria-selected=true] {background:#ffffff16}
+.cx-commands button[aria-selected=true]>svg:first-child {color:#a5d8ff}
+.cx-commands button>span {font-weight:500}
+.cx-commands button>svg:last-child {width:14px;color:#999}
+.cx-commands button:disabled {opacity:.55}
+.cx-invited{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;max-height:94px;overflow:auto}
+.cx-invited button{display:inline-flex;align-items:center;gap:6px;padding:4px 9px 4px 5px;border-radius:12px;font-size:13px;background:var(--ink-3);color:var(--fg)}
+.cx-invited button:hover{background:var(--ink-4)}
+.cx-context button .cx-employee{display:flex;align-items:center;width:22px}
+
+.cx-editor { position:relative; }
+.cx-compose .cx-input-wrap[data-compact=true] textarea,
+.sc-chat .sc-compose[data-compact=true] textarea { max-height:calc(2lh + 10px); }
+:is(.cx-compose,.sc-chat) button.cx-draft-fold {
+  display:flex; align-items:center; gap:5px; padding:3px 8px; margin:0 0 3px 3px;
+  color:var(--fg-1); background:var(--ink-3); border-radius:8px;
+  font:500 13px/1.5 var(--sans); cursor:pointer;
+}
+:is(.cx-compose,.sc-chat) button.cx-draft-fold:hover { color:var(--fg); background:var(--ink-4); }

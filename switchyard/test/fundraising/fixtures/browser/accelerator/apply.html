@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Foundry Accelerator — Apply</title><link rel="stylesheet" href="../style.css">
+<style>section[hidden] { display: none; } .steps { display: flex; gap: 8px; font-size: 13px; color: #666; } .steps .on { color: #111; font-weight: 600; } button.secondary { background: #ddd; color: #111; }</style></head>
+<body>
+<h1>Apply to Foundry Accelerator — Winter 2027</h1>
+<p class="muted">Local fixture form. Submissions only reach the local fixture server.</p>
+<div class="steps"><span data-dot="1" class="on">1. Company</span><span data-dot="2">2. Founders &amp; traction</span><span data-dot="3">3. Raise &amp; documents</span></div>
+<form method="post" action="/accelerator/apply" enctype="multipart/form-data">
+  <section data-step="1">
+    <h2>Company</h2>
+    <label for="company_name">Company name</label><input id="company_name" name="company_name" type="text" required>
+    <label for="website">Company website</label><input id="website" name="website" type="url" placeholder="https://">
+    <label for="one_liner">Describe your company in one sentence (max 140 characters)</label><input id="one_liner" name="one_liner" type="text" maxlength="140" required>
+    <label for="stage">Stage</label>
+    <select id="stage" name="stage" required><option value="">Choose…</option><option>Idea</option><option>Pre-seed</option><option>Seed</option><option>Series A</option></select>
+    <label for="location">Where is the company based?</label><input id="location" name="location" type="text">
+    <button type="button" data-next="2">Next</button>
+  </section>
+  <section data-step="2" hidden>
+    <h2>Founders &amp; traction</h2>
+    <label for="founder_email">Founder email</label><input id="founder_email" name="founder_email" type="email" required>
+    <label for="founders">Who are the founders? Roles and relevant background.</label><textarea id="founders" name="founders" rows="4" required></textarea>
+    <label for="traction">What traction do you have so far?</label><textarea id="traction" name="traction" rows="4" required maxlength="1000"></textarea>
+    <label for="mrr">Current MRR (USD)</label><input id="mrr" name="mrr" type="number">
+    <button type="button" class="secondary" data-next="1">Back</button> <button type="button" data-next="3">Next</button>
+  </section>
+  <section data-step="3" hidden>
+    <h2>Raise &amp; documents</h2>
+    <label for="raising">How much are you raising (USD)?</label><input id="raising" name="raising" type="number">
+    <label for="why_now">Why is now the right time for this company? (max 600 characters)</label><textarea id="why_now" name="why_now" rows="4" maxlength="600" required></textarea>
+    <label for="heard">How did you hear about Foundry?</label>
+    <select id="heard" name="heard"><option value="">Choose…</option><option>Friend or founder</option><option>Investor</option><option>Event</option><option>Online</option></select>
+    <label for="deck">Pitch deck (PDF)</label><input id="deck" name="deck" type="file" accept="application/pdf" required>
+    <label><input type="checkbox" name="remote" value="yes"> Fully remote team</label>
+    <button type="button" class="secondary" data-next="2">Back</button> <button type="submit">Submit application</button>
+  </section>
+</form>
+<script>
+  for (const button of document.querySelectorAll("[data-next]")) button.addEventListener("click", () => {
+    const step = button.getAttribute("data-next");
+    for (const section of document.querySelectorAll("section[data-step]")) section.hidden = section.getAttribute("data-step") !== step;
+    for (const dot of document.querySelectorAll("[data-dot]")) dot.className = dot.getAttribute("data-dot") === step ? "on" : "";
+    window.scrollTo(0, 0);
+  });
+</script>
+</body></html>

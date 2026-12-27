@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pitch deck</title>
+<style>
+  :root { color-scheme: dark; --bg: #0b0c0e; --panel: #15171b; --line: #262a31; --text: #f2f4f7; --muted: #9aa3af; --accent: #e8eefc; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 14px 20px; background: rgb(11 12 14 / 0.9); border-bottom: 1px solid var(--line); backdrop-filter: blur(8px); }
+  header h1 { flex: 1; margin: 0; font-size: 15px; font-weight: 600; }
+  header small { color: var(--muted); }
+  button, input { font: inherit; }
+  button { border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; }
+  button.primary { background: var(--accent); color: #0b0c0e; border-color: var(--accent); font-weight: 600; }
+  main { padding: 24px 16px 64px; }
+  .card { max-width: 380px; margin: 12vh auto 0; padding: 28px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  .card h2 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0 0 18px; color: var(--muted); }
+  .card input { width: 100%; padding: 10px 12px; margin-bottom: 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  .card .error { color: #ff8a8a; min-height: 1.5em; margin: 0 0 8px; }
+  .stage { width: 100%; max-width: 1280px; margin: 0 auto; }
+  .stage iframe { display: block; width: 1280px; border: 0; transform-origin: top left; background: transparent; }
+  .lock { color: var(--muted); font-size: 12px; text-align: center; margin-top: 16px; }
+</style>
+</head>
+<body>
+<header><h1 id="title">Pitch deck</h1><small id="note"></small><button id="download" hidden>Download PDF</button></header>
+<main id="main"><div class="card"><h2>Opening deck…</h2></div></main>
+<script>
+"use strict";
+const id = location.pathname.split("/").filter(Boolean)[1];
+const fragment = new URLSearchParams(location.hash.slice(1));
+const main = document.getElementById("main");
+const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+const api = (path, init) => fetch(`/api/shares/${id}/${path}`, init);
+
+function card(title, text, fields, submit, onSubmit) {
+  main.innerHTML = "";
+  const form = document.createElement("form");
+  form.className = "card";
+  form.innerHTML = `<h2></h2><p></p>${fields.map((f) => `<input name="${f.name}" type="${f.type}" placeholder="${f.placeholder}" autocomplete="${f.autocomplete || "off"}" required>`).join("")}<div class="error"></div><button class="primary" type="submit"></button><div class="lock">End-to-end encrypted. The host cannot read this deck.</div>`;
+  form.querySelector("h2").textContent = title;
+  form.querySelector("p").textContent = text;
+  form.querySelector("button").textContent = submit;
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    form.querySelector(".error").textContent = "";
+    try { await onSubmit(Object.fromEntries(new FormData(form))); } catch (error) { form.querySelector(".error").textContent = error.message; }
+  };
+  main.append(form);
+  form.querySelector("input")?.focus();
+}
+const fail = (message) => { main.innerHTML = ""; const c = document.createElement("div"); c.className = "card"; c.innerHTML = "<h2>Not available</h2><p></p>"; c.querySelector("p").textContent = message; main.append(c); };
+
+async function decrypt(envelope, key) {
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(envelope.iv) }, key, b64(envelope.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+async function passwordKey(envelope, password) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: b64(envelope.kdf.salt), iterations: envelope.kdf.iterations }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+}
+const linkKey = () => {
+  const k = fragment.get("k");
+  if (!k) throw new Error("This link is missing its key. Ask the founder for the full link.");
+  return crypto.subtle.importKey("raw", b64(k), "AES-GCM", false, ["decrypt"]);
+};
+
+async function fetchEnvelope(access) {
+  const response = await api("blob", { headers: access ? { "x-share-access": access } : {} });
+  if (!response.ok) throw new Error((await response.json()).error);
+  return await response.json();
+}
+
+function show(deck) {
+  document.title = deck.title;
+  document.getElementById("title").textContent = deck.title;
+  if (deck.pdf) {
+    const button = document.getElementById("download");
+    button.hidden = false;
+    button.onclick = () => {
+      const url = URL.createObjectURL(new Blob([b64(deck.pdf)], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = `${deck.title}.pdf`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    };
+  }
+  main.innerHTML = "";
+  scrollTo(0, 0);
+  const stage = document.createElement("div");
+  stage.className = "stage";
+  const frame = document.createElement("iframe");
+  frame.setAttribute("sandbox", ""); // static slides: no scripts, no same-origin access
+  frame.title = deck.title;
+  frame.srcdoc = deck.html;
+  stage.append(frame);
+  main.append(stage);
+  const fit = () => {
+    const scale = Math.min(1, stage.clientWidth / 1280);
+    const height = deck.slides * (720 + 24);
+    frame.style.height = `${height}px`;
+    frame.style.transform = `scale(${scale})`;
+    stage.style.height = `${height * scale}px`;
+  };
+  addEventListener("resize", fit);
+  fit();
+}
+
+(async () => {
+  const response = await api("meta");
+  const meta = await response.json();
+  if (!response.ok) return fail(meta.error);
+  document.getElementById("title").textContent = meta.title;
+  if (meta.expiresAt) document.getElementById("note").textContent = `Available until ${new Date(meta.expiresAt).toLocaleDateString()}`;
+  if (meta.audience === "link") return show(await decrypt(await fetchEnvelope(), await linkKey()));
+  if (meta.audience === "password") {
+    const envelope = await fetchEnvelope();
+    return card("Password required", "The founder protected this deck with a password.", [{ name: "password", type: "password", placeholder: "Password", autocomplete: "current-password" }], "Open deck", async ({ password }) => {
+      try { show(await decrypt(envelope, await passwordKey(envelope, password))); } catch { throw new Error("Wrong password."); }
+    });
+  }
+  card("Verify your email", "This deck was shared with specific people. Enter your email to get a one-time code.", [{ name: "email", type: "email", placeholder: "you@fund.com", autocomplete: "email" }], "Send code", async ({ email }) => {
+    await api("code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
+    card("Check your inbox", `If ${email} has access, a 6-digit code is on its way.`, [{ name: "code", type: "text", placeholder: "123456", autocomplete: "one-time-code" }], "Verify", async ({ code }) => {
+      const verify = await api("verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, code }) });
+      const result = await verify.json();
+      if (!verify.ok) throw new Error(result.error);
+      show(await decrypt(await fetchEnvelope(result.access), await linkKey()));
+    });
+  });
+})().catch((error) => fail(error.message));
+</script>
+</body>
+</html>

@@ -677,3 +677,15 @@ html[data-os="other"] .ob-top { padding-left: 26px; }
 .hc-new:disabled { opacity: .45; cursor: default; }
 .os .hc-h { display: flex; align-items: baseline; gap: 6px; }
 .os .hc-h .os-all { margin-left: auto; font-size: 11.5px; text-transform: none; letter-spacing: 0; }
+
+.stage > .fundraising { height:100%; min-height:0; position:relative; isolation:isolate; }
+.raise-stage {height:100%;display:grid;place-items:center;color:var(--fg-1)}
+.raise-stage [role=alert] {max-width:580px;overflow-wrap:anywhere}
+.raise-opening {font-size:15px;letter-spacing:.01em}
+
+.switchyard .raise-brief {display:grid;grid-template-columns:1.5fr repeat(3,minmax(0,1fr));gap:1px;background:var(--hair-2);border:1px solid var(--hair-2);border-radius:12px;overflow:hidden}
+.switchyard .raise-brief button {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:7px;height:auto;min-height:78px;margin:0;border:0;border-radius:0;background:var(--ink-2);color:var(--fg-1);font:inherit;font-size:13px;line-height:1.25;text-align:left;padding:16px 19px;white-space:normal}
+.switchyard .raise-brief button:hover,.switchyard .raise-brief button:focus-visible {background:var(--ink-3);color:var(--ice)}
+.switchyard .raise-brief strong {display:flex;gap:8px;align-items:center;color:var(--fg);font-weight:500;font-size:17px;letter-spacing:-.02em}
+.switchyard .raise-brief strong span {color:var(--ice);font-size:15px}
+@media(max-width:980px){.switchyard .raise-brief{grid-template-columns:repeat(2,minmax(0,1fr))}}

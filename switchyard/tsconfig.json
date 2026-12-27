@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
@@ -10,10 +14,37 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "allowImportingTsExtensions": true,
     "baseUrl": ".",
-    "paths": { "@/*": ["src/beui/*"] }
+    "paths": {
+      "@/*": [
+        "src/beui/*"
+      ],
+      "@fund/*": [
+        "src/fundraising/ui/*"
+      ],
+      "@app/*": [
+        "src/fundraising/*"
+      ],
+      "@shared/*": [
+        "shared/fundraising/*"
+      ],
+      "@investors": [
+        "core/investors/index.ts"
+      ]
+    }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": [
+    "src",
+    "vite.config.ts",
+    "electron/fundraising",
+    "shared/fundraising",
+    "core/investors",
+    "test/fundraising",
+    "test/investors",
+    "vitest.config.ts"
+  ]
 }

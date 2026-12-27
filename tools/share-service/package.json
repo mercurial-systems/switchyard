@@ -1,0 +1,9 @@
+{
+  "name": "runway-share-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Self-hostable host for end-to-end encrypted Runway deck shares (stores ciphertext only).",
+  "scripts": { "start": "node server.mjs" },
+  "engines": { "node": ">=24.0.0" }
+}

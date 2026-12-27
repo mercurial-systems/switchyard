@@ -14,16 +14,6 @@ let engine: Promise<Engine> | null = null;
 const load = () => (engine ??= import("../lib/cast3d").then((m) => m.create()));
 
 const flat = (c: Cast, f: Frame) => `data:image/svg+xml;utf8,${encodeURIComponent(svgFor(c, f))}`;
-/** A character's three still frames for the Workbench's /host/cast: 3D pictures (PNG), or the flat drawing without WebGL. */
-export async function castFrames(c: Cast): Promise<Record<Frame, string>> {
-  try {
-    const e = await load();
-    const [open, blink, talk] = await Promise.all([e.still(c, "open"), e.still(c, "blink"), e.still(c, "talk")]);
-    return { open, blink, talk };
-  }
-  catch { return { open: svgFor(c, "open"), blink: svgFor(c, "blink"), talk: svgFor(c, "talk") }; }
-}
-
 export function Character({ c, mood = "idle", size = 28, title }: { c: Cast; mood?: Mood; size?: number; title?: string }) {
   const ref = useRef<HTMLCanvasElement>(null); const handle = useRef<Handle | null>(null); const now = useRef({ mood, size }); now.current = { mood, size };
   const [noGl, setNoGl] = useState(false);

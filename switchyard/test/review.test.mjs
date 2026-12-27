@@ -5,7 +5,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, chmodSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { scratch } from './helpers.mjs';
+import { scratchQueue as scratch } from './helpers.mjs';
 import { SwitchyardRuleError } from '../core/rules.mjs';
 import { authorityOf } from '../core/queue.mjs';
 import { pumpRuns } from '../core/runtime.mjs';

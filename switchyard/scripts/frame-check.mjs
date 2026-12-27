@@ -1,5 +1,5 @@
 // Run after npm run build. Only synthetic companies are used, in a fresh Electron profile.
-// node scripts/frame-check.mjs [output directory] [comma-separated routes] [stress|interact|shots|engine]
+// node scripts/frame-check.mjs [output directory] [comma-separated routes] [stress|interact|shots]
 // SWITCHYARD_FRAME_APP may point to the packaged executable. Frame times are
 // renderer rAF intervals, not display presentation timestamps.
 import { spawnSync } from "node:child_process";
@@ -125,45 +125,24 @@ async function interact() {
   return {route,passed:true};
 }
 
-async function portraits(ids) {
-  let checked = 0;
-  for (const id of ids) {
-    const images = new Set();
-    for (const frame of ["open","blink","talk"]) {
-      const response = await fetch("/host/cast/s/"+encodeURIComponent(id)+"/"+frame+".png");
-      if (!response.ok || response.headers.get("content-type")!=="image/png") throw Error("Missing portrait for "+id);
-      const blob = await response.blob();
-      const bitmap = await createImageBitmap(blob);
-      if (bitmap.width !== 160 || bitmap.height !== 160) throw Error("Unexpected portrait size");
-      bitmap.close();
-      images.add(await blob.text());
-      checked++;
-    }
-    if (images.size !== 3) throw Error("Duplicate portraits for "+id);
-  }
-  return {checked};
-}
-
 const temp = mkdtempSync(join(process.platform === "darwin" ? "/tmp" : tmpdir(),"switchyard-fps-"));
 const home = join(temp,"company"), shots = resolve(process.argv[2] ?? ".tmp/frames");
 try {
   mkdirSync(shots,{recursive:true});
-  const {roster} = createWorkspace(home,draftOrg({company:"Test Company", founder:{name:"Sam"}, stage:"building", industry:"saas",what:"Build scheduling software",customers:"Local businesses",goal:"Ship a working calendar",tools:[]}));
+  createWorkspace(home,draftOrg({company:"Test Company", founder:{name:"Sam"}, stage:"building", industry:"saas",what:"Build scheduling software",customers:"Local businesses",goal:"Ship a working calendar",tools:[]}));
   const mode = process.argv[4];
-  const routes = process.argv[3] ?? (mode === "interact" ? "hire,atlas,dept:engineering:tasks" : mode === "engine" ? "harness" : "hire,map,dept:engineering,atlas");
+  const routes = process.argv[3] ?? (mode === "interact" ? "hire,atlas,dept:engineering:tasks" : "hire,map,dept:engineering,atlas");
   const binary = process.env.SWITCHYARD_FRAME_APP;
   const args = ["--user-data-dir="+join(temp,"profile")];
   if (!binary) args.unshift(".");
   const result = spawnSync(binary || electron, args, {
     encoding:"utf8",timeout:150000, env:{...process.env, SWITCHYARD_SMOKE:"1",SWITCHYARD_HOME:home,
-      SWITCHYARD_STATE_DIR:join(temp,"record"), SWITCHYARD_SMOKE_RUNS:"",SWITCHYARD_HARNESS_HOME:join(temp,"engine"), SWITCHYARD_SMOKE_HARNESS:mode === "engine" ? "1" : "",
+      SWITCHYARD_STATE_DIR:join(temp,"record"), SWITCHYARD_SMOKE_RUNS:"",
       SWITCHYARD_SMOKE_SHOTS:shots, SWITCHYARD_SMOKE_SIZE:"1180x780", SWITCHYARD_SMOKE_WAIT:"1600",
-      SWITCHYARD_SMOKE_HARNESS_EVAL:mode === "engine" ? "("+portraits.toString()+")("+JSON.stringify(roster.agents.map(a=>a.id))+")" : "",
       SWITCHYARD_SMOKE_ROUTES:routes, SWITCHYARD_SMOKE_EVAL:mode === "shots" ? "document.body.innerText.length" :
         mode === "interact" ? "("+interact.toString()+")()" : "("+measure.toString()+")("+(mode==="stress")+")"}});
   console.log(result.stdout);
-  const missingEngine = mode === "engine" && routes.split(",").includes("harness") && !result.stdout.includes('harness eval harness: {"checked":'+roster.agents.length*3+'}');
-  if (missingEngine || result.status !== 0 || (result.stdout.match(/^eval /gm) ?? []).length !== routes.split(",").length || /renderer errors:|unknown route|smoke failed:|eval .*: "/.test(result.stdout)) {
+  if (result.status !== 0 || (result.stdout.match(/^eval /gm) ?? []).length !== routes.split(",").length || /renderer errors:|unknown route|smoke failed:|eval .*: "/.test(result.stdout)) {
     console.error(result.stderr,result.error); process.exitCode = 1;
   }
 } finally {rmSync(temp,{recursive:true,force:true});}

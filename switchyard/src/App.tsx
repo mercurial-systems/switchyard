@@ -1,13 +1,14 @@
+import Raise, { raiseSpaces } from "./views/Raise";
 // The shell, laid out like a desktop chat app: a sidebar (brand, new chat, search, the spaces, the departments by group
 // with health dots, and the founder's row) beside the main column (a slim bar with the page name, the company counts and
 // the master STOP; the app banners; the stage = the current route's view). Home is the chat with the founder's
 // assistant. The task drawer overlays. ⌘K quick jump, ⌘B folds the sidebar, esc closes overlays.
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Activity, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { CommandPalette, type CommandItem } from "@/components/motion/command-palette";
 import { NumberTicker } from "@/components/motion/number-ticker";
 import { Avatar, Dot, ErrorBoundary, Icon, Pill, useNow } from "./components";
 import { bridge as assistant } from "./views/ceo-assistant";
-import { closeTask, navigate, openTask, parseRoute, routeKey, useOpenTask, useRoute, type Route } from "./lib/routes";
+import { useCodeSettings, closeCodeSettings, useCodeMode, setCodeMode, closeTask, navigate, openTask, parseRoute, routeKey, useOpenTask, useRoute, type Route } from "./lib/routes";
 import { ceoItems, deptGroups, deptStats, isPendingReview, openCounts, presenceOf } from "./lib/select";
 import { append, stopAll, useSwitchyard, useSnapshot } from "./lib/store";
 import type { SwitchyardInfo, Snapshot } from "./lib/types";
@@ -25,15 +26,11 @@ import Harness from "./views/Harness";
 import { api } from "./lib/api";
 
 import { useWaiting } from "./lib/harness";
-import { castFrames } from "./components/Character";
-import logoMark from "./assets/brand/switchyard-mark.png";
-import { characterFor } from "./lib/characters";
+import { ModeSwitch } from "./code/ModeSwitch";
+const CodeWorkspace = lazy(() => import("./code/Workspace"));
 import { AgentCursors, CursorsToggle, setCursorsOn } from "./agentic/AgentCursors";
 import Onboarding from "./views/Onboarding";
 import yardArt from "./assets/art/yard-a.webp";
-import SignIn from "./views/SignIn";
-import Account from "./views/Account";
-import { account, useAccount } from "./lib/account";
 import "./settings.css";
 // Atlas pulls in three.js: loaded only when it opens
 const Atlas = lazy(() => import("./atlas/Atlas"));
@@ -65,11 +62,14 @@ function SwitchVeil() {
   setVeilNow = setV;
   useEffect(() => (window as unknown as { switchyard?: { onCompany?(cb: (m: { company?: string }) => void): () => void } }).switchyard?.onCompany?.((m) => intoStartup(m?.company || "your startup")) ?? undefined, []);
   useEffect(() => {
+    if (v?.phase === "out") {
+      const done = setTimeout(() => setV(null), 550);
+      return () => clearTimeout(done);
+    }
     if (v?.phase !== "hold") return;
     try { sessionStorage.removeItem(VEIL_KEY); } catch { /* a nicety */ }
     const t1 = setTimeout(() => setV((x) => (x ? { ...x, phase: "out" } : x)), 650);
-    const t2 = setTimeout(() => setV(null), 1200);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
+    return () => clearTimeout(t1);
   }, [v?.phase]);
   if (!v) return null;
   return <div className={`sy-veil ${v.phase}`} aria-live="polite">
@@ -81,57 +81,45 @@ export default function App() { return <><AppBody /><SwitchVeil /></>; }
 function AppBody() {
   const { snapshot, loading, error, reload, setup } = useSwitchyard();
   const route = useRoute(); const task = useOpenTask();
+  const coding = useCodeMode();
+  const settings = useCodeSettings();
+  const [visitedCode, setVisitedCode] = useState(false);
+  useEffect(() => {
+    if (coding) { setPalette(false); setVisitedCode(true); }
+  }, [coding]);
   const [palette, setPalette] = useState(false);
   const [folded, setFolded] = useState(() => { try { return localStorage.getItem("switchyard.side") === "folded"; } catch { return false; } });
   const fold = (v: boolean) => { setFolded(v); try { localStorage.setItem("switchyard.side", v ? "folded" : "open"); } catch { /* a convenience */ } };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); return; }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") { e.preventDefault(); setFolded((f) => { try { localStorage.setItem("switchyard.side", f ? "open" : "folded"); } catch { /* a convenience */ } return !f; }); return; }
-      if (e.key === "Escape" && !palette && task) closeTask();
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === "1" || e.key === "2") && !document.querySelector("dialog:modal")) {
+        e.preventDefault(); setCodeMode(e.key === "2"); return;
+      }
+      if (!coding && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); return; }
+      if (!e.shiftKey && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") { e.preventDefault(); setFolded((f) => { try { localStorage.setItem("switchyard.side", f ? "open" : "folded"); } catch { /* a convenience */ } return !f; }); return; }
+      if (!coding && e.key === "Escape" && !palette && task) closeTask();
     };
     addEventListener("keydown", onKey); return () => removeEventListener("keydown", onKey);
-  }, [palette, task]);
-  // The Workbench's "Agent profile" button: main maps the session to its Switchyard agent and sends the route.
-  useEffect(() => archive.onMenu((what) => { if (what === "import") openImport(); if (what === "restore") openImport({ restore: true }); }), []);
+  }, [coding, palette, task]);
+  useEffect(() => archive.onMenu((what) => { if (what === "import" || what === "restore") setCodeMode(false); if (what === "import") openImport(); if (what === "restore") openImport({ restore: true }); }), []);
   useEffect(() => api.onNavigate((r) => { const x = parseRoute(r); if (x) { closeTask(); navigate(x); } }), []);
 
-  // The Workbench's agents wear the same characters (electron/harness.cjs /host/cast): send every agent's name and frames.
   const roster = snapshot?.roster;
-  useEffect(() => {
-    if (!roster) return;
-    // each agent's three still pictures for the Workbench, drawn a few at a time so the app stays smooth
-    let gone = false;
-    void (async () => {
-      const agents: Record<string, { name: string; title: string; frames: { open: string; blink: string; talk: string } }> = {};
-      for (const a of roster.agents) {
-        if (gone) return;
-        agents[a.id] = { name: a.name, title: a.title, frames: await castFrames(characterFor(a)) };
-      }
-      if (!gone) api.harnessCast({ agents });
-    })();
-    return () => { gone = true; };
-  }, [roster]);
-
   const [info, setInfo] = useState<SwitchyardInfo | null>(null);
   useEffect(() => { api.info().then(setInfo, () => setInfo(null)); }, []);
-  const full = route.name === "map" || route.name === "harness" || route.name === "atlas" || route.name === "home" || route.name === "computer";
+  const full = route.name === "raise" || route.name === "map" || route.name === "harness" || route.name === "atlas" || route.name === "home" || route.name === "computer";
 
-  // The front door: no account on this computer yet, or signed out (lib/account.ts). Test windows are not gated.
-  const acct = useAccount();
   const settingUp = useRef(false); const [, bump] = useState(0);
-  useEffect(() => { if (acct?.account?.signedIn && !acct.account.name && roster?.ceo.name && roster.ceo.name !== "Founder") void account.rename(roster.ceo.name).catch(() => {}); }, [acct?.account?.signedIn, acct?.account?.name, roster?.ceo.name]);
-  if (!acct) return <div className="switchyard setup" />;
-  if (!acct.skip && !acct.account?.signedIn) return <div className="switchyard setup"><ErrorBoundary name="sign in"><SignIn state={acct} /></ErrorBoundary></div>;
   // Setup stays on screen until the founder walks in: the company appearing on disk must not cut the last screen short.
-  if ((setup && !snapshot) || settingUp.current) { settingUp.current = true; return <div className="switchyard setup"><ErrorBoundary name="setup"><Onboarding onDone={async () => { navigate({ name: "home" }); await reload(); settingUp.current = false; bump((n) => n + 1); }} /></ErrorBoundary></div>; }
+  if ((setup && !snapshot) || settingUp.current) { settingUp.current = true; return <div className="switchyard setup"><ErrorBoundary name="setup"><Onboarding onDone={async (code) => { navigate({ name: "home" }); await reload(); if(code){setCodeMode(true); navigate({name:"models"});} settingUp.current = false; bump((n) => n + 1); }} /></ErrorBoundary></div>; }
 
   return <div className={`switchyard ${folded ? "side-folded" : ""}`}>
+    <Activity mode={coding && snapshot ? "hidden" : "visible"}>
     <ErrorBoundary name="sidebar"><Side route={route} folded={folded} onFold={() => fold(true)} onSearch={() => setPalette(true)} /></ErrorBoundary>
     <div className="main">
       <ErrorBoundary name="top bar"><Bar route={route} folded={folded} onUnfold={() => fold(false)} onSearch={() => setPalette(true)} /></ErrorBoundary>
       {snapshot && <Banners info={info} stopped={snapshot.settings.autonomyPaused} />}
-      {snapshot && <StageArt at={routeKey(route)} />}
+      {snapshot && <StageArt at={route.name === "raise" ? "raise" : routeKey(route)} />}
       <main className={`stage ${full ? "full" : ""}`}>
         {error && snapshot && <div className="banner caution stage-banner"><Dot s="caution" /><div className="txt">Could not re-read the event log: {error}. Showing the last good copy.</div><button className="small" onClick={() => void reload()}>retry</button></div>}
         {!snapshot ? (loading
@@ -144,12 +132,41 @@ function AppBody() {
     {snapshot && <Palette s={snapshot} open={palette} onClose={() => setPalette(false)} />}
     {snapshot && <ErrorBoundary name="import"><ImportSheet /><DropToImport /></ErrorBoundary>}
     {snapshot && <ErrorBoundary name="agent cursors"><AgentCursors /></ErrorBoundary>}
+    </Activity>
+    {snapshot && coding && settings && <CodeSettings key={settings} page={settings}/>}
+    {snapshot && (coding || visitedCode) && <ErrorBoundary name="Code">
+        <Suspense fallback={<div className="code-opening">Opening Code…</div>}>
+          <CodeWorkspace visible={coding} folded={folded} fold={fold} startup={<Startups company={snapshot.roster.company} />}
+            banners={<Banners info={info} stopped={false} />} />
+        </Suspense>
+      </ErrorBoundary>}
   </div>;
+}
+
+function CodeSettings({page}:{page:"models"|"connections"}) {
+  const ref=useRef<HTMLDialogElement>(null);
+  const name=page==="models"?"Models":"Plugins";
+  useEffect(()=>{
+    const el=ref.current!;
+    el.showModal();
+    return ()=>el.close();
+  },[]);
+  return <dialog ref={ref} className="code-settings" aria-label={name}
+    onCancel={e=>{e.preventDefault();closeCodeSettings();}}
+    onKeyDown={e=>{if(e.key==="Escape" && ref.current?.querySelector(".cn-dialog")) e.preventDefault();}}>
+    <header><Icon name={page==="models"?"chip":"plug"} size={17}/>{name}
+      <button aria-label={"Close "+name} onClick={closeCodeSettings}><Icon name="x" size={17}/></button>
+    </header>
+    <ErrorBoundary name={name}><Suspense fallback={<p role="status">Opening {name}…</p>}>
+      {page==="models"?<Models/>:<Connections/>}
+    </Suspense></ErrorBoundary>
+  </dialog>;
 }
 
 function View({ route }: { route: Route }) {
   switch (route.name) {
     case "home": return <Home />;
+    case "raise": return <Raise tab={route.tab} />;
     case "map": return <SwitchyardMap />;
     case "ceo": return <CeoOffice />;
     case "townhall": return <TownHall />;
@@ -159,7 +176,6 @@ function View({ route }: { route: Route }) {
     case "dept": return <Department key={route.id} id={route.id} tab={route.tab} />;
     case "agent": return <Agent key={route.id} id={route.id} />;
     case "harness": return <Harness />;
-    case "account": return <Account />;
     case "connections": return <Suspense fallback={null}><Connections /></Suspense>;
     case "agents": return <Suspense fallback={null}><YourAgents /></Suspense>;
     case "messaging": return <Suspense fallback={null}><Messaging /></Suspense>;
@@ -175,6 +191,7 @@ function View({ route }: { route: Route }) {
 const SPACES: { route: Route; label: string; icon: string }[] = [
   { route: { name: "home" }, label: "Home", icon: "home" },
   { route: { name: "ceo" }, label: "Founder's Office", icon: "ceo" },
+  { route: { name: "raise" }, label: "Raise", icon: "wallet" },
   { route: { name: "review" }, label: "Review Room", icon: "review" },
   { route: { name: "townhall" }, label: "Town Hall", icon: "townhall" },
   { route: { name: "hub" }, label: "Coordination Hub", icon: "hub" },
@@ -204,7 +221,7 @@ function Side({ route, folded, onFold, onSearch }: { route: Route; folded: boole
   const newChat = () => { navigate({ name: "home" }); void assistant?.assistantReset().catch(() => {}); };
   return <aside className="side" aria-hidden={folded}>
     <div className="side-top"><button className="icon ghost" onClick={onFold} title={`Hide the sidebar (${MOD}B)`}><Icon name="sidebar" size={15} /></button></div>
-    <button className="side-brand" onClick={() => navigate({ name: "home" })} title="Home"><img className="mark" src={logoMark} alt="" /><b>Switchyard</b></button>
+    <ModeSwitch coding={false} />
     <Startups company={s.roster.company} />
     <div className="side-acts">
       <button className="side-row" onClick={newChat} title="Start a new conversation with your assistant; the current one is kept on disk"><Icon name="plus" size={15} /><span>New chat</span></button>
@@ -228,7 +245,6 @@ function Side({ route, folded, onFold, onSearch }: { route: Route; folded: boole
         <Avatar name={s.roster.ceo.name} size={26} /><span className="who"><b>{s.roster.ceo.name}</b><i>{s.roster.company || s.roster.ceo.title}</i></span>
         {c.ceo > 0 && <span className="n" title={`${c.ceo} waiting on you`}>{c.ceo}</span>}
       </button>
-      <button className="side-acct" data-on={route.name === "account" || undefined} onClick={() => navigate({ name: "account" })} title="Your account: wallet, sign-in and email"><Icon name="user" size={15} /></button>
     </div>
   </aside>;
 }
@@ -318,6 +334,7 @@ function Bar({ route, folded, onUnfold, onSearch }: { route: Route; folded: bool
       <button className="icon ghost" onClick={onUnfold} title={`Show the sidebar (${MOD}B)`}><Icon name="sidebar" size={16} /></button>
       <button className="icon ghost" onClick={onSearch} title={`Search (${MOD}K)`}><Icon name="search" size={16} /></button>
     </span>}
+    {folded && <ModeSwitch coding={false} compact />}
     <div className="bar-here">{here.to ? <a href="#" onClick={go(here.to)}>{here.crumb}</a> : <span>{here.crumb}</span>}<i>/</i><b className="ellipsis">{here.title}</b></div>
     <div className="bar-counts">
       <span title="agents working now: a live run, or their own Switchyard state"><Dot s={c.working ? "go" : "unknown"} /><b><NumberTicker value={c.working} /></b> working</span>
@@ -341,7 +358,7 @@ function StopControl({ s }: { s: Snapshot }) {
   const act = (f: () => Promise<unknown>) => async () => { setBusy(true); setErr(null); try { await f(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
   const fail = err && <span className="stop-err" title={err}>{err}</span>;
   if (!s.settings.autonomyPaused) return <span className="stop-ctl">
-    <button className="stop-all big" disabled={busy} onClick={act(() => stopAll("the top bar"))} title="Stop all sessions: every live session in every department stops now, the queues hold, and nothing starts or settles until you press Resume"><Icon name="stop" size={11} />Stop all</button>{fail}
+    <button className="stop-all big" disabled={busy} onClick={act(() => stopAll("the top bar"))} title="Stop company sessions and hold queues until you press Resume. Code sessions keep running."><Icon name="stop" size={11} />Stop all</button>{fail}
   </span>;
   const at = s.settings.pausedAt ? new Date(s.settings.pausedAt) : null;
   return <span className="stop-ctl">
@@ -356,13 +373,12 @@ function Banners({ info, stopped }: { info: SwitchyardInfo | null; stopped: bool
   return <div className="app-banners">
     {info?.test && <div className="app-banner test" title={`state: ${info.stateDir} · home: ${info.home}`}><b>TEST · scratch data</b><span>This window works on a scratch record ({info.stateDir}), not the switchyard.</span></div>}
     {info?.coreNotice && <div className="app-banner caution"><b>{info.coreNotice}</b><span>This app runs its own copy of the Switchyard code ({info.core}).</span></div>}
-    {stopped && <div className="app-banner stopped"><b>Everything is stopped.</b><span>No session runs in any department, and nothing starts or settles on its own. Press Resume to start again.</span></div>}
+    {stopped && <div className="app-banner stopped"><b>Company work is stopped.</b><span>Press Resume to restart department sessions and queues. Code sessions run independently.</span></div>}
   </div>;
 }
 
 // ------------------------------------------------------------------ ⌘K palette (beUI CommandPalette)
-/** Spaces, departments, agents and tasks (newest first). ⌘K is the shell's own shortcut, so the palette's is off. While
- * open it leaves a [data-overlay] marker: the Workbench is a native view and HarnessFrame hides it under overlays. */
+/** Spaces, departments, agents and tasks (newest first). ⌘K is the shell's own shortcut, so the palette's is off. */
 function Palette({ s, open, onClose }: { s: Snapshot; open: boolean; onClose: () => void }) {
   // Keep the palette mounted for its exit animation, but don't build and
   // search every agent/task on each event while the palette is closed.
@@ -371,6 +387,8 @@ function Palette({ s, open, onClose }: { s: Snapshot; open: boolean; onClose: ()
     if (!source) return [];
     const s = source;
     const out: CommandItem[] = SPACES.map((x) => ({ id: `space:${x.label}`, label: x.label, group: "Spaces", onSelect: () => navigate(x.route) }));
+    out.push({ id: "workspace:code", label: "Code", group: "Spaces", keywords: ["project","coding","repository"], onSelect: () => setCodeMode(true) });
+    for (const [tab,label] of raiseSpaces) out.push({ id: "raise:" + tab, label, group: "Raise", keywords: ["fundraising",tab], onSelect: () => navigate({name:"raise",tab}) });
     for (const d of s.roster.departments) out.push({ id: `dept:${d.id}`, label: d.name, group: "Departments", hint: d.group, keywords: [d.id, d.group], onSelect: () => navigate({ name: "dept", id: d.id }) });
     const dn = new Map(s.roster.departments.map((d) => [d.id, d.name]));
     for (const a of s.roster.agents) out.push({ id: `agent:${a.id}`, label: a.name, group: "Agents", keywords: [a.id, a.title, a.department, dn.get(a.department) ?? ""],

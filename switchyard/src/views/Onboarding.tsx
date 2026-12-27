@@ -26,7 +26,7 @@ const CAST = WINGS.map((d, k) => characterFor({ id: `wing-${d}`, title: ["Head o
 const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const headcount = (d: SetupDept) => 1 + d.teams.length + d.teams.reduce((n, t) => n + t.roles.length, 0);
 
-export default function Onboarding({ onDone }: { onDone: () => Promise<void> | void }) {
+export default function Onboarding({ onDone }: { onDone: (code?: boolean) => Promise<void> | void }) {
   const [opt, setOpt] = useState<SetupOptions | null>(null);
   const [step, setStep] = useState<Step>("hello");
   const [hired, setHired] = useState(0);
@@ -85,6 +85,19 @@ export default function Onboarding({ onDone }: { onDone: () => Promise<void> | v
   }
   // Everyone the plan hires, in the order they walk in: each department's lead, then each manager and their people.
   const people = useMemo(() => (plan?.departments ?? []).flatMap((d) => { const dept = d.key ?? d.name; return [{ name: d.lead.name, title: d.lead.title, level: "executive" as const, dept, deptName: d.name }, ...d.teams.flatMap((t) => [{ name: t.name, title: t.title, level: "manager" as const, dept, deptName: d.name }, ...t.roles.map((r) => ({ name: r.name ?? "New hire", title: r.title, level: "employee" as const, dept, deptName: d.name }))])]; }), [plan]);
+  async function startLocal() {
+    if(busy || !opt) return;
+    setBusy("draft");
+    setErr(null);
+    try {
+      // Local scaffolding only. No account, model prompt or agent run.
+      const draft=await api.setupDraft({...a,company:"Local workspace",founder:{name:"Founder"},
+        industry:"saas",what:"Software projects",customers:"My team",goal:"Build and review code"});
+      await api.setupCreate(draft);
+      await onDone(true);
+    } catch(e) {setErr(clean(e));}
+    finally {setBusy("");}
+  }
   async function create() {
     if (!plan) return;
     setStep("creating"); setErr(null); setHired(0);
@@ -100,7 +113,7 @@ export default function Onboarding({ onDone }: { onDone: () => Promise<void> | v
   // ⌘↵ / Enter (outside a text area) moves on
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Enter" || step === "creating" || busy || exp) return;
+      if (step === "hello" || e.key !== "Enter" || step === "creating" || busy || exp) return;
       const ta = (e.target as HTMLElement | null)?.tagName === "TEXTAREA";
       if ((ta && !(e.metaKey || e.ctrlKey)) || step === "team") return;
       if ((e.target as HTMLElement | null)?.closest("[data-own-enter]")) return;
@@ -125,16 +138,18 @@ export default function Onboarding({ onDone }: { onDone: () => Promise<void> | v
     <div className="ob-scroll">
       {!exp && step === "hello" && <div className="ob-intro" key="hello">
         <div className="ob-cast" aria-hidden>{CAST.map((c, k) => <span key={k} style={{ animationDelay: `${420 + k * 90}ms` }}><Character c={c} mood={k === 4 ? "talking" : "idle"} size={k === 4 ? 78 : k % 2 ? 54 : 62} /></span>)}</div>
-        <h1><span>Every founder needs a team.</span> <span>Here is yours.</span></h1>
-        <p className="ob-lede">Switchyard staffs your company with AI agents organised the way a real one is: departments, the people who lead them, and the people they hire. You set the direction and approve the work. Nothing runs until you say so.</p>
+        <h1>Switchyard Community</h1>
+        <p className="ob-lede">Start coding with an agent on this computer, or set up a company. Your workspace stays local. No Switchyard account required.</p>
+        {err && <div role="alert" className="ob-err">{err}</div>}
         <div className="ob-hello-acts">
-          <button type="button" className="ob-next big" autoFocus onClick={() => void next()}>Set up my company<Icon name="forward" size={15} /></button>
+          <button type="button" disabled={!!busy || !opt} className="ob-next big" onClick={() => void startLocal()}>{busy ? "Creating workspace…" : "Start coding"}<Icon name="forward" size={15} /></button>
+          <button type="button" disabled={!!busy} className="ob-quiet" onClick={() => void next()}>Set up my company</button>
           {hasComputer() && <button type="button" className="ob-quiet" onClick={() => void archive.pick().then(lookAt)}><Icon name="archive" size={14} />Restore a company from an export</button>}
         </div>
         {others.length > 0 && <div className="ob-back">Or go back to {others.map((o, k) => <span key={o.path}>{k ? ", " : ""}<button type="button" className="ob-link" onClick={() => { beginSwitch(o.company); void archive.open(o.path); }}>{o.company}{others.filter((y) => y.company === o.company).length > 1 ? ` (${o.path.split(/[\\/]/).filter(Boolean).slice(-1)[0]})` : ""}</button></span>)}</div>}
         <ul className="ob-promises">
           <li><Icon name="shield" size={14} /><span><b>Yours, on this computer.</b> The company is a folder you own and can export whole.</span></li>
-          <li><Icon name="chip" size={14} /><span><b>Runs on what you already pay for.</b> Your own Claude, ChatGPT or other plan.</span></li>
+          <li><Icon name="chip" size={14} /><span><b>Runs on what you already pay for.</b> Choose Claude Code, Codex, Gemini, Grok or Devin.</span></li>
           <li><Icon name="stop" size={14} /><span><b>Stopped until you press Resume.</b> You see the plan before anyone starts.</span></li>
         </ul>
       </div>}
@@ -164,7 +179,6 @@ export default function Onboarding({ onDone }: { onDone: () => Promise<void> | v
             </button>)}
           </div>}
           {exp.problems.map((x) => <div className="ob-err" key={x}>{x}</div>)}
-          {!restored && exp.appFiles.length > 0 && <p className="ob-hint">Also in the file: {[exp.appFiles.some((f) => f.includes("account")) && "your sign-in (sealed; it opens only on the computer it was made on)", exp.appFiles.some((f) => f.includes("harness")) && "the engine's session history"].filter(Boolean).join(" and ")}.</p>}
           {!restored && exp.leftOut.length > 0 && <p className="ob-hint">Not in the file: {exp.leftOut.slice(0, 4).map((l) => `${l.path} (${l.why})`).join("; ")}{exp.leftOut.length > 4 ? `, and ${exp.leftOut.length - 4} more` : ""}.</p>}
           {restored && <p className="ob-hint">{restored.written.toLocaleString()} files written to {restored.pretty}{restored.repointedFiles ? `; ${restored.repointedFiles} files had the old folder's path pointed at the new one` : ""}. {restored.notes.join(" ")}</p>}
           {!restored && <div className="ob-restore-acts">

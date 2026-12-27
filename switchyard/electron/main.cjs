@@ -1,20 +1,33 @@
 // Switchyard desktop shell. Main is the only process that touches the disk: it loads core/ (plain ESM,
 // Node built-ins) with dynamic import(), checks every renderer request, spawns agent runs through core/runtime.mjs and
 // pushes switchyard:changed when state/events.jsonl moves. The renderer gets the narrow bridge in preload.cjs.
-const { app, BrowserWindow, ipcMain, shell, Menu, dialog, clipboard, session: esession, Tray, nativeImage, powerSaveBlocker } = require("electron");
-const harnessHost = require("./harness.cjs");   // registers the verity-harness:// scheme, which must happen before ready
+const { app, BrowserWindow, ipcMain, shell, Menu, dialog, clipboard, protocol, session: esession, Tray, nativeImage, powerSaveBlocker } = require("electron");
+const harnessHost = require("./harness.cjs");
+const raise = require("./raise.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
 const { pathToFileURL } = require("node:url");
 
+// Deck origins must be registered before app readiness. Company data is
+// resolved on demand against the active shell or the exporting startup.
+protocol.registerSchemesAsPrivileged(["presenton", "runway-asset"].map(scheme => ({
+  scheme, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+})));
+
 // The installed app's company folder: ~/Switchyard, which a new founder's first run creates (electron/setup.cjs).
 // A restore or Open Company (electron/archive.cjs) writes which folder this install opens into <userData>/home.json; it wins.
 const archiveHost = require("./archive.cjs");
 const UDD_EARLY = app.commandLine.getSwitchValue("user-data-dir");
-const HOME_FILE = path.join(UDD_EARLY ? path.resolve(UDD_EARLY) : path.join(app.getPath("appData"), "Switchyard"), "home.json");
-const CHOSEN = app.isPackaged ? archiveHost.readChoice(HOME_FILE) : null;
-const REAL_HOME = path.resolve(app.isPackaged ? (CHOSEN?.home ?? path.join(os.homedir(), "Switchyard")) : path.join(__dirname, "..", ".."));
+const HOME_FILE = path.join(UDD_EARLY ? path.resolve(UDD_EARLY) : path.join(app.getPath("appData"), "Switchyard Community"), "home.json");
+// The frozen local desktop uses the same company and profile as live mode,
+// but always loads its own verified core and bundled renderer.
+const liveDesktop = !app.isPackaged && (
+  (process.env.SWITCHYARD_LIVE === "1" && process.env.SWITCHYARD_DEV_URL === "http://127.0.0.1:5190/") ||
+  (process.env.SY_LAB_CHANNEL === "stable" && !process.env.SWITCHYARD_DEV_URL && !!UDD_EARLY)
+);
+const CHOSEN = !process.env.SWITCHYARD_SMOKE ? archiveHost.readChoice(HOME_FILE) : null;
+const REAL_HOME = path.resolve(!process.env.SWITCHYARD_SMOKE ? (CHOSEN?.home ?? path.join(os.homedir(), "Switchyard Community")) : path.join(__dirname, "..", ".."));
 const HOME = path.resolve(process.env.SWITCHYARD_HOME || REAL_HOME);
 const STATE = path.resolve(process.env.SWITCHYARD_STATE_DIR || path.join(HOME, "state"));
 const LOC = { home: HOME, stateDir: STATE };
@@ -33,7 +46,8 @@ const TEST = SMOKE || realOr(STATE) !== realOr(path.join(HOME, "state")) || real
 const SMOKE_WRITES = SMOKE && Boolean(process.env.SWITCHYARD_STATE_DIR) && realOr(STATE) !== realOr(path.join(HOME, "state"));
 const SMOKE_RUNS = SMOKE_WRITES && process.env.SWITCHYARD_SMOKE_RUNS === "1";
 const DEV_URL = process.env.SWITCHYARD_DEV_URL || "";
-app.setName("Switchyard");
+app.setName("Switchyard Community");
+if (!UDD_EARLY) app.setPath("userData", path.dirname(HOME_FILE));
 const ICON = path.join(__dirname, "..", "build", "icon.png");   // dock icon when run from source; the packaged app uses icon.icns
 // --user-data-dir=<dir> keeps a test instance's browser profile apart from the real app's. Smoke runs without one get a
 // fresh profile under switchyard/.tmp, so they never move the real app's saved view.
@@ -51,7 +65,7 @@ const coreFor = (home) => {
   if (!cores.has(home)) cores.set(home, import(pathToFileURL(path.join(OWN_CORE, "store.mjs")).href).then(async (own) => {
     const hc = path.join(home, "switchyard", "core");
     const c = own.coreChoice(fs.existsSync(path.join(hc, "store.mjs")) ? versionOf(hc) : null);
-    const dir = c.use === "switchyard" ? hc : OWN_CORE;
+    const dir = !liveDesktop && c.use === "switchyard" ? hc : OWN_CORE;
     coreInfos.set(home, { dir, notice: c.notice, version: own.CORE_VERSION });
     console.log(`switchyard: core ${own.CORE_VERSION} for ${home} from ${dir}`);
     const [store, runtime, harness, assistant, plan] = await Promise.all(["store", "runtime", "harness", "assistant", "plan"].map((m) => import(pathToFileURL(path.join(dir, `${m}.mjs`)).href)));
@@ -63,7 +77,7 @@ const coreFor = (home) => {
 let act = null;
 const core = () => coreFor(act ? act.home : HOME);
 const coreInfoOf = () => coreInfos.get(act ? act.home : HOME) ?? { dir: null, notice: null, version: null };
-const ACTIVE_LOC = { home: HOME, stateDir: STATE };   // the engine host and the Workbench follow the startup on screen
+const ACTIVE_LOC = { home: HOME, stateDir: STATE };   // the run controls follow the startup on screen
 
 // ------------------------------------------------------------------ paths: SWITCHYARD_HOME only (and the go-to-market plan for reveal)
 const SECRET = /(^|\/)(\.env[^/]*|[^/]*\.key|[^/]*keypair[^/]*|[^/]*passcode[^/]*)(\/|$)/i;
@@ -119,18 +133,23 @@ handle("switchyard:info", async () => { const { runtime } = await core(); const 
 // (Start fixing) with their review chain, and run.requested events of departments whose autonomy is "auto".
 const live = new Map();     // runId -> { id, ctx, agentId, taskId, pid, startedAt, tail, stop, runtime, sessionId, tokens, cacheRead }
 // per startup (ctx.refused, ctx.waiting): why a queued run could not start / why each queued run waits
+// Offscreen slide exports also use BrowserWindow. Shell events and commands
+// belong to the founder's window alone.
+let desktopWindow = null;
 const send = (ch, m) => {
-  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(ch, m);
+  desktopWindow?.webContents.send(ch, m);
   if (ch === "switchyard:harness:state" && m && m.state === "ready") pumpAll();   // runs held for the engine start now
 };
-// Verity Harness (electron/harness.cjs): the engine, the Workbench view and its door, and harness runs. One engine for every
-// startup: it protects each startup's record, roster, app and CLI, and each run carries its own startup's folder.
-const mx = require("./models.cjs").create({ SMOKE, send, hx: () => hx, busy: () => live.size > 0 });
-archiveHost.applyPending(app.getPath("userData"));   // a restored session history goes in before the engine opens its files
-const hx = harnessHost.create({ core, LOC: ACTIVE_LOC, HOME, homes: () => [...new Set([HOME, ...knownHomes()])], SMOKE, SMOKE_WRITES, send, extra: () => mx.extra() });
-const acct = require("./account.cjs").create({ SMOKE, send });
+// The in-process Harness shares the model registry across companies.
+const mx = require("./models.cjs").create({ SMOKE, send, hx: () => hx, busy: () => live.size > 0 || code.busy() });
+const hx = harnessHost.create({ busy: () => code.busy(), core, coreFor, LOC: ACTIVE_LOC, SMOKE, SMOKE_WRITES, send, extra: () => mx.extra(), onConnections: () => mx.publishConnections() });
+const canRunSessions = () => !stopping && (!SMOKE || SMOKE_RUNS);
+const code = require("./code-host.cjs").register({
+  active: () => act, hx, userData: app.getPath("userData"), canRun: canRunSessions, onRelease: ctx => void pump(ctx), canWrite: !SMOKE || SMOKE_WRITES,
+});
+raise.register({ active: () => act, hx, canRun: canRunSessions, ask: askMember });
 // The agents' browser and the company drive: `switchyard browser …` reaches the browser through the same local gateway.
-const bx = require("./browser.cjs").create({ SMOKE, send, win: () => BrowserWindow.getAllWindows()[0] ?? null, home: () => act.home, canWrite: !SMOKE || SMOKE_WRITES, handle, userData: app.getPath("userData"),
+const bx = require("./browser.cjs").create({ SMOKE, send, win: () => desktopWindow, home: () => act.home, canWrite: !SMOKE || SMOKE_WRITES, handle, userData: app.getPath("userData"),
   nameOf: async (id) => { try { return (await core()).store.loadRoster(act.home).agents.find((a) => a.id === id)?.name ?? id; } catch { return id; } } });
 
 // ------------------------------------------------------------------ startups: one context each, all in this one app
@@ -152,7 +171,7 @@ function makeCtx(home, stateDir = path.join(home, "state")) {
   home = path.resolve(home);
   if (ctxs.has(home)) return ctxs.get(home);
   const boot = home === path.resolve(HOME);
-  const ctx = { home, stateDir: boot ? STATE : path.resolve(stateDir), waiting: new Map(), refused: new Map(), pumping: false, pumpAgain: false, swept: null, watcher: null };
+  const ctx = { home, stateDir: boot ? STATE : path.resolve(stateDir), waiting: new Map(), refused: new Map(), pumping: false, pumpAgain: false, watcher: null };
   ctx.loc = { home: ctx.home, stateDir: ctx.stateDir };
   ctx.core = () => coreFor(home);
   ctx.send = (ch, m) => { if (act === ctx) send(ch, m); };
@@ -161,8 +180,8 @@ function makeCtx(home, stateDir = path.join(home, "state")) {
   try {
     ctx.sx = require("./setup.cjs").create({ core: ctx.core, LOC: ctx.loc, HOME: home, canWrite, send: ctx.send });
     ctx.ex = archiveHost.create({ SMOKE, HOME: home, userData: app.getPath("userData"), homeFile: path.join(app.getPath("userData"), "home.json"),
-      canWrite, send: ctx.send, win: () => BrowserWindow.getAllWindows()[0] ?? null, coreDir: OWN_CORE, appInfo: () => ({ version: app.getVersion(), core: coreInfoOf().version }),
-      cliOf: () => ({ exe: process.execPath, script: path.join(__dirname, "..", "cli", "switchyard.mjs"), asNode: true }), vault: (dir) => require("./vault.cjs").create({ dir, SMOKE }), running: () => [...live.values()].some((r) => r.ctx === ctx),
+      canWrite, send: ctx.send, win: () => desktopWindow, coreDir: OWN_CORE, appInfo: () => ({ version: app.getVersion(), core: coreInfoOf().version }),
+      cliOf: () => ({ exe: process.execPath, script: path.join(__dirname, "..", "cli", "switchyard.mjs"), asNode: true }), vault: (dir) => require("./vault.cjs").create({ dir, SMOKE }), running: () => code.busy(ctx.home) || [...live.values()].some((r) => r.ctx === ctx),
       switchTo: SWITCHABLE ? (dir) => switchTo(dir) : null, known: () => knownHomes() });
     ctx.cx = require("./connections.cjs").create({ SMOKE, send: ctx.send, stateDir: ctx.stateDir, canWriteState: !SMOKE || SMOKE_WRITES, record: async () => ({ store: (await ctx.core()).store, loc: ctx.loc }), routes: {
       "/assistant": async (m, who) => { if (who !== "founder") return { ok: false, error: "only the founder's own agent talks to the assistant" }; try { return { ok: true, text: await ctx.ax.ask(String(m.message ?? ""), typeof m.via === "string" ? m.via.slice(0, 60) : null) }; } catch (e) { return { ok: false, error: e.message }; } },
@@ -179,7 +198,7 @@ function makeCtx(home, stateDir = path.join(home, "state")) {
 /** Every startup this app knows: the ones it opened, the recent list, and folders under Documents/Switchyard. */
 function knownHomes() {
   let j = {}; try { j = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "home.json"), "utf8")) ?? {}; } catch { /* none */ }
-  let found = []; try { const base = path.join(app.getPath("documents"), "Switchyard"); found = fs.readdirSync(base).map((n) => path.join(base, n)); } catch { /* none */ }
+  let found = []; try { const base = path.join(app.getPath("documents"), "Switchyard Community"); found = fs.readdirSync(base).map((n) => path.join(base, n)); } catch { /* none */ }
   return [...ctxs.keys(), ...(Array.isArray(j.recent) ? j.recent : []), ...found].filter((p) => typeof p === "string" && path.isAbsolute(p)).map((p) => path.resolve(p))
     .filter((p, i, xs) => xs.indexOf(p) === i && (ctxs.has(p) || fs.existsSync(path.join(p, "org", "roster.json"))));
 }
@@ -195,6 +214,8 @@ async function switchTo(dir) {
   dir = path.resolve(dir);
   if (!fs.existsSync(dir)) throw new Error("that startup's folder is gone");
   const ctx = makeCtx(dir); startCtx(ctx);
+  raise.hide();
+  code.closeTools();
   act = ctx; Object.assign(ACTIVE_LOC, ctx.loc);
   ctx.ex.remember?.();   // the next launch opens this one
   let coName = ""; try { coName = String(JSON.parse(fs.readFileSync(path.join(ctx.home, "org", "roster.json"), "utf8")).company || ""); } catch { try { coName = JSON.parse(fs.readFileSync(path.join(ctx.home, ".switchyard-new.json"), "utf8")).name ?? ""; } catch { /* unnamed */ } }
@@ -208,7 +229,7 @@ Object.assign(ACTIVE_LOC, act.loc);
 // Messaging (electron/gateway.cjs): the founder talks to the assistant from Telegram, Discord, Slack, iMessage and Signal.
 // While a channel is on, Switchyard stays in the menu bar with its window closed, so messages keep being answered.
 let tray = null, awake = null, keepAlive = false;
-function showWindow() { const w = BrowserWindow.getAllWindows()[0] ?? createWindow(); if (w.isMinimized()) w.restore(); w.show(); w.focus(); return w; }
+function showWindow() { const w = desktopWindow ?? createWindow(); if (w.isMinimized()) w.restore(); w.show(); w.focus(); return w; }
 /**
  * Open at login, quietly (--hidden: no window, the menu bar only). Each system's own per-user way, which can carry that
  * flag: a launch agent on a Mac, an autostart entry on Linux, the login items on Windows. Only for the installed app.
@@ -246,35 +267,72 @@ const gx = require("./gateway.cjs").create({ SMOKE, send, vault: require("./vaul
   ctxFor: async (home) => { const c = makeCtx(home); startCtx(c); return c; }, alwaysOn: applyAlwaysOn });
 // Your agents: Hermes, OpenClaw, Grok, Claude, ChatGPT or any MCP client runs any of your startups from its own channels
 // (electron/bridge.cjs). One endpoint for all of them: each connection's key belongs to one startup.
-const yx = require("./bridge.cjs").create({ SMOKE, send, active: () => act, known: () => knownHomes(), askFor: (home) => { const c = ctxs.get(path.resolve(home)); return c ? (m, via) => c.ax.ask(m, via) : null; }, focus: () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } return w ?? null; } });
+const yx = require("./bridge.cjs").create({ SMOKE, send, active: () => act, known: () => knownHomes(), askFor: (home) => { const c = ctxs.get(path.resolve(home)); return c ? (m, via) => c.ax.ask(m, via) : null; }, focus: () => { const w = desktopWindow; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } return w ?? null; } });
 const clip = (s, n = 400) => { s = String(s ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 function push(id, text, line) {
   const r = live.get(id); if (r) r.tail = [...r.tail, ...text.split("\n")].slice(-400);
-  send("switchyard:run:line", { runId: id, text, line: String(line).slice(0, 4000) });
+  r?.ctx.send("switchyard:run:line", { runId: id, text, line: String(line).slice(0, 4000) });
 }
 const view = (r) => ({ id: r.id, agentId: r.agentId, taskId: r.taskId, state: "running", pid: r.pid, startedAt: r.startedAt, tail: r.tail, runtime: r.runtime ?? "claude-cli", sessionId: r.sessionId ?? null, tokens: r.tokens ?? null, cacheRead: r.cacheRead ?? null });
 
-// settings.runtime picks the path: "harness" (default) runs a Verity Harness session, "claude-cli" the claude -p fallback.
-async function launch(ctx, o) {
-  const { store } = await ctx.core();
-  return (store.load(ctx.loc).settings.runtime ?? "harness") === "harness" ? launchHarness(ctx, o) : launchCli(ctx, o);
+// Ordinary Code shares a company's run slots and roster. Its private project transcripts
+// never enter the company log, so account for its reservations at dispatch.
+function codeHold(snap, slots) {
+  const full = slots.count && snap.runs.filter(r => r.live).length + slots.count >= (snap.settings.maxConcurrentRuns ?? 2);
+  return agentId => {
+    if (slots.hasAgent(agentId)) return "Waiting for this teammate’s Code session to finish.";
+    if (full) return "Waiting for a free run slot. Code is using " + slots.count + ".";
+    return null;
+  };
 }
-async function launchHarness(ctx, { agentId, taskId, prompt, runId, access }) {
+function checkCodeSlot(ctx, store, agentId) {
+  const slots = code.reservations(ctx.home);
+  if (!slots.hasSessions) return;
+  const note = codeHold(store.load(ctx.loc), slots)(agentId);
+  if (note) throw Error(note);
+}
+// settings.runtime picks the path: "harness" (default) runs a Switchyard session, "claude-cli" the claude -p fallback.
+async function launch(ctx, o, defer) {
+  const { store } = await ctx.core();
+  const snap = store.load(ctx.loc);
+  const hold = codeHold(snap, code.reservations(ctx.home))(o.agentId);
+  if (hold) {
+    if (defer) return defer(hold); // A Code turn started during repo checkout.
+    throw Error(hold);
+  }
+  return (snap.settings.runtime ?? "harness") === "harness" ? (await launchHarness(ctx, o)).view : launchCli(ctx, o);
+}
+// Advice must use the shared runtime's read-only tools, even if the startup
+// has selected the direct CLI for other work. Keep normal limits and Stop.
+async function askMember(ctx, agentId, prompt) {
+  if (ctx !== act || !canRunSessions()) throw Error("Team runs are unavailable in this window.");
+  const { runtime, harness, store } = await ctx.core();
+  checkCodeSlot(ctx, store, agentId);
+  if (!harness.supportsAdviceOnly) throw Error("Update the startup's Switchyard core to use read-only team advice.");
+  await runtime.prepareDirectRun({ ...ctx.loc, agentId, taskId: null });
+  if (ctx !== act || !canRunSessions()) throw Error("Startup changed. Ask again in the active workspace.");
+  checkCodeSlot(ctx, store, agentId);
+  const { done } = await launchHarness(ctx, { agentId, prompt, access: "read_only", adviceOnly: true });
+  const result = await done;
+  if (result.exitCode !== 0) throw Error(result.summary || "Team run stopped.");
+  return result.summary || "Finished. See the run in Switchyard.";
+}
+async function launchHarness(ctx, { agentId, taskId, prompt, runId, access, sessionId, adviceOnly = false }) {
   let id = null, sid = null; const early = [];
-  // A question in a Switchyard run also reaches the rail badge when the Workbench page is not open.
-  const notice = (kind) => sid && send("switchyard:harness:notice", { kind, sessionId: sid, title: null, agentId });
+  // A question in a Switchyard run also reaches the rail badge when the Harness page is not open.
+  const notice = (kind) => sid && ctx.send("switchyard:harness:notice", { kind, sessionId: sid, title: null, agentId });
   const h = await hx.startRun({
-    ...ctx.loc, agentId, taskId: taskId || null, runId: runId || undefined, prompt: prompt || "", access,
+    ...ctx.loc, agentId, taskId: taskId || null, runId: runId || undefined, prompt: prompt || "", access, sessionId, adviceOnly,
     onLine: (text) => { if (text.startsWith("? waiting on a person")) notice("question"); if (id) push(id, text, text); else early.push(text); },
     // Tokens counted toward the cap, live, for the task drawer's "Running as".
-    onUsage: (u) => { const r = id && live.get(id); if (!r) return; r.tokens = u.tokens; r.cacheRead = u.cacheRead; send("switchyard:run:usage", { runId: id, tokens: u.tokens, cacheRead: u.cacheRead }); },
+    onUsage: (u) => { const r = id && live.get(id); if (!r) return; r.tokens = u.tokens; r.cacheRead = u.cacheRead; ctx.send("switchyard:run:usage", { runId: id, tokens: u.tokens, cacheRead: u.cacheRead }); },
     onExit: () => { notice("finished"); if (!id) return; live.delete(id); void pushAfterRun(ctx, id, taskId).finally(() => void pump(ctx)); },
   });
   id = h.runId; sid = h.sessionId;
   const r = { id, ctx, agentId, taskId: taskId || null, pid: null, startedAt: Date.now(), tail: [], stop: (why) => h.stop(why), runtime: "harness", sessionId: h.sessionId };   // pid: the run lives in the engine, not in a child of ours
   live.set(id, r);
   for (const t of early) push(id, t, t);
-  return view(r);
+  return { view: view(r), done: h.done };
 }
 async function launchCli(ctx, { agentId, taskId, prompt, runId }) {
   const { runtime } = await ctx.core();
@@ -293,47 +351,34 @@ async function launchCli(ctx, { agentId, taskId, prompt, runId }) {
 handle("switchyard:run:start", async (o) => {
   if (SMOKE && !SMOKE_RUNS) throw new Error("smoke runs start agent runs only with SWITCHYARD_SMOKE_RUNS=1 on a scratch SWITCHYARD_STATE_DIR");
   const access = ["read_only", "workspace_write"].includes(o.access) ? o.access : undefined;   // harness runs only; else decided from the task
-  const run = { agentId: str(o && o.agentId, "agentId"), taskId: o.taskId || null, prompt: typeof o.prompt === "string" ? o.prompt : "", runId: o.runId || null, access };
+  const run = { agentId: str(o && o.agentId, "agentId"), taskId: o.taskId || null, prompt: typeof o.prompt === "string" ? o.prompt : "", runId: o.runId || null, access, sessionId: o.sessionId };
   // A direct start (Run on task…, the dock's Start now) keeps the same rules as the queue: refused while stopped, the SSD
   // floor and one task at a time per repo folder, then its repos are checked out on the task's branch.
-  const { runtime } = await core();
-  try { await runtime.prepareDirectRun({ ...act.loc, agentId: run.agentId, taskId: run.taskId, runId: run.runId }); return await launch(act, run); }
+  const ctx = act;
+  const { runtime, store } = await ctx.core();
+  checkCodeSlot(ctx, store, run.agentId);
+  try { await runtime.prepareDirectRun({ ...ctx.loc, agentId: run.agentId, taskId: run.taskId, runId: run.runId }); return await launch(ctx, run); }
   finally { if (run.taskId) runtime.releaseRepos(run.taskId); }   // live in the record now, or not started
 });
 
 // ------------------------------------------------------------------ the master STOP (top bar, Founder's Office, Review Room)
-// One click: autonomy.paused as the founder ("stopped from the top bar"), then every live run this app holds is stopped and every
-// busy Harness session is aborted (sweepSessions), whatever its department or authority. The pump holds everything
-// while it is on (core/runtime.mjs pumpRuns, checkCanStart) and stops any run that still comes up. Resume is
-// autonomy.resumed (an ordinary append).
+// Company Stop holds department queues and cancels staff and Raise runs in this
+// company. Project sessions have their own Stop in Code and end on app quit.
 const stopLive = (ctx, why) => { let n = 0; for (const r of live.values()) { if (r.ctx !== ctx) continue; try { r.stop(why); n++; } catch (e) { console.error("stop", e.message); } } return n; };
-// Every busy session in the engine (a Switchyard run, a session the founder typed into, a personal one), read and aborted through the
-// Workbench's own door, so harness.cjs's route list and token apply. Agent objects carry { id, status }.
-async function sweepSessions(ctx) {
-  if (hx.status().state !== "ready") return 0;
-  const ses = esession.fromPartition("persist:verity-harness");
-  let ids = [];
-  try { ids = (await ctx.core()).runtime.busySessions(await (await ses.fetch("verity-harness://app/v0/bootstrap/desktop")).json()); } catch (e) { console.error("stop sweep:", e.message); }
-  // only this startup's sessions (and personal ones): another startup's agents keep working
-  const others = new Set(); for (const c of ctxs.values()) { if (c === ctx) continue; try { for (const r of (await c.core()).store.load(c.loc).runs) if (r.sessionId) others.add(r.sessionId); } catch { /* unreadable */ } }
-  ids = ids.filter((x) => !others.has(x));
-  let n = 0;
-  await Promise.all(ids.map(async (id) => { try { const r = await ses.fetch(`verity-harness://app/v0/agents/${id}/abort`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); if (r.ok) n++; } catch { /* gone meanwhile */ } }));
-  return n;
-}
 handle("switchyard:stopAll", async (o) => {
   if (SMOKE && !SMOKE_WRITES) throw new Error("smoke runs write only to a scratch SWITCHYARD_STATE_DIR");
   const ctx = act; const { store, runtime } = await ctx.core();
   const where = ["the top bar", "the Founder's Office", "the Review Room"].includes(o && o.from) ? o.from : "the top bar";
   store.append({ actor: await founderId(ctx), type: "autonomy.paused", data: { note: `stopped from ${where}` } }, ctx.loc);
   const stopped = stopLive(ctx, runtime.PAUSE_REASON);
-  const aborted = await sweepSessions(ctx);
+  try { await raise.interrupt(ctx.home); } catch (e) { console.error("Raise interrupt", e.message); }
+  const aborted = 0; // Staff runs are already counted by stopLive.
   void pump(ctx);
   return { stopped, aborted };
 });
 // A saved run's output, parsed (core/runtime.mjs readRunLog: only <state>/runs/<R-id>.jsonl).
 handle("switchyard:run:log", async (o) => (await core()).runtime.readRunLog({ ...act.loc, runId: o && o.runId }));
-handle("switchyard:run:stop", async (id) => { const r = live.get(id); if (!r) return false; r.stop(); return true; });
+handle("switchyard:run:stop", async (id) => { const r = live.get(id); if (!r || r.ctx !== act) return false; r.stop(); return true; });
 handle("switchyard:run:list", async () => {
   const ctx = act; const out = [...live.values()].filter((r) => r.ctx === ctx).map(view);
   try {
@@ -358,18 +403,12 @@ handle("switchyard:queue:start", async (o) => {
 // "auto" departments, as slots free up. Never in smoke runs. Re-run on every log change, when a run ends, when the
 // engine becomes ready, and every minute while something waits on a plan window or the engine. Never while the app
 // quits: the runs the quit stops are resumed by the next start, so nothing new may start in the engine being stopped.
-let rebooting = false;
+
 const pumpAll = () => { for (const c of ctxs.values()) if (c.started) void pump(c); };
 async function pump(ctx = act) {
   if (SMOKE || stopping || !ctx) return;
   if (ctx.pumping) { ctx.pumpAgain = true; return; }
   if (!fs.existsSync(path.join(ctx.home, "org", "roster.json"))) return;   // a startup still in setup
-  // The engine protects every startup's record and roster; one it has not seen yet waits for a quiet engine restart.
-  if (hx.status().state === "ready" && !hx.protects().includes(path.join(ctx.home, "org"))) {
-    if (live.size > 0 || rebooting) return;
-    rebooting = true; try { await hx.reboot(); } catch (e) { console.error("engine restart for a new startup:", e.message); } finally { rebooting = false; }
-    return;   // the engine's ready state pumps every startup again
-  }
   ctx.pumping = true;
   try {
     do {
@@ -378,20 +417,35 @@ async function pump(ctx = act) {
       const snap = store.load(ctx.loc);
       const settings = snap.settings;
       const onHarness = (settings.runtime ?? "harness") === "harness";
-      // The master STOP: every live run stops (queued ones are held by pumpRuns), whatever its department; once per engine
-      // start, a session the engine itself brought back is aborted too.
+      // A pause from the CLI also stops live department runs and holds the queue.
       if (settings.autonomyPaused) {
         for (const r of snap.runs.filter((x) => x.live)) { const h = live.get(r.id); if (h && h.ctx === ctx) { try { h.stop(runtime.PAUSE_REASON); } catch (e) { console.error("stop", e.message); } } }
-        const since = hx.status().state === "ready" ? hx.status().since : null;
-        if (since && ctx.swept !== since) { ctx.swept = since; void sweepSessions(ctx); }
       }
+      // Hold requests before checkout, just for this pass. Release of any Code
+      // slot triggers a fresh pass. No temporary hold is recorded as a refusal.
+      const slots = code.reservations(ctx.home);
+      const holds = new Map();
+      if (slots.hasSessions && !settings.autonomyPaused) {
+        const hold = codeHold(snap, slots);
+        for (const r of snap.runs) {
+          if (r.status !== "requested" || ctx.refused.has(r.id)) continue;
+          const note = hold(r.agentId);
+          if (note) holds.set(r.id, note);
+        }
+      }
+      const refused = holds.size ? new Map([...ctx.refused, ...holds]) : ctx.refused;
       ctx.waiting = await runtime.pumpRuns({
-        ...ctx.loc, refused: ctx.refused, log: (m) => console.error(m),
+        ...ctx.loc, refused, log: (m) => console.error(m),
         ready: () => !stopping && (!onHarness || hx.status().state === "ready"),   // a pass under way when the quit starts launches nothing more
         // Plan protection: queued runs wait while the run's subscription is at 80% of its 5-hour (else weekly) window.
         planPause: async (agent) => (onHarness && agent ? hx.planPause(harness.providerFor(settings, agent)) : null),
-        launch: (r) => launch(ctx, { agentId: r.agentId, taskId: r.taskId, runId: r.id }),
+        launch: (r) => launch(ctx, { agentId: r.agentId, taskId: r.taskId, runId: r.id }, note => holds.set(r.id, note)),
       });
+      for (const [id,note] of holds) {
+        refused.delete(id);
+        ctx.waiting.set(id, { place: null, note, plan: false });
+      }
+      ctx.refused = refused;
       // The founder's answers to connection asks (core/rounds.mjs): a yes opens the app to the agent's department.
       try { await ctx.cx.applyAsks(); } catch (e) { console.error("connection asks", e.message); }
       void ctx.memx.tick().catch((e) => console.error("memory review", e.message));
@@ -440,7 +494,13 @@ setInterval(() => void cleanWork(), 6 * 3_600_000).unref?.();
 function watchLog(ctx) {
   fs.mkdirSync(ctx.stateDir, { recursive: true });
   let t = null;
-  const fire = () => { clearTimeout(t); t = setTimeout(() => { ctx.send("switchyard:changed"); void pump(ctx); }, 150); };
+  const fire = () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      ctx.send("switchyard:changed");
+      void pump(ctx);
+    }, 150);
+  };
   try { ctx.watcher = fs.watch(ctx.stateDir, (_ev, name) => { if (!name || name === "events.jsonl") fire(); }); } catch (e) { console.error("watch", e.message); }
 }
 
@@ -454,8 +514,21 @@ function createWindow() {
     // Windows draws its own (minimise, maximise, close) over the app's top bar, top right, in the app's colours.
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : process.platform === "win32" ? "hidden" : "default", trafficLightPosition: { x: 16, y: 17 },
     ...(process.platform === "win32" ? { titleBarOverlay: { color: "#00000000", symbolColor: "#b9b5ab", height: 36 } } : {}),
-    webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
+    webPreferences: { preload: path.join(__dirname, "../dist/preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
   });
+  desktopWindow = win;
+  const shellURL = new URL(DEV_URL || indexUrl).href.split("#")[0];
+  // The focused Switchyard shell can copy text. Never grant clipboard reads,
+  // subframe access, or permissions to a preview or a navigated document.
+  esession.defaultSession.setPermissionRequestHandler((wc,permission,reply,details)=>{
+    reply(permission==="clipboard-sanitized-write" && win===desktopWindow && !win.isDestroyed()
+      && wc===win.webContents && win.isFocused() && details?.isMainFrame===true
+      && details.requestingUrl?.split("#")[0]===shellURL && wc.getURL().split("#")[0]===shellURL);
+  });
+  win.once("closed", () => { if (desktopWindow === win) desktopWindow = null; });
+  hx.registerWindow(win);
+  code.registerWindow(win, DEV_URL || indexUrl);
+  raise.registerWindow(win, DEV_URL || indexUrl);
   // The menu's commands keep their keyboard shortcuts; the strip itself is shown only on macOS, where it lives in the system bar.
   if (process.platform !== "darwin") { win.setAutoHideMenuBar(false); win.setMenuBarVisibility(false); }
   win.once("ready-to-show", () => (SMOKE ? win.showInactive() : win.show()));
@@ -470,8 +543,9 @@ function createWindow() {
   return win;
 }
 
-const menu = Menu.buildFromTemplate([
-  ...(process.platform === "darwin" ? [{ label: "Switchyard", submenu: [{ role: "about" }, { type: "separator" }, { role: "hide" }, { role: "hideOthers" }, { type: "separator" }, { role: "quit" }] }] : []),
+let checkUpdate;
+const buildMenu = () => Menu.buildFromTemplate([
+  ...(process.platform === "darwin" ? [{ label: "Switchyard", submenu: [{ role: "about" }, ...(checkUpdate?[{label:"Check for Updates…",click:checkUpdate}]:[]), { type: "separator" }, { role: "hide" }, { role: "hideOthers" }, { type: "separator" }, { role: "quit" }] }] : []),
   { label: "File", submenu: [{ label: "Import…", accelerator: "CmdOrCtrl+I", click: () => send("switchyard:menu", "import") }, { label: "Export Company…", accelerator: "CmdOrCtrl+Shift+E", click: () => void act.ex.menuExport() }, { label: "Restore Company from Export…", click: () => send("switchyard:menu", "restore") }, { type: "separator" }, { label: "Open Company…", accelerator: "CmdOrCtrl+Shift+O", click: () => void act.ex.openCompany() }, ...(process.platform === "darwin" ? [] : [{ type: "separator" }, { role: "quit" }])] },
   { role: "editMenu" },
   { label: "View", submenu: [{ role: "reload" }, { role: "toggleDevTools" }, { type: "separator" }, { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { type: "separator" }, { role: "togglefullscreen" }] },
@@ -511,6 +585,13 @@ function smoke(win) {
     try {
       if (w && h) { win.setContentSize(w, h); await sleep(400); }
       fs.mkdirSync(shots, { recursive: true });
+      // The shared entry point chooses the shell or print renderer on demand.
+      // did-finish-load can precede evaluation of the shell's route module.
+      const deadline = Date.now() + 15000;
+      while (!await win.webContents.executeJavaScript("typeof window.__switchyard?.go === 'function'")) {
+        if (Date.now() >= deadline) throw Error("Switchyard navigation did not initialize.");
+        await sleep(40);
+      }
       for (const r of routes) {
         // "task:T-x" opens the task drawer over the current view; any other route closes it and navigates
         const js = r.startsWith("task:") ? `window.__switchyard ? (window.__switchyard.task(${JSON.stringify(r.slice(5))}), true) : false`
@@ -522,13 +603,6 @@ function smoke(win) {
         const img = await win.webContents.capturePage();
         const file = path.join(shots, `${prefix}${r.replace(/[^a-z0-9]+/gi, "-")}.png`);
         fs.writeFileSync(file, img.toPNG()); console.log("smoke:", file, img.getSize());
-        // The Workbench is a separate view over the window: capture it too when it is showing.
-        const hv = hx.view();
-        if (hv && hv.getVisible?.()) {
-          if (process.env.SWITCHYARD_SMOKE_HARNESS_EVAL) console.log(`harness eval ${r}:`, await hv.webContents.executeJavaScript(`(async()=>{try{return JSON.stringify(await (${process.env.SWITCHYARD_SMOKE_HARNESS_EVAL}))}catch(e){return JSON.stringify(String(e))}})()`));
-          const himg = await hv.webContents.capturePage(); const hf = file.replace(/\.png$/, "-workbench.png");
-          fs.writeFileSync(hf, himg.toPNG()); console.log("smoke:", hf, himg.getSize(), hv.getBounds());
-        }
       }
       const errs = await win.webContents.executeJavaScript("(window.__switchyardErrors || []).join('\\n')");
       if (errs) { console.log(`renderer errors:\n${errs}`); process.exitCode = 1; }
@@ -541,11 +615,24 @@ function smoke(win) {
 // second run queue. Smoke runs use their own --user-data-dir and skip the lock.
 const PRIMARY = SMOKE || app.requestSingleInstanceLock();
 if (!PRIMARY) app.quit();
-app.on("second-instance", () => { if (app.isReady()) showWindow(); });
+const approval = require("./oauth-return.cjs");
+app.on("open-url", (event,url) => {
+  event.preventDefault();
+  if (approval.accept(url) && app.isReady()) showWindow();
+});
+app.on("second-instance", (_event,args) => {
+  args.some(approval.accept);
+  if (app.isReady()) showWindow();
+});
 
 app.whenReady().then(() => {
   if (!PRIMARY) return;
-  Menu.setApplicationMenu(menu);
+  if (!SMOKE && app.isPackaged && process.platform!=="darwin") app.setAsDefaultProtocolClient(approval.scheme);
+  if(!SMOKE && app.isPackaged && process.platform==="darwin" && require("../package.json").switchyardUpdateOrigin){
+    checkUpdate=require("./updates.cjs").start({app,dialog,updater:require("electron").autoUpdater,
+      feed:require("../package.json").switchyardUpdateOrigin});
+  }
+  Menu.setApplicationMenu(buildMenu());
   app.setAboutPanelOptions({ applicationName: "Switchyard", applicationVersion: app.getVersion(), version: `core ${coreInfoOf().version}`, copyright: "A company of AI agents, on your own computer.\n© Mercurial Systems", credits: "Third-party licenses: Help > Third-Party Licenses" });
   if (process.platform === "darwin" && !app.isPackaged && fs.existsSync(ICON)) app.dock?.setIcon(ICON);
   esession.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
@@ -558,11 +645,11 @@ app.whenReady().then(() => {
   const quiet = !SMOKE && process.argv.includes("--hidden") && keepAlive;
   const win = quiet ? null : createWindow();
   if (SMOKE) smoke(win); else pumpAll();
-  app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+  app.on("activate", () => { if (!desktopWindow) createWindow(); });
 });
 // A run without its supervisor could never record run.finished: quitting stops every live run and waits (up to 5 s)
 // for each to exit, so core records run.finished before the app goes. A run that outlives that shows as "lost".
-// Then the engine stops too (verity-harness stop drains it; about 2.5 s).
+// Then the engine stops too.
 let stopping = false, stopped = false;
 app.on("before-quit", (e) => {
   for (const c of ctxs.values()) { c.ax.stop(); c.ox.stop(); c.cx.stop(); c.ix.stop(); try { c.watcher?.close(); } catch { /* closed */ } } bx.stop(); yx.stop(); gx.stop();
@@ -570,32 +657,18 @@ app.on("before-quit", (e) => {
   e.preventDefault();
   if (stopping) return;
   stopping = true;
+  const workspaceShutdown = Promise.allSettled([raise.stopAll(), code.shutdown()]);
   // The reason marks these runs as interrupted, so their work queue runs them again after the restart.
   void core().then(({ runtime }) => { for (const r of live.values()) r.stop(runtime.QUIT_REASON); }, () => { for (const r of live.values()) r.stop(); });
   const t0 = Date.now();
   const t = setInterval(() => {
     if (live.size && Date.now() - t0 <= 5000) return;
     clearInterval(t);
-    void hx.shutdown().finally(() => { stopped = true; app.quit(); });
+    void Promise.allSettled([hx.shutdown(), workspaceShutdown]).finally(() => { stopped = true; app.quit(); });
   }, 100);
 });
 // With a messaging channel on, closing the window leaves Switchyard in the menu bar or tray (Quit is there).
 app.on("window-all-closed", () => { if (SMOKE || (process.platform !== "darwin" && !keepAlive)) app.quit(); });
 
 // sessions (Review Room) ------------------------------------------------------------------------------------------
-// Which Harness sessions wait on a person now, for the Review Room's Sessions tab: each session's pending question,
-// read through the Workbench's own door (verity-harness://app/v0/agents/<id>/question, so harness.cjs's route list and
-// token apply; GET only, no write). ids: engine agent ids (run.sessionId), at most 32. -> { sessionId: question text }.
-// ponytail: polled by the open tab every few seconds; a push from the run's event stream would replace it.
-ipcMain.handle("switchyard:sessions:questions", async (_e, ids) => {
-  if (hx.status().state !== "ready" || !Array.isArray(ids)) return {};
-  const ses = esession.fromPartition("persist:verity-harness"); const out = {};
-  await Promise.all(ids.filter((x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x)).slice(0, 32).map(async (id) => {
-    try {
-      const r = await ses.fetch(`verity-harness://app/v0/agents/${id}/question`); if (!r.ok) return;
-      const q = (await r.json())?.question;
-      if (q?.status === "pending") out[id] = clip([q.context, ...(q.questions ?? []).map((x) => x.question)].filter(Boolean).join(" · "), 300) || "a question";
-    } catch { /* not a session, or the engine is busy: no answer this time */ }
-  }));
-  return out;
-});
+handle("switchyard:sessions:questions", ids => hx.questions(ids));

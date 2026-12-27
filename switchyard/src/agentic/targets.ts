@@ -4,7 +4,7 @@
 import type { Route } from "../lib/routes";
 
 /** What an agent touched, from one event in the log (store.ts reloads on every append). */
-export interface Activity { type: string; actor: string; channel?: string; taskId?: string; deptId?: string; deliverableId?: string; decisionId?: string; blockerId?: string; atlasNode?: string }
+export interface Activity { raiseTab?:string; type: string; actor: string; channel?: string; taskId?: string; deptId?: string; deliverableId?: string; decisionId?: string; blockerId?: string; atlasNode?: string }
 /** A selector for the control the work is on. */
 export type Want = { sel: string };
 export interface Plan {
@@ -27,6 +27,9 @@ const task = (a: Activity, act: Plan["act"]): Plan => ({
 
 /** Event type (+ refs) → plan. First match wins; unknown types keep the cursor where it is. */
 export function planFor(a: Activity): Plan | undefined {
+  if (a.type === "raise.work" && a.raiseTab && /^[a-z]+$/.test(a.raiseTab)) {
+    return {route:{name:"raise",tab:a.raiseTab},act:"write",wants:[{sel:'[data-sy-id="raise.'+a.raiseTab+'"]'}],home:[rail("raise")]};
+  }
   const ch = a.channel ?? "";
   if (a.type === "message.posted") {
     if (ch.startsWith("task:")) return task({ ...a, taskId: a.taskId ?? ch.slice(5) }, "type");

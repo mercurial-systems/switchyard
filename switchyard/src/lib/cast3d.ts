@@ -4,7 +4,7 @@
 // A body breathes, wanders, turns its whole head to follow the pointer, spins when you touch it, and its eyes change
 // shape with its mood (lib/characters.ts decides shape, colour and timings).
 import * as THREE from "three";
-import { INK, type Character, type Frame, type Mood } from "./characters";
+import { INK, type Character, type Mood } from "./characters";
 
 type P3 = [number, number, number];
 const TAU = Math.PI * 2;
@@ -99,7 +99,7 @@ interface State { yaw: number; pitch: number; roll: number; bob: number; gx: num
 interface Rig { root: THREE.Group; turn: THREE.Group; body: THREE.Mesh; eyes: [THREE.Mesh, THREE.Mesh]; glints: [THREE.Mesh, THREE.Mesh]; mouth: THREE.Mesh; rx: number; ry: number }
 interface Inst { el: HTMLCanvasElement; ctx: CanvasRenderingContext2D; c: Character; mood: Mood; size: number; hidden: boolean; hoverAt: number; over: boolean; rig: Rig; st: State; rect: DOMRect | null; dirty: boolean }
 export interface Handle { set(mood: Mood, size: number): void; hover(on: boolean): void; dispose(): void }
-export interface Engine { mount(el: HTMLCanvasElement, c: Character, mood: Mood, size: number): Handle; still(c: Character, frame: Frame, px?: number): Promise<string> }
+export interface Engine { mount(el: HTMLCanvasElement, c: Character, mood: Mood, size: number): Handle }
 
 const NEAR = 460;    // px: how close the pointer comes before a character turns to it
 // A 512px sheet fits sixteen 64px portraits per pair of rows. Larger groups
@@ -170,12 +170,23 @@ export function create(): Engine {
     let pitch = 0.06 * Math.sin((TAU * T) / (c.sway * 0.61) + 0.7);
     let roll = (c.lean * Math.PI) / 180 + 0.04 * Math.sin((TAU * T) / (c.sway * 0.8));
     let bob = 0, sq = 0.03 * Math.sin((TAU * T) / c.breathe), gx = 0, gy = 0, ol = 1, or = 1, big = 1, mouth = 0, shake = 0; let kind: Kind = "pill";
-    if (m === "busy") { sq = 0.035 * Math.sin(T * 5.4); bob = 0.02 * Math.abs(Math.sin(T * 5.4)); pitch += 0.16; yaw = 0.26 * Math.sin(T * 1.35); gx = 0.5 * Math.sin(T * 2.7); gy = -0.45; big = 1.04; }
+    if (m === "coding") {
+      const glance = i.over && !frozen ? 1 : bump(Math.sin(T * .83), .99, .065);
+      const typing = (1-glance) * (.5 + .5*Math.sin(T * 2.6));
+      pitch = .12 - glance * .22 + typing * .026 * Math.sin(T * 13);
+      yaw = .25 + .085 * Math.sin(T * 2.1) - .18 * glance;
+      roll = -.04 + .045 * Math.sin(T * 1.8);
+      gy = -.38 + .52 * glance;
+      gx = .2 * Math.sin(T * 2.1);
+      bob = .025 * Math.sin(T * 2.6) + .055 * glance;
+      big = 1.14;
+    }
+    else if (m === "busy") { sq = 0.035 * Math.sin(T * 5.4); bob = 0.02 * Math.abs(Math.sin(T * 5.4)); pitch += 0.16; yaw = 0.26 * Math.sin(T * 1.35); gx = 0.5 * Math.sin(T * 2.7); gy = -0.45; big = 1.04; }
     else if (m === "talking") { bob = 0.06 * Math.abs(Math.sin(T * 6.2)); sq = 0.045 * Math.sin(T * 12.4); big = 1.08; mouth = 0.55 + 0.45 * Math.sin(T * 17); pitch -= 0.05; }
     else if (m === "review") { roll += 0.2; yaw = 0.3 * Math.sin(T * 0.7); pitch -= 0.05; ol = 0.42; gx = 0.4 * Math.sin(T * 0.7 + 0.6); gy = 0.3; }
     else if (m === "off") { yaw = 0.08; pitch = 0.08; roll += 0.08; ol = or = 0.09; sq = 0.022 * Math.sin((TAU * T) / (c.breathe * 1.7)); }
     // the pointer: the whole body turns to it
-    if (!frozen && m !== "off" && i.rect && t - moved < 3.2) {
+    if (!frozen && m !== "off" && m !== "coding" && i.rect && t - moved < 3.2) {
       const b = i.rect; const dx = px - (b.left + b.width / 2), dy = py - (b.top + b.height / 2); const d = Math.hypot(dx, dy);
       if (d < NEAR + b.width) {
         const w = clamp(1 - (d - b.width) / NEAR, 0, 1) ** 0.6 * clamp((3.2 - (t - moved)) / 0.8, 0, 1); const span = Math.max(b.width * 1.4, 70);
@@ -192,7 +203,7 @@ export function create(): Engine {
     }
     // touched: a hop and a full turn, with smiling eyes while the pointer stays
     let spin = 0;
-    if (m !== "off") {
+    if (m !== "off" && m !== "coding") {
       if (i.over) { kind = "happy"; big = Math.max(big, 1.12); }
       const e = (t - i.hoverAt) / 0.72;
       if (e >= 0 && e < 1) { const ee = e < 0.5 ? 2 * e * e : 1 - (-2 * e + 2) ** 2 / 2; spin = TAU * ee; bob += 0.2 * Math.sin(Math.PI * e); sq += 0.08 * Math.sin(TAU * e); }
@@ -282,27 +293,6 @@ export function create(): Engine {
         hover(on) { if (on && !i.over) i.hoverAt = performance.now() / 1000; i.over = on; i.dirty = true; wake(); },
         dispose() { live.delete(i); byEl.delete(el); io.unobserve(el); },
       };
-    },
-    /** One still picture (a PNG data URL) for the Workbench: a three-quarter view, eyes open, shut, or talking. */
-    still(c, frame2, size = 160) {
-      const el = document.createElement("canvas"); el.width = el.height = size; const ctx = el.getContext("2d")!;
-      const i: Inst = { el, ctx, c, mood: frame2 === "talk" ? "talking" : "idle", size, hidden: false, hoverAt: -10, over: false, rig: rig(c), st: fresh(), rect: null, dirty: true };
-      pose(i, 0, 0, true); i.rig.turn.rotation.set(0.05, -0.3, 0); i.rig.turn.scale.set(1, 1, 1); i.rig.root.position.set(0, -0.02, 0);
-      if (frame2 === "blink") for (const n of [0, 1] as const) { i.rig.eyes[n].scale.y = i.rig.ry * 0.1; i.rig.glints[n].visible = false; }
-      if (frame2 === "talk") { i.rig.mouth.visible = true; i.rig.mouth.scale.set(0.07, 0.06, 1); }
-      begin(); gl.setViewport(0, 0, size, size); gl.setScissor(0, 0, size, size); scene.add(i.rig.root); gl.render(scene, cam); scene.remove(i.rig.root);
-      ctx.drawImage(gl.domElement, 0, ATLAS - size, size, size, 0, 0, size, size);
-      // Let Chromium schedule the PNG encoding instead of synchronously
-      // reading and compressing the GPU surface on the animation thread.
-      return new Promise<string>((resolve, reject) => {
-        el.toBlob((blob) => {
-          if (!blob) { reject(new Error("No cast image")); return; }
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = () => reject(reader.error);
-          reader.readAsDataURL(blob);
-        }, "image/png");
-      });
     },
   };
 }

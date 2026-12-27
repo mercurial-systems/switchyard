@@ -1,0 +1,422 @@
+{
+  "id": "cobalt",
+  "name": "Cobalt",
+  "description": "Sculptural blue contours on ink. Editorial headlines, process diagrams and evidence-led comparisons.",
+  "fonts": {},
+  "layouts": [
+    {
+      "id": "cover",
+      "description": "Open with a company name and a concrete promise.",
+      "components": [
+        {
+          "id": "copy",
+          "elements": [
+            {
+              "type": "text",
+              "name": "label",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 44,
+              "runs": [
+                {
+                  "text": "FIELD NOTES   /   INVESTOR BRIEF"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "title",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 42,
+              "runs": [
+                {
+                  "text": "Northline"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "body",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 132,
+              "runs": [
+                {
+                  "text": "Making offshore wind farms easier to maintain."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "focus",
+      "description": "Product or problem. Lead with one claim.",
+      "components": [
+        {
+          "id": "copy",
+          "elements": [
+            {
+              "type": "text",
+              "name": "label",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 44,
+              "runs": [
+                {
+                  "text": "01   /   THE PROBLEM"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "title",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 76,
+              "runs": [
+                {
+                  "text": "A small fault can cost a day at sea"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "body",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 245,
+              "runs": [
+                {
+                  "text": "A technician often needs a second trip because the first visit only reveals which part to bring."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "signal",
+      "description": "One sourced figure with context and a source line.",
+      "components": [
+        {
+          "id": "copy",
+          "elements": [
+            {
+              "type": "text",
+              "name": "label",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 44,
+              "runs": [
+                {
+                  "text": "02   /   FIELD STUDY"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "value",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 12,
+              "runs": [
+                {
+                  "text": "48 h"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "title",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 65,
+              "runs": [
+                {
+                  "text": "Time between visits"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "body",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 175,
+              "runs": [
+                {
+                  "text": "A missed departure means waiting for the next safe crossing."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "source",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 110,
+              "runs": [
+                {
+                  "text": "Illustrative example  /  Operations log"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sequence",
+      "description": "Three connected steps, features or milestones.",
+      "components": [
+        {
+          "id": "copy",
+          "elements": [
+            {
+              "type": "text",
+              "name": "label",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 44,
+              "runs": [
+                {
+                  "text": "03   /   PRODUCT"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "title",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 70,
+              "runs": [
+                {
+                  "text": "One trip from alert to repair"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "step1",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 32,
+              "runs": [
+                {
+                  "text": "Identify"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "detail1",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 134,
+              "runs": [
+                {
+                  "text": "Match sensor readings to previous failures."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "step2",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 32,
+              "runs": [
+                {
+                  "text": "Prepare"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "detail2",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 134,
+              "runs": [
+                {
+                  "text": "Reserve the right parts at the nearest depot."
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "step3",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 32,
+              "runs": [
+                {
+                  "text": "Dispatch"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "detail3",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 134,
+              "runs": [
+                {
+                  "text": "Send a crew when the weather allows."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "split",
+      "description": "Compare two figures with definitions and a caveat.",
+      "components": [
+        {
+          "id": "copy",
+          "elements": [
+            {
+              "type": "text",
+              "name": "label",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 44,
+              "runs": [
+                {
+                  "text": "04   /   RESULTS"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "title",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 76,
+              "runs": [
+                {
+                  "text": "Fewer crossings per repair"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "left",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 12,
+              "runs": [
+                {
+                  "text": "2.1"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "first",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 100,
+              "runs": [
+                {
+                  "text": "Average visits before the trial"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "right",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 12,
+              "runs": [
+                {
+                  "text": "1.3"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "second",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 100,
+              "runs": [
+                {
+                  "text": "Average visits during the trial"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "source",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 118,
+              "runs": [
+                {
+                  "text": "Illustrative example  /  Service records"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "description": "Final thesis, funding ask or next step.",
+      "components": [
+        {
+          "id": "copy",
+          "elements": [
+            {
+              "type": "text",
+              "name": "label",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 44,
+              "runs": [
+                {
+                  "text": "05   /   NEXT STEP"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "title",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 76,
+              "runs": [
+                {
+                  "text": "Take the trial offshore"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "body",
+              "decorative": false,
+              "min_length": 1,
+              "max_length": 180,
+              "runs": [
+                {
+                  "text": "We’re looking for two wind farm operators to join the winter pilot."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

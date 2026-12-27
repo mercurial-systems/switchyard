@@ -1,13 +1,38 @@
-// Models: what the company's agents run on (electron/models.cjs keeps it). The founder's own plans and keys; Switchyard
-// sells no model access. Types, the calls the page makes, and the names other screens show for a provider.
+// Community provider configuration.
+
 import { useEffect, useState } from "react";
 
 export interface Source {
   id: string; name: string; kind: "builtin" | "agent" | "key"; custom?: boolean; command: string | null; signIn: string | null; plan: string; install: string | null;
   baseUrl: string | null; where: string | null; keyless: boolean; editable: boolean;
-  on: boolean; installed: boolean; path: string | null; version: string | null; hasKey: boolean; models: string[]; inEngine: boolean; engineModels: string[];
+  managed?:boolean; checkingConnection?:boolean; readiness?:string; connectionIssue?:string|null; loginConfirmed?:boolean; on: boolean; installed: boolean; path: string | null; version: string | null; hasKey: boolean; models: string[]; inEngine: boolean; engineModels: string[];
 }
-export interface ModelsState { sources: Source[]; engine: string; pending: boolean; busy: boolean; vault: string; readOnly: boolean }
+const accessIssues:Record<string,[string,string]>={
+  MUSE_NO_ALLOWANCE:["No subscription allowance","Meta reports no Muse Code subscription allowance. Check your Muse Code plan."],
+  MUSE_USAGE_UNKNOWN:["Check allowance","Muse couldn’t verify your subscription allowance. Try checking again."],
+  QWEN_PLAN:["Plus or Pro required","Qwen Code requires Qwen Plus or Pro for coding."],
+  AGENT_PLAN:["Plan required","The provider requires a subscription or plan upgrade for this request."],
+  AGENT_CREDITS:["Credits required","The provider requires credits for this request. Check your balance or select a different model."],
+  AGENT_LIMIT:["Usage limit","The provider reported a usage or rate limit. Check your allowance or retry later."],
+  AGENT_ACCESS:["Access restricted","Check account eligibility, region or organization permissions with the provider."],
+  GOOGLE_PROJECT:["Project required","Google requires an eligible Cloud project for this account."],
+  GOOGLE_ACCESS:["Access restricted","Google didn’t grant Gemini CLI access. Check account eligibility or organization permissions."]
+};
+type AccountState={connectionIssue?:string|null;loginConfirmed?:boolean;readiness?:string};
+export function accessLabel(s?:AccountState){
+  return s?.connectionIssue?accessIssues[s.connectionIssue]?.[0]:undefined;
+}
+export function accessMessage(s?:AccountState){
+  const detail=s?.connectionIssue?accessIssues[s.connectionIssue]?.[1]:undefined;
+  if(detail)return (s?.loginConfirmed?"Signed in · ":"")+detail;
+  if(s?.loginConfirmed&&s.readiness==="unavailable")return "Signed in · The coding session didn’t start. Recheck the connection.";
+  return undefined;
+}
+export interface ModelsState {
+  vaultLocked?: boolean;
+  loginIds?:string[];
+  agents?:{included?:boolean;id:string;name:string;version:string;license:string;repository:string;installed:boolean;rollback:boolean}[];
+  sources: Source[]; engine: string; pending: boolean; busy: boolean; vault: string; readOnly: boolean }
 export interface EnableArg { id: string; name?: string; models?: string[] | string; baseUrl?: string; key?: string; command?: string; args?: string[] }
 
 type Door = { models(op: string, arg?: unknown): Promise<unknown>; onModels(cb: (s: ModelsState) => void): () => void };
@@ -21,11 +46,16 @@ let current: ModelsState | null = null;
 const subs = new Set<(s: ModelsState) => void>();
 const push = <T extends ModelsState>(s: T): T => { current = s; subs.forEach((f) => f(s)); return s; };
 export const models = {
+  install:(id:string)=>call<ModelsState>("installAgent",{id}).then(push),
+  reopenLogin:(id:string)=>call<void>("probeAgent",{id,reopen:true}),
+  cancelLogin:(id:string)=>call<void>("cancelLogin",{id}),
+  cancel:(id:string)=>call<void>("cancelInstall",{id}),
+  rollback:(id:string)=>call<ModelsState>("rollbackAgent",{id}).then(push),
+  probe:(id:string,signIn=false)=>call<ModelsState>("probeAgent",{id,signIn}).then(push),
   state: () => call<ModelsState>("state").then(push),
   scan: () => call<ModelsState>("scan").then(push),
   enable: (arg: EnableArg) => call<ModelsState>("enable", arg).then(push),
   disable: (id: string) => call<ModelsState>("disable", { id }).then(push),
-  findModels: (arg: { id?: string; baseUrl?: string; key?: string }) => call<string[]>("findModels", arg),
   apply: () => call<ModelsState>("apply").then(push),
 };
 let started = false;
@@ -43,5 +73,9 @@ export const providerName = (id: string | null | undefined): string => (id ? NAM
 /** The providers a run setting can name: Claude, Codex, and every source that is on. */
 export function useProviderOptions(): { value: string; label: string }[] {
   const st = useModels();
-  return [{ value: "claude", label: "Claude" }, { value: "codex", label: "Codex" }, ...(st?.sources ?? []).filter((x) => x.kind !== "builtin" && x.on).map((x) => ({ value: x.id, label: x.name }))];
+  const options = new Map<string,string>([["claude","Claude"],["codex","Codex"]]);
+  for (const source of st?.sources ?? []) {
+    if (source.on && source.kind !== "builtin") options.set(source.id, source.name);
+  }
+  return Array.from(options, ([value,label]) => ({value,label}));
 }

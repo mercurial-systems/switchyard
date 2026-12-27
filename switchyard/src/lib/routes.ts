@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 
 export type Route =
   | { name: "home" }
+  | { name: "raise"; tab?: string }
   | { name: "map" }
   | { name: "ceo" }
   | { name: "townhall" }
@@ -12,7 +13,6 @@ export type Route =
   | { name: "review" }
   | { name: "harness" }
   | { name: "atlas" }
-  | { name: "account" }
   | { name: "connections" }
   | { name: "agents" }
   | { name: "messaging" }
@@ -31,14 +31,16 @@ export function routeKey(r: Route): string {
   if (r.name === "dept") return `dept:${r.id}${r.tab ? `:${r.tab}` : ""}`;
   if (r.name === "agent") return `agent:${r.id}`;
   if (r.name === "library") return r.path ? `library:${r.path}` : "library";
+  if (r.name === "raise") return r.tab ? `raise:${r.tab}` : "raise";
   if (r.name === "computer") return r.tab ? `computer:${r.tab}` : "computer";
   return r.name;
 }
 export function parseRoute(s: string): Route | null {
   const [name, ...rest] = String(s || "").split(":"); const arg = rest.join(":");
   switch (name) {
-    case "home": case "map": case "ceo": case "townhall": case "hub": case "review": case "harness": case "atlas": case "account": case "connections": case "agents": case "messaging": case "models": case "memory": case "hire": return { name };
+    case "home": case "map": case "ceo": case "townhall": case "hub": case "review": case "harness": case "atlas": case "connections": case "agents": case "messaging": case "models": case "memory": case "hire": return { name };
     case "library": return arg ? { name, path: arg } : { name };
+    case "raise": return arg ? {name,tab:arg} : {name};
     case "computer": return arg ? { name, tab: arg } : { name };
     case "dept": { const [id, tab] = arg.split(":"); return id ? (tab ? { name, id, tab } : { name, id }) : null; }
     case "agent": return arg ? { name, id: arg } : null;
@@ -59,8 +61,31 @@ function set(next: Partial<State>) {
 }
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 
-export function navigate(route: Route) { set({ route }); document.querySelector(".stage")?.scrollTo({ top: 0 }); }
-export function openTask(id: string) { set({ task: id }); }
+// Workspaces share the same window. Code keeps its own project selection and
+// never overwrites the founder route, open task, or in-progress composer.
+let coding = false;
+type CodeSettings = "models" | "connections";
+let settings: CodeSettings | null = null;
+export function useCodeSettings() { return useSyncExternalStore(subscribe,()=>settings); }
+export function closeCodeSettings() {
+  settings=null;
+  subs.forEach(f=>f());
+}
+export function useCodeMode() { return useSyncExternalStore(subscribe, () => coding); }
+export function setCodeMode(enabled: boolean) {
+  if (coding === enabled) return;
+  coding = enabled;
+  settings=null;
+  subs.forEach(f => f());
+}
+export function navigate(route: Route) {
+  if(coding && (route.name==="models" || route.name==="connections")) {
+    settings=route.name;
+    subs.forEach(f=>f());
+    return;
+  }
+  setCodeMode(false); set({ route }); document.querySelector(".stage")?.scrollTo({ top: 0 }); }
+export function openTask(id: string) { setCodeMode(false); set({ task: id }); }
 export function closeTask() { set({ task: null }); }
 export function useRoute(): Route { return useSyncExternalStore(subscribe, () => state.route); }
 export function useOpenTask(): string | null { return useSyncExternalStore(subscribe, () => state.task); }
@@ -68,7 +93,7 @@ export function useOpenTask(): string | null { return useSyncExternalStore(subsc
 // smoke runs and devtools: window.__switchyard.go("dept:sales"), window.__switchyard.route()
 declare global { interface Window { __switchyard?: { go: (s: string) => boolean; route: () => string; task: (id: string | null) => void } } }
 window.__switchyard = {
-  go: (s) => { const r = parseRoute(s); if (r) navigate(r); return Boolean(r); },
-  route: () => routeKey(state.route),
+  go: (s) => { if (s === "code") { setCodeMode(true); return true; } const r = parseRoute(s); if (r) navigate(r); return Boolean(r); },
+  route: () => coding ? "code" : routeKey(state.route),
   task: (id) => (id ? openTask(id) : closeTask()),
 };

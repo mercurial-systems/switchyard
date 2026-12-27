@@ -3,3 +3,28 @@ node_modules
 .env
 .env.*
 !.env.example
+
+# Local Cloudflare deployment cache
+.wrangler/
+
+# Local accounts, signing material and development state
+*.pem
+*.p12
+*.pfx
+*.key
+*.jks
+*.mobileprovision
+*.db
+*.sqlite*
+*.log
+.npmrc
+**/oauth.json
+**/credentials.json
+**/service-account*.json
+**/target/
+**/.tmp/
+**/state/
+**/bridge-secrets.json
+**/bridge-oauth.json
+*.bin
+*.p8

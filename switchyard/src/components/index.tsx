@@ -162,8 +162,51 @@ export function resolvePath(base: string | undefined, href: string): string {
   for (const seg of clean.split("/")) { if (seg === "..") parts.pop(); else if (seg && seg !== ".") parts.push(seg); }
   return parts.join("/");
 }
-export function Markdown({ text, base, onLink }: { text: string; base?: string; onLink?: (path: string) => void }) {
-  const html = useMemo(() => md.parse(text ?? "", { async: false }) as string, [text]);
+type LaunchCard = import("../code/api").LaunchCard;
+
+function withLaunchCard(html:string,card:LaunchCard) {
+  const template=document.createElement("template");
+  template.innerHTML=html;
+  const link=Array.from(template.content.querySelectorAll<HTMLAnchorElement>("a[href]")).find(a=>a.href===card.url);
+  if(!link || !/^https?:\/\//i.test(card.url)) return html;
+  const preview=document.createElement("a");
+  preview.href=card.url;
+  preview.className="tf-launch";
+  preview.setAttribute("aria-label","Open "+card.title);
+  if(card.image?.startsWith("data:image/jpeg;base64,")) {
+    const img=document.createElement("img");
+    img.alt="";
+    img.src=card.image;
+    img.decoding="async";
+    preview.append(img);
+  }
+  const label=document.createElement("span");
+  label.textContent=card.title;
+  if(!card.image && card.icon && /^data:image\/(?:svg\+xml|png|x-icon|webp);base64,/.test(card.icon)){
+    const icon=document.createElement("img");
+    icon.alt="";
+    icon.className="tf-site-icon";
+    icon.src=card.icon;
+    label.prepend(icon);
+  }
+  preview.append(label);
+  if(!card.image && card.description) {
+    const description=document.createElement("div");
+    description.className="tf-site-description";
+    description.textContent=card.description;
+    preview.append(description);
+  }
+  const line=link.closest("p,li,h1,h2,h3,h4,blockquote") || link;
+  if(line.matches("li")) line.prepend(preview);
+  else line.before(preview);
+  return template.innerHTML;
+}
+
+export function Markdown({ text, base, onLink, card }: { card?:LaunchCard; text: string; base?: string; onLink?: (path: string) => void }) {
+  const html = useMemo(() => {
+    const body=md.parse(text ?? "", { async: false }) as string;
+    return card ? withLaunchCard(body,card) : body;
+  }, [text,card]);
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
     const a = (e.target as HTMLElement).closest("a"); if (!a) return;
     const href = a.getAttribute("href") ?? ""; e.preventDefault();

@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Fixture Mail — Compose</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<h1>Fixture Mail</h1>
+<p class="muted">Local fixture inbox, signed in as founder@ledgerly.example. Messages only reach the local fixture server; nothing is emailed.</p>
+<form method="post" action="/mail/send">
+  <label for="to">To</label><input id="to" name="to" type="email" required>
+  <label for="subject">Subject</label><input id="subject" name="subject" type="text">
+  <label for="body">Message</label><textarea id="body" name="body" rows="10" required></textarea>
+  <button type="submit">Send</button>
+</form>
+</body></html>

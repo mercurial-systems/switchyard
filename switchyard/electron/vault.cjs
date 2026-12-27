@@ -27,7 +27,7 @@ exports.create = function create({ dir, SMOKE }) {
     const f = path.join(dir, name);
     return {
       path: f,
-      read: () => { let raw; try { raw = fs.readFileSync(f); } catch { return {}; } return JSON.parse(open(raw)); },
+      read: () => { let raw; try { raw = fs.readFileSync(f); } catch (error) { if(error.code==="ENOENT")return {}; throw error; } return JSON.parse(open(raw)); },
       write: (obj) => { fs.mkdirSync(dir, { recursive: true }); const tmp = `${f}.tmp`; fs.writeFileSync(tmp, seal(JSON.stringify(obj)), { mode: 0o600 }); fs.renameSync(tmp, f); },
     };
   };

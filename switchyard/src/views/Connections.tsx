@@ -2,7 +2,7 @@
 // first (with who may use each and whether it may change things), then the catalogue by category, then anything from
 // the open registry. Keys and approvals go to this computer's key vault (electron/connections.cjs); nothing here
 // ever shows one back.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { connections, hasDesktop, useConnections, type App, type Conn, type ConnectFields, type ConnState, type Field, type RegistryHit, type Way } from "../lib/connections";
 import { PALETTE, hash } from "../lib/characters";
 import { appIcon } from "../lib/appIcons";
@@ -10,6 +10,7 @@ import { Icon } from "../components/Icon";
 import { useSnapshot } from "../lib/store";
 import { fmtAgo, toMs, useNow } from "../components";
 import "../settings.css";
+import {OrganizationPicker} from "../components/OrganizationPicker";
 
 const WAY_NAME: Record<Way["kind"], string> = { approve: "Approve in your browser", app: "With an app you register", key: "With a key", local: "Runs on this computer", open: "No sign-in needed" };
 const tint = (name: string) => PALETTE[hash(name) % PALETTE.length][1];
@@ -39,7 +40,9 @@ export function Tile({ name, id, size = 38 }: { name: string; id?: string | null
   const c = tint(name);
   return <span className="sp-ico cn-tile" style={{ ...box, background: `color-mix(in srgb, ${c} 16%, #0b0b0b)`, borderColor: `color-mix(in srgb, ${c} 34%, transparent)`, color: c, fontSize: size * 0.42 }}>{name.replace(/^(A |The )/, "")[0]?.toUpperCase()}</span>;
 }
-type Target = { app: App } | { custom: true } | { hit: RegistryHit };
+const OfficialServers=lazy(()=>import("./OfficialServers"));
+
+type Target = { app: App; hostedIndex?:number } | { custom: true; name?:string } | { hit: RegistryHit };
 
 export default function Connections() {
   const st = useConnections(); const s = useSnapshot(); const now = useNow(30_000);
@@ -50,12 +53,14 @@ export default function Connections() {
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState("");
 
   const query = q.trim().toLowerCase();
+  const official=cat==="official";
   useEffect(() => {
-    setHits(null); if (query.length < 3 || !hasDesktop) return;
+    let live=true;
+    setHits(null); if (official || query.length < 3 || !hasDesktop) return;
     setSearching(true);
-    const t = setTimeout(() => { connections.search(query).then((h) => setHits(h), () => setHits([])).finally(() => setSearching(false)); }, 450);
-    return () => { clearTimeout(t); setSearching(false); };
-  }, [query]);
+    const t = setTimeout(() => { connections.search(query).then((h) => live && setHits(h), () => live && setHits([])).finally(() => live && setSearching(false)); }, 450);
+    return () => { live=false; clearTimeout(t); setSearching(false); };
+  }, [query,official]);
 
   const connectedIds = useMemo(() => new Set((st?.items ?? []).map((c) => c.catalogId).filter(Boolean)), [st]);
   const stack = useMemo(() => new Set((s.roster.profile?.tools ?? []).map((t) => t.id)), [s.roster.profile]);
@@ -67,6 +72,10 @@ export default function Connections() {
   if (!hasDesktop) return <div className="sp"><div className="sp-col"><h1>Connections</h1><p className="sp-lede">Connections live in the desktop app.</p></div></div>;
   if (!st) return <div className="sp"><div className="sp-col"><div className="empty">Reading your connections…</div></div></div>;
 
+  function manage(id:string){
+    setOpen(id);
+    requestAnimationFrame(()=>document.getElementById("connection-"+id)?.scrollIntoView({block:"center"}));
+  }
   return <div className="sp"><div className="sp-col wide">
     <div className="cn-top">
       <div><h1>Connections</h1>
@@ -80,13 +89,13 @@ export default function Connections() {
       <div className="sp-h"><b>Connected</b><span>{st.items.length} {st.items.length === 1 ? "app" : "apps"}</span></div>
       <div className="sp-group">{st.items.map((c) => {
         const uses = usesOf(c.id); const last = uses[0];
-        return <div key={c.id} className="cn-item">
+        return <div key={c.id} id={"connection-"+c.id} className="cn-item">
           <div className="sp-row">
             <Tile name={c.name} id={c.catalogId} />
             <span className="sp-t"><b>{c.name}
               {!c.enabled ? <span className="sp-tag">off</span> : c.status === "ok" ? <span className="sp-tag on">connected</span> : c.status === "approve" ? <span className="sp-tag warn">approve again</span> : <span className="sp-tag bad">not working</span>}
               <span className="sp-tag">{c.changes ? "can make changes" : "read-only"}</span></b>
-              <i>{c.tools.length} {c.tools.length === 1 ? "tool" : "tools"}{c.way.kind === "local" ? " · runs on this computer" : ` · ${new URL(c.way.url).host}`}{last ? ` · last used ${fmtAgo(toMs(last.ts), now)} by ${last.who === "founder" ? "you" : last.who === "assistant" ? "your assistant" : `@${last.who}`}` : " · not used yet"}</i>
+              <i>{c.supportsOrganizations && (c.organization?.name ?? "Choose organization")+" · "}{c.tools.length} {c.tools.length === 1 ? "tool" : "tools"}{c.way.kind === "local" ? " · runs on this computer" : ` · ${new URL(c.way.url).host}`}{last ? ` · last used ${fmtAgo(toMs(last.ts), now)} by ${last.who === "founder" ? "you" : last.who === "assistant" ? "your assistant" : `@${last.who}`}` : " · not used yet"}</i>
               {c.status !== "ok" && c.error && <i style={{ color: "#f0a596" }}>{c.error}</i>}</span>
             <span className="sp-acts">
               {c.status === "approve" && c.way.kind === "oauth" && <button className="sp-btn primary" disabled={!!busy} onClick={() => run(`re:${c.id}`, () => connections.reconnect(c.id))}>{busy === `re:${c.id}` ? "Waiting for you…" : "Approve again"}</button>}
@@ -98,11 +107,15 @@ export default function Connections() {
       })}</div>
     </>}
 
-    <div className="cn-find">
-      <label className="cn-search"><Icon name="search" size={15} /><input value={q} placeholder="Search apps" onChange={(e) => setQ(e.target.value)} />{q && <button onClick={() => setQ("")} aria-label="Clear"><Icon name="x" size={13} /></button>}</label>
-      <div className="cn-cats">{[["all", "All"], ...st.categories].map(([id, name]) => <button key={id} className={cat === id ? "on" : ""} onClick={() => setCat(id)}>{name}</button>)}</div>
+    <div className={official?"cn-find hosted-tabs":"cn-find"}>
+      {!official&&<label className="cn-search"><Icon name="search" size={15} /><input value={q} placeholder="Search apps" onChange={(e) => setQ(e.target.value)} />{q && <button onClick={() => setQ("")} aria-label="Clear"><Icon name="x" size={13} /></button>}</label>}
+      <div className="cn-cats">{[["all", "All"], ["official","Official MCP"], ...st.categories].map(([id, name]) => <button key={id} className={cat === id ? "on" : ""} onClick={() => setCat(id)}>{name}</button>)}</div>
     </div>
 
+    {official?<Suspense fallback={<div className="sp-note">Opening directory…</div>}>
+      <OfficialServers initialQuery={q} st={st} manage={manage}
+        choose={(app,hostedIndex)=>setTarget({app,hostedIndex})}/>
+    </Suspense>:<>
     {mine.length > 0 && !query && cat === "all" && <>
       <div className="sp-h"><b>From your setup</b><span>You said {s.roster.company || "the company"} runs on these.</span></div>
       <div className="cn-grid">{mine.map((a) => <Card key={a.id} a={a} onConnect={() => setTarget({ app: a })} />)}</div>
@@ -127,7 +140,9 @@ export default function Connections() {
         </div>)}</div>}
     </div>}
 
-    {target && <ConnectDialog target={target} st={st} onClose={() => { void connections.cancel(); setTarget(null); }} onDone={(id) => { setTarget(null); setOpen(id); }} />}
+    </>}
+    {!target && st.githubCode && <div className="cn-veil"><div className="sp-group" style={{padding:24}}><GitHubCode code={st.githubCode}/><button className="sp-btn" onClick={()=>void connections.cancel()}>Cancel</button></div></div>}
+    {target && <ConnectDialog target={target} st={st} onClose={() => { void connections.cancel(); setTarget(null); }} onDone={(id) => { setTarget(null); if(id)manage(id); }} />}
   </div></div>;
 }
 
@@ -152,6 +167,7 @@ function Manage({ c, st, busy, run, depts }: { c: Conn; st: ConnState; busy: str
   const toggleDept = (id: string) => { const cur = new Set(allowed ?? depts.map((d) => d.id)); if (cur.has(id)) cur.delete(id); else cur.add(id); return connections.toggle(c.id, { departments: cur.size === depts.length ? null : [...cur] }); };
   return <div className="cn-manage">
     <div className="cn-opts">
+      {c.supportsOrganizations && <OrganizationPicker key={c.connectedAt} app={c} disabled={ro}/>}
       <Opt title="On" note="Off keeps the connection but nobody can use it." right={<Switch label="On" on={c.enabled} disabled={ro} onChange={(v) => void run("t", () => connections.toggle(c.id, { enabled: v }))} />} />
       <Opt title="Allow changes" note={writers ? `${writers} of its ${c.tools.length} tools can change things in ${c.name}. While this is off, agents can only read.` : `Every tool ${c.name} lists only reads, so this changes nothing today.`} right={<Switch label="Allow changes" on={c.changes} disabled={ro} onChange={(v) => void run("t", () => connections.toggle(c.id, { changes: v }))} />} />
       <Opt title="Your assistant may use it" note="The assistant on Home and in the Founder's Office." right={<Switch label="Assistant" on={c.assistant} disabled={ro} onChange={(v) => void run("t", () => connections.toggle(c.id, { assistant: v }))} />} />
@@ -175,14 +191,24 @@ function Manage({ c, st, busy, run, depts }: { c: Conn; st: ConnState; busy: str
 function Opt({ title, note, right }: { title: string; note: ReactNode; right: ReactNode }) { return <div className="cn-opt"><span><b>{title}</b><i>{note}</i></span>{right}</div>; }
 
 /** The connect dialog: for a catalogue app (choose a way), the founder's own server, or a registry entry. */
+function GitHubCode({code}:{code:string}) {
+  const [copy,setCopy]=useState("Copy code");
+  return <div role="status" style={{padding:"16px 0"}}>
+    <p>Enter this one-time code at github.com/login/device. Only approve a sign-in you started.</p>
+    <strong style={{fontFamily:"monospace",fontSize:24,letterSpacing:2,userSelect:"all",marginRight:18}}>{code}</strong>
+    <button className="sp-btn" onClick={()=>void navigator.clipboard.writeText(code).then(()=>setCopy("Copied"),()=>setCopy("Select code to copy"))}>{copy}</button>
+  </div>;
+}
+
 function ConnectDialog({ target, st, onClose, onDone }: { target: Target; st: ConnState; onClose(): void; onDone(id: string | null): void }) {
   const app = "app" in target ? target.app : null; const hit = "hit" in target ? target.hit : null;
-  const ways: Way[] = app ? app.ways : hit ? hit.ways.map((w) => (w.kind === "remote"
+  const hostedIndex="app" in target?target.hostedIndex:undefined;
+  const ways: Way[] = app ? (hostedIndex===undefined?app.ways:[app.ways[hostedIndex]]) : hit ? hit.ways.map((w) => (w.kind === "remote"
     ? { kind: w.needsKey ? "key" : "approve", host: new URL(w.url).host, command: null, label: "Key", where: null, app: null, env: [], ask: [], note: null }
     : { kind: "local", host: null, command: w.command, label: null, where: null, app: null, env: w.env, ask: [], note: null })) as Way[] : [];
   const [wi, setWi] = useState(() => { const k = ways.findIndex((w) => !(app?.closed && (w.kind === "approve" || w.kind === "app"))); return Math.max(0, k); });
   const [f, setF] = useState<ConnectFields>({ env: {}, ask: {} });
-  const [name, setName] = useState(hit?.title ?? ""); const [address, setAddress] = useState(""); const [kind, setKind] = useState<"address" | "command">("address"); const [envText, setEnvText] = useState("");
+  const [name, setName] = useState(hit?.title ?? ("custom" in target?target.name:"") ?? ""); const [address, setAddress] = useState(""); const [kind, setKind] = useState<"address" | "command">("address"); const [envText, setEnvText] = useState("");
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; addEventListener("keydown", onKey); return () => removeEventListener("keydown", onKey); }, [onClose]);
@@ -197,7 +223,7 @@ function ConnectDialog({ target, st, onClose, onDone }: { target: Target; st: Co
     try {
       const before = new Set(st.items.map((c) => c.id));
       let next: ConnState;
-      if (app) next = await connections.connect({ catalogId: app.id, way: wi, fields: f });
+      if (app) next = await connections.connect({ catalogId: app.id, way: hostedIndex??wi, fields: f });
       else if (hit) { const src = hit.ways[wi]; next = await connections.connect({ custom: src.kind === "remote" ? { name: name.trim() || hit.title, address: src.url } : { name: name.trim() || hit.title, command: src.command }, fields: f }); }
       else {
         const env: Record<string, string> = {}; for (const line of envText.split("\n")) { const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line); if (m) env[m[1]] = m[2].trim(); }
@@ -218,7 +244,11 @@ function ConnectDialog({ target, st, onClose, onDone }: { target: Target; st: Co
 
       {(app || hit) && w && <div className="cn-body">
         {closedHere && <div className="sp-note cn-warn">{app?.closed}</div>}
-        {!closedHere && w.kind === "approve" && <p>{app?.name ?? hit?.title} opens in your browser. Approve there and come back: Switchyard keeps the approval in this computer's key vault and never sees your password.</p>}
+        {app?.id==="github" && (busy && st.githubCode ? <GitHubCode code={st.githubCode}/> : <>
+          <p>Approve Switchyard in GitHub with a one-time code. GitHub grants read and write access to public repositories. Switchyard keeps agent edits off until you enable them.</p>
+          <label><input type="checkbox" disabled={busy} checked={!!f.includePrivate} onChange={e=>setF({...f,includePrivate:e.target.checked})}/> Include private repositories (full repository access)</label>
+        </>)}
+        {!closedHere && app?.id!=="github" && w.kind === "approve" && <p>{app?.name ?? hit?.title} opens in your browser. Approve there and come back: Switchyard keeps the approval in this computer's key vault and never sees your password.</p>}
         {!closedHere && w.kind === "app" && w.app && <>
           <p>{app?.name} only connects apps registered with it, so this uses {w.app.label} that you make once: {w.app.where}.</p>
           <p>When it asks where to send people back, give it <code className="cn-copy" onClick={() => void navigator.clipboard.writeText(st.returnAddress)} title="Click to copy">{st.returnAddress}</code></p>
@@ -255,7 +285,7 @@ function ConnectDialog({ target, st, onClose, onDone }: { target: Target; st: Co
       <footer>
         <span className="sp-note">{busy && waits ? "Waiting for you to approve in the browser…" : "Starts read-only. You choose who may use it after it connects."}</span>
         <button className="sp-btn quiet" onClick={onClose}>{busy ? "Cancel" : "Close"}</button>
-        <button className="sp-btn primary" disabled={busy || st.readOnly || closedHere || !!missing || (!app && !hit && (!name.trim() || !address.trim()))} onClick={() => void go()}>{busy ? "Connecting…" : "Connect"}</button>
+        <button className="sp-btn primary" disabled={busy || st.readOnly || closedHere || !!missing || (!app && !hit && (!name.trim() || !address.trim()))} onClick={() => void go()}>{busy ? "Connecting…" : app?.id==="github" ? "Continue with GitHub" : "Connect"}</button>
       </footer>
     </div>
   </div>;

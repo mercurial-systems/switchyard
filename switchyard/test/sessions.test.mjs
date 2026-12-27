@@ -42,7 +42,7 @@ test('a queue run: queued with its place, then running with the live tail and to
   c = card(sessionCards(s.snap(), [running(r.id, r.agentId, probe, { tail: ['→ x'] })], { questions: { csess: 'Ship behind preview first?' } }), `cormac-hale/${probe}`);
   assert.deepEqual([c.state, c.detail], ['waiting', 'waiting on your answer: Ship behind preview first?']);
   assert.equal(card(sessionCards(s.snap(), [], { waiting: ['csess'], questions: {} }), `cormac-hale/${probe}`).state, 'running', 'the engine says nothing is pending: a stale notice does not count');
-  // The Workbench notice alone (no tail in this window) also says waiting.
+  // The Harness notice alone (no tail in this window) also says waiting.
   assert.equal(card(sessionCards(s.snap(), [], { waiting: ['csess'] }), `cormac-hale/${probe}`).state, 'waiting');
   assert.equal(card(sessionCards(s.snap(), []), `cormac-hale/${probe}`).stoppable, false, 'a live run another window holds is not stoppable here');
   // Delivered, then its review run is its own session (the reviewer), and the rework continues the first one.

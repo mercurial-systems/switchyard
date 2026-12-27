@@ -3,7 +3,7 @@
 // change-round limit, pause and stop. A fake launch appends run.started (live: this pid) instead of starting an agent.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { scratch } from './helpers.mjs';
+import { scratchQueue as scratch } from './helpers.mjs';
 import { SwitchyardRuleError } from '../core/rules.mjs';
 import { MAX_AUTONOMY_RUNS, MAX_CHANGE_ROUNDS, PAUSE_REASON, QUIT_REASON, STOPPED, codeRepos, eligibleTasks, repoHolder } from '../core/queue.mjs';
 import { checkCanStart, prepareDirectRun, pumpRuns, releaseRepos, startQueue, workPrompt } from '../core/runtime.mjs';

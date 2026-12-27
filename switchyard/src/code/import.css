@@ -1,0 +1,57 @@
+.ci-dialog{width:min(650px,94vw);max-height:85vh;margin:auto;padding:0;border:1px solid #ffffff20;border-radius:24px;background:#101011;color:#f4f2ef;overflow:hidden;box-shadow:0 36px 120px #000c;-webkit-app-region:no-drag}
+.ci-dialog::backdrop{background:#030304a8;backdrop-filter:blur(9px)}
+.hist-wrap{display:flex;flex-direction:column;max-height:84vh;background:radial-gradient(ellipse 65% 65% at 15% -30%,#cda47123,transparent);font-size:14px}
+.ci-dialog button,.ci-dialog input{font:inherit;background:none;color:inherit;border:0;padding:0;min-width:0}
+.ci-dialog button,.hist-toolbar,.hist-toolbar span,.hist-agent,.hist-search,.hist-row small,.hist-confirm>div{display:flex;align-items:center;gap:9px}
+.ci-dialog button{border-radius:10px;cursor:pointer;padding:8px;transition:background .14s,border-color .14s}
+.ci-dialog button:disabled{opacity:.45;cursor:default}
+.ci-dialog button:hover{background:#ffffff0d}
+.ci-dialog :focus-visible{outline:2px solid var(--ice);outline-offset:-2px}
+.hist-toolbar{padding:16px 18px 8px;color:#bdbab5;gap:4px;flex:none}
+.hist-toolbar>:first-child{margin-right:auto;padding-left:10px;font-weight:500}
+.hist-agents{padding:14px 30px 32px;overflow:auto}
+.hist-wrap h2{font:400 36px/1.13 var(--serif);letter-spacing:-.025em;color:var(--cream);margin:0}
+.hist-wrap p{color:#aaa7a3;line-height:1.5;margin:8px 0 0}
+.hist-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:10px;margin-top:25px}
+.hist-grid button{border:1px solid #ffffff12;padding:18px 16px;gap:14px;text-align:left;border-radius:16px;background:#ffffff05}
+.hist-grid button:hover{background:#ffffff0c;border-color:#ffffff2b}
+.hist-mark{display:grid;place-items:center;flex:none;background:#252529;border-radius:13px;width:44px;height:44px;overflow:hidden;color:#c5c8d7}
+.hist-mark img{width:100%;height:100%;object-fit:contain}
+.hist-grid button>span:nth-child(2),.hist-row>span{min-width:0}
+.hist-grid b,.hist-row b{display:block;font-weight:520;font-size:16px;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-grid small,.hist-row small{margin-top:5px;font-size:13px;color:#a09fa5}
+.hist-grid small{display:block}
+.hist-grid button>svg,.hist-row>svg{margin-left:auto;flex:none;color:#85858b}
+.hist-browser{display:flex;flex-direction:column;min-height:0;height:min(535px,68vh)}
+.hist-agent{margin:6px 28px 18px;gap:13px}
+.hist-agent h2{font-size:30px}
+.hist-agent>span:last-child{color:#aba9a5;font-variant-numeric:tabular-nums}
+.hist-search{margin:0 26px 8px;background:#ffffff08;border:1px solid #ffffff12;color:#aaa8a5;border-radius:12px;padding:12px 14px}
+.hist-search input{flex:1;color:white;outline:none!important}
+.hist-search:focus-within{border-color:#ffffff42}
+.hist-list{overflow:auto;padding:0 16px 18px;overscroll-behavior:contain}
+.hist-list h3{font-size:12px;color:#949296;margin:15px 13px 6px;font-weight:500}
+.hist-list article{border:1px solid transparent;border-radius:14px}
+.hist-list article:has(.hist-confirm){background:#1a1a1c;border-color:#ffffff24}
+.ci-dialog .hist-row{width:100%;text-align:left;gap:14px;padding:13px 12px}
+.hist-row b{font-size:15px}
+.hist-row time{margin-left:auto;flex:none;font-size:12px;color:#959599}
+.hist-row>svg{margin-left:0}
+.hist-row[aria-expanded=true]>svg{transform:rotate(90deg)}
+.hist-confirm{margin:0 13px;padding:16px 0 13px;border-top:1px solid #ffffff14;overflow-wrap:anywhere}
+.hist-confirm strong{font-size:16px;font-weight:530}
+.hist-confirm p,.hist-list>p{font-size:13px;margin:4px 0}
+.hist-list>p{padding:32px;text-align:center}
+.hist-confirm>div{justify-content:flex-end;margin-top:16px}
+.ci-dialog button.ci-go{background:var(--cream);color:#111;padding:10px 16px;font-weight:550}
+.hist-error{padding:14px 26px;color:#ff9579}
+.ci-log{color:var(--fg-2);font-size:13px;margin:12px 0;overflow-wrap:anywhere}
+.ci-log summary{cursor:pointer}
+.ci-log pre{white-space:pre-wrap;max-height:300px;overflow:auto}
+@media(max-width:1080px){.code-actions [data-code=import] span{display:none}}
+@media(prefers-reduced-motion:no-preference){
+.ci-dialog[open],.hist-confirm,.hist-browser,.hist-agents{animation:hist-in .18s ease-out}
+@keyframes hist-in{from{opacity:0;transform:translateY(5px)}}}
+.ci-dialog button.hist-folder{color:#abd4ff;padding:5px 0;font-size:13px}
+.hist-provider{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:13px}
+.hist-provider select{font:inherit;color:inherit;background:#242426;border:1px solid #ffffff24;border-radius:7px;padding:4px 8px;max-width:65%}

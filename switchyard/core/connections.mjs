@@ -85,7 +85,7 @@ export const toolView = (t) => ({ name: String(t.name), description: clip(t.desc
 export function publicConn(c, { withInput = false } = {}) {
   const { id, catalogId, name, way, enabled, changes, assistant, departments, connectedAt, status, error, tools, toolsAt, who } = c;
   const w = way.kind === 'local' ? { kind: 'local', command: way.command, args: way.args, envNames: way.envNames } : { kind: way.kind, url: way.url };
-  return { id, catalogId, name, way: w, enabled, changes, assistant, departments, connectedAt, status, error, toolsAt, who, tools: tools.map((t) => (withInput ? t : { name: t.name, description: t.description, readOnly: t.readOnly })) };
+  return { organization:c.organization, supportsOrganizations:tools.some(t=>t.name==='list_organizations' && t.readOnly) && tools.some(organizationField), id, catalogId, name, way: w, enabled, changes, assistant, departments, connectedAt, status, error, toolsAt, who, tools: tools.map((t) => (withInput ? t : { name: t.name, description: t.description, readOnly: t.readOnly })) };
 }
 /** A tool result as text an agent can read: text parts joined, other parts named, cut to `max` characters. */
 export function resultText(result, max = 48_000) {
@@ -305,7 +305,7 @@ export const CATALOG = [
   { id: 'microsoft-365', name: 'Outlook and Teams', cat: 'talk', blurb: 'Microsoft 365 mail, calendar, Teams and files (work or school accounts).', ways: [local('npx -y @microsoft/workiq mcp', [], { note: 'An admin has to turn Work IQ on for your organisation first.' })] },
   { id: 'intercom', name: 'Intercom', cat: 'talk', blurb: 'Conversations and contacts.', ways: [approve('https://mcp.intercom.com/mcp'), key('https://mcp.intercom.com/mcp', 'Access token', 'Intercom → Settings → Developer Hub → your app → Authentication')] },
   // ---- code and shipping
-  { id: 'github', name: 'GitHub', cat: 'code', blurb: 'Repositories, issues, pull requests and actions.', ways: [key('https://api.githubcopilot.com/mcp/', 'Personal access token', 'github.com → Settings → Developer settings → Personal access tokens (fine-grained)')] },
+  { id: 'github', name: 'GitHub', cat: 'code', blurb: 'Repositories, issues, pull requests and actions.', ways: [approve('https://api.githubcopilot.com/mcp/', { githubDevice: true })] },
   { id: 'gitlab', name: 'GitLab', cat: 'code', blurb: 'Projects, merge requests and pipelines.', ways: [approve('https://gitlab.com/api/v4/mcp', { scope: 'mcp' }), key('https://gitlab.com/api/v4/mcp', 'Fine-grained personal access token', 'GitLab → Preferences → Access tokens (with the MCP tool resource)')] },
   { id: 'sentry', name: 'Sentry', cat: 'code', blurb: 'Errors, issues and releases.', ways: [approve('https://mcp.sentry.dev/mcp')] },
   { id: 'vercel', name: 'Vercel', cat: 'code', blurb: 'Projects, deployments and logs.', closed: 'Vercel only connects apps it has reviewed. Switchyard is not on its list yet.', ways: [approve('https://mcp.vercel.com')] },
@@ -369,4 +369,33 @@ export async function searchRegistry({ fetch, query, limit = 24 }) {
     out.push({ name: s.name, title: clip(s.title || s.name.split('/').pop(), 60), description: clip(s.description ?? '', 240), version: s.version ?? null, source: s.repository?.url ?? s.websiteUrl ?? null, ways });
   }
   return out;
+}
+
+// Only bind explicit organization fields advertised by the service.
+export function organizationField(tool) {
+  return ['org_id','organization_id','organizationId','orgId'].find(k=>tool?.input?.properties?.[k]?.type==='string');
+}
+export function organizationChoices(reply){
+  if(reply?.isError)throw Error('Organization lookup failed. Check connection access.');
+  const data=reply?.structuredContent ?? JSON.parse(resultText(reply,500000));
+  const rows=data?.organizations ?? data?.data?.organizations ?? data?.data ?? data;
+  if(!Array.isArray(rows))throw Error('No organization list returned.');
+  const choices=new Map();
+  for(const row of rows){
+    if(typeof row?.id!=='string'||!/^[\w.-]{1,160}$/.test(row.id)||typeof row.name!=='string')continue;
+    choices.set(row.id,{id:row.id,name:row.name.slice(0,120),plan:typeof row.plan==='string'?row.plan.slice(0,40):''});
+  }
+  return [...choices.values()];
+}
+export function organizationArgs(conn,tool,args){
+  const spec=conn.tools.find(t=>t.name===tool);
+  const key=organizationField(spec);
+  if(!key || !conn.tools.some(t=>t.name==='list_organizations' && t.readOnly))return args;
+  const target=conn.organization?.id;
+  if(!target){
+    if(!spec.readOnly && !args?.[key])throw Error('Choose an organization in Connections first.');
+    return args;
+  }
+  if(args?.[key]!=null && args[key]!==target)throw Error('Organization differs from the selected connection.');
+  return {...args,[key]:target};
 }

@@ -1,0 +1,27 @@
+/* Additional utility names for the deck, graph and transcript. Resolved only inside .fundraising. */
+@import "tw-animate-css";
+@custom-variant fine-hover (@media (hover: hover) and (pointer: fine));
+@theme inline {
+    --color-border-strong: var(--border-strong);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-neon: var(--signal);
+    --color-violet: var(--iris);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-signal: var(--signal);
+    --color-ember: var(--ember);
+    --color-iris: var(--iris);
+    --color-sky: var(--sky);
+    --color-gold: var(--gold);
+    --color-danger: var(--danger);
+    --color-canvas: var(--bg-0);
+    --color-panel: var(--bg-1);
+    --color-raised: var(--bg-3);
+    --color-line: var(--line-1);
+    --color-line-strong: var(--line-2);
+    --color-ink: var(--text-0);
+    --color-ink-2: var(--text-1);
+    --color-ink-3: var(--text-2);
+    --font-display: var(--serif);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}

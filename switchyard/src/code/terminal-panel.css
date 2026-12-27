@@ -1,0 +1,43 @@
+.cterm {
+  position: relative; display: flex; flex-direction: column; height: 100%; flex: 1 1 auto;
+  min-width: 0; min-height: 0; background: var(--ink-0); color: var(--fg-1); font: 14px/1.45 var(--sans);
+  overflow: hidden; -webkit-app-region: no-drag;
+}
+.cterm > header {
+  display: flex; flex: none; align-items: center; padding: 0 9px 0 14px; gap: 5px;
+  height: 38px; border-bottom: 1px solid var(--hair);
+}
+.cterm > header span { flex: 1; margin-left: 3px; font: 12px var(--mono); }
+.cterm button { border: none; cursor: pointer; font: inherit; }
+.cterm button:focus-visible { outline: 1px solid var(--ice); outline-offset: -1px; }
+.cterm > header button { background: transparent; display: grid; place-items: center; height: 26px; width: 26px; color: var(--fg-2); border-radius: 6px; }
+.cterm > header button:hover { background: var(--ink-4); color: var(--fg); }
+.cterm-host { flex: 1; margin: 10px 7px 8px 12px; min-height: 0; overflow: hidden; }
+.cterm-host .xterm { height: 100%; text-align: left; font-variant-ligatures: none; }
+.cterm-host :is(.xterm-viewport,.xterm-scrollable-element) { scrollbar-width: none; background: transparent !important; }
+.cterm-host .xterm-helper-textarea { min-height: 0; min-width: 0; outline: none; }
+.cterm-intro {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; text-align: center; gap: 16px; color: var(--fg-1); padding: 16px;
+}
+.cterm-intro p { max-width: 245px; margin: 0; }
+.cterm-intro button {
+  padding: 8px 14px; border-radius: 9px; background: var(--fg); color: var(--ink-0);
+  font-size: 13px; font-weight: 500;
+}
+.cterm-intro button:hover { opacity: .88; }
+.cterm-intro button:disabled { opacity: .6; }
+.cterm > p[role=alert] { color: var(--nogo); padding: 12px; text-align: center; overflow-wrap: anywhere; }
+/* Keep the scene behind the terminal text, without reserving any shell rows. */
+.cterm { isolation: isolate; }
+.cterm::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: -7px;
+  background: linear-gradient(180deg, rgb(0 0 0 / 68%), rgb(0 0 0 / 56%) 68%, rgb(0 0 0 / 72%)),
+              62% center / cover no-repeat url("../assets/art/yard-b.webp");
+  filter: blur(2px);
+}
+.cterm > header { background: rgb(0 0 0 / 38%); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .cterm::before { display: none; }
+}

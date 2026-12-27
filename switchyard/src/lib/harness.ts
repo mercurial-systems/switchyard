@@ -1,5 +1,4 @@
-// The Harness as the renderer sees it: the engine's status (pushed by electron/harness.cjs) and the Workbench's notices
-// (a session waiting on a person, a turn finished). Main owns the engine, the token and the Workbench view.
+// The main process owns runs. Only status and session notices cross into React.
 import { useSyncExternalStore } from "react";
 import { api } from "./api";
 import type { HarnessNotice, HarnessStatus } from "./types";
@@ -22,5 +21,5 @@ export function useHarness(): HarnessStatus | null { return useSyncExternalStore
 /** Sessions whose latest notice is a question: they wait on a person. */
 export function useWaiting(): HarnessNotice[] { return useSyncExternalStore(subscribe, () => notices).filter((n) => n.kind === "question"); }
 
-/** The Workbench deep link for one session (engine agent id), or all sessions. */
+/** Link to a session in the shared Harness panel. */
 export const sessionHash = (sessionId?: string | null) => (sessionId ? `#/session/${encodeURIComponent(sessionId)}` : "#/sessions");

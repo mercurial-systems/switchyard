@@ -1,0 +1,18 @@
+dialog.sy-insights{margin:auto;width:min(620px,94vw);max-height:85vh;padding:26px;border-radius:22px;background:#111;color:var(--fg);border:1px solid #ffffff21;box-shadow:0 20px 90px #000b;font:14px/1.5 var(--sans);overflow:auto;color-scheme:dark}
+.sy-insights::backdrop{background:#0009}
+.sy-insights :is(header,section,label,article){display:flex;align-items:center;gap:14px;justify-content:space-between}
+.sy-insights h2{font:30px/1.2 var(--serif);margin:3px 0}
+.sy-insights section{margin-top:22px;background:#080808;padding:16px;border-radius:14px;flex-wrap:wrap}
+.sy-insights small,.sy-insights p{font:13px/1.5 var(--sans);color:var(--fg-2);display:block;overflow-wrap:anywhere}
+.sy-insights strong{font-size:19px;font-weight:500;color:var(--cream)}
+.sy-insights p{margin:6px 0 15px}
+.sy-insights .si-results{max-height:26vh;overflow:auto;margin:16px 0;border-block:1px solid var(--hair-2)}
+.sy-insights article{padding:11px 0;font-variant-numeric:tabular-nums;font-size:13px}
+.sy-insights article+article{border-top:1px solid var(--hair)}
+.sy-insights article div:first-of-type{flex:1;min-width:0;overflow-wrap:anywhere}
+.sy-insights article div:last-child{text-align:right}
+.sy-insights img{border-radius:6px;object-fit:contain;background:#eee}
+.sy-insights input{accent-color:var(--ice);border:1px solid var(--hair-2);background:#090909;color:var(--fg);border-radius:8px;padding:6px;width:116px}
+.sy-insights input[type=checkbox]{width:17px;height:17px}
+.sy-insights form button{margin-left:auto;background:var(--cream);color:#111;border-radius:9px;padding:8px 14px}
+.sy-insights [role=alert]{color:var(--nogo)}

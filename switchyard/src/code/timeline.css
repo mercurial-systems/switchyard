@@ -1,0 +1,46 @@
+.code-transcript .ct-timeline {
+  position: sticky; top: 50%; height: 0; z-index: 4;
+  --gutter: 14px;
+  user-select: none; font: 400 14px/1.4 var(--sans);
+}
+.ct-timeline .ct-track {
+  position: absolute; top: 0; transform: translateY(-50%);
+  width: calc(var(--gutter) + 17px); overflow: auto; scrollbar-width: none;
+  mask-image: linear-gradient(transparent,black 18px,black calc(100% - 18px),transparent);
+}
+.ct-timeline:is(:hover,:focus-within) .ct-track { width: 44px; }
+.ct-timeline:hover .ct-track, .ct-timeline:focus-within .ct-track,
+.ct-timeline .ct-track:not(:has(:nth-child(8))) { mask-image: none; }
+.ct-timeline .ct-track button {
+  display: flex; align-items: center; height: 10px; width: 100%; padding: 0 0 0 var(--gutter); border-radius: 0;
+}
+.ct-timeline .ct-track button:focus-visible { outline-offset: -1px; }
+.ct-track button span {
+  height: 2px; width: 6px; background: var(--fg-4); border-radius: 1px;
+  transition: width 125ms ease-out,background 125ms;
+}
+.ct-track button[aria-current] span { width: 13px; background: var(--fg-2); }
+.ct-track button[data-mark] span { width: 16px; background: var(--ice); }
+.ct-track button[data-distance="3"] span { width: 10px; }
+.ct-track button[data-distance="2"] span { width: 14px; }
+.ct-track button[data-distance="1"] span { width: 20px; }
+.ct-track button[data-distance="0"] span { width: 26px; background: var(--fg); }
+.ct-timeline .ct-peek {
+  position: absolute; left: 44px; transform: translateY(-50%);
+  display: flex; align-items: center; max-width: min(330px,100% - 60px);
+  border-radius: 13px; background: color-mix(in srgb,var(--ink-5),var(--fg) 5%);
+  border: 1px solid var(--fg-4); box-shadow: 0 6px 20px #0003;
+}
+.ct-timeline .ct-peek button:first-child {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 8px 0 8px 10px;
+}
+.ct-timeline .ct-peek button:last-child {
+  display: grid; place-items: center; color: var(--fg-1); width: 36px; height: 36px; flex: none;
+}
+.ct-timeline .ct-peek button:is(:hover,[aria-pressed="true"]) { color: var(--ice); }
+@container transcript (max-width: 480px) {
+  .code-transcript .ct-timeline { --gutter: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-track button span { transition: none; }
+}

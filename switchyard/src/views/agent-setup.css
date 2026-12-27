@@ -1,0 +1,31 @@
+.sy-setup{background:var(--panel,#111);border:1px solid #8884;border-radius:18px;margin:18px 0;padding:0 20px}
+.sy-setup header,.sy-setup article{display:flex;align-items:center;gap:12px;padding:14px 0}
+.sy-setup header{padding:20px 0}
+.sy-setup header>div,.sy-setup article>div{min-width:0;flex:1}
+.sy-setup article{border-top:1px solid #8883;flex-wrap:wrap}
+.sy-setup strong{font-size:17px;letter-spacing:-.025em}
+.sy-setup p{margin:4px 0 0;line-height:1.5;font-size:13px;color:inherit;opacity:.72}
+.sy-setup p[role=alert]{color:#ef936e;opacity:1;padding-bottom:14px}
+.sy-setup code{opacity:.6;margin-left:6px;font-size:11px}
+.sy-setup button{border:1px solid #8885;background:#8881;border-radius:9px;padding:7px 11px;color:inherit;font:inherit;font-size:13px}
+.sy-setup button:hover{background:#8883}
+.sy-setup button:disabled{opacity:.55}
+.sy-setup meter{width:100%;margin-top:6px}
+.sy-setup button.sy-install{color:#141414;background:#f2eee6;border-color:transparent;font-weight:550}
+.sy-setup button.sy-install:hover{background:white}
+.sy-setup article[data-status=ready] p{color:#99ddac;opacity:1}
+.sy-setup article[data-status=error] p{color:#ffad90;opacity:1}
+.sy-setup article[aria-busy=true] p{color:#a5d4ff;opacity:1}
+.sy-setup .sy-note{padding:0 0 16px;font-size:12px}
+.sy-key-tag{font-size:11px;line-height:1;padding:3px 7px;margin-left:5px;border-radius:20px;background:#8882;color:var(--fg-1)}
+.sy-deepseek form{flex:1 0 100%;min-width:0;box-sizing:border-box;padding:4px 0 4px clamp(0px,4vw,50px)}
+.sy-deepseek label{display:grid;gap:8px;font-size:13px;font-weight:500;margin:8px 0}
+.sy-deepseek input{min-width:0;background:var(--ink-4,#171717);border:1px solid var(--hair-3);border-radius:10px;padding:12px;color:inherit;font:inherit}
+.sy-deepseek input:focus{outline:2px solid var(--ice);outline-offset:1px}
+.sy-setup article.sy-deepseek form p{color:var(--fg-2);opacity:1}
+.sy-setup article.sy-deepseek form p[role=alert]{color:#ffad90;padding:8px 0}
+.sy-deepseek footer{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.sy-deepseek footer .sy-install{margin-left:auto}
+.sy-agent-filter{display:flex;gap:12px;align-items:center;padding:14px 0;flex-wrap:wrap;color:var(--fg-2);font-size:13px}
+.sy-agent-filter input{flex:1;min-width:130px;background:#080808;border:1px solid var(--hair-2);padding:10px 14px;border-radius:10px;font:inherit;color:var(--fg)}
+.sy-agent-filter button[aria-pressed=true]{color:var(--ice);background:#a5cfff12}

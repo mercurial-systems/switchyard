@@ -301,19 +301,6 @@ export async function prepareDirectRun({ home, stateDir, agentId, taskId = null,
   try { return repos.length ? await checkout({ repos, taskId, workRoot, codeRoot }) : []; } catch (e) { releaseRepos(taskId); throw e; }
 }
 
-/** The master STOP's sweep: the ids of every busy session in GET /v0/bootstrap/desktop (projects and workspaces list
- * their agents as { id, status }; idle ones are left alone). electron/main.cjs aborts each through the Workbench door. */
-export function busySessions(bootstrap) {
-  const ids = new Set();
-  const walk = (x) => {
-    if (!x || typeof x !== 'object') return;
-    if (typeof x.id === 'string' && /^[a-z][a-z0-9]+$/.test(x.id) && /^(thinking|working|generating_tools|running_tools)$/.test(x.status)) ids.add(x.id);
-    for (const v of Object.values(x)) walk(v);
-  };
-  walk(bootstrap);
-  return [...ids];
-}
-
 /** Memory a new session takes (a Claude Code process with its tools), for the pump's memory guard. */
 export const SESSION_MB = 350;
 /** Memory the Mac can hand out now, in MB: free + inactive + speculative + purgeable pages (vm_stat), else os.freemem. */
@@ -431,6 +418,7 @@ const usd = (n) => `$${n < 1 ? n.toFixed(4) : n.toFixed(2)}`;
 /** One stream-json line as readable text: assistant text, tool calls (→) and results (←) summarised, the result with
  * cost. Bookkeeping lines (hooks, thinking-token counts, rate-limit notices, thinking-only turns) give '' and are skipped. */
 export function summarizeLine(j, raw = '', seen = new Map()) {
+  if (j?.type === 'switchyard_line') return j.text;
   if (!j) return clip(raw);
   if (j.type === 'harness') return summarizeHarness(j, seen);
   if (j.type === 'switchyard_cap') return `stopping: ${clip(j.text)}`;
@@ -491,7 +479,7 @@ export function readRunLog({ home, stateDir, runId }) {
   if (typeof runId !== 'string' || !/^R-[0-9A-Z]{6}$/.test(runId)) throw new SwitchyardRuleError(`not a run id: ${String(runId).slice(0, 40)}`);
   const { runsDir } = locate({ home, stateDir });
   const file = join(runsDir, `${runId}.jsonl`);
-  const out = { runId, path: file, missing: false, lines: [], truncated: 0, sessionId: null, model: null, result: null };
+  const out = { runId, path: file, missing: false, lines: [], userNotes: [], truncated: 0, sessionId: null, model: null, result: null };
   let text;
   try {
     const rel = relative(realpathSync(runsDir), realpathSync(file));
@@ -503,6 +491,7 @@ export function readRunLog({ home, stateDir, runId }) {
     if (!raw.trim()) continue;
     let j = null; try { j = JSON.parse(raw); } catch { /* kept as raw text */ }
     if (j?.type === 'system' && j.subtype === 'init') { out.sessionId = j.session_id ?? null; out.model = j.model ?? null; }
+    if (j?.type === 'switchyard_line' && typeof j.userNote === 'string') out.userNotes.push(j.userNote);
     if (j?.type === 'harness_session') { out.sessionId = j.sessionId ?? null; out.model = j.model ?? null; }
     if (j?.type === 'harness' && j.event === 'run.finished') { const r = j.payload?.run ?? {}; out.result = { subtype: r.status ?? null, costUsd: typeof r.costUsd === 'number' ? r.costUsd : null, turns: null, durationMs: r.endedAt && r.startedAt ? r.endedAt - r.startedAt : null, text: null, isError: r.status === 'failed' }; }
     if (j?.type === 'result') out.result = { subtype: j.subtype ?? null, costUsd: typeof j.total_cost_usd === 'number' ? j.total_cost_usd : null, turns: j.num_turns ?? null, durationMs: j.duration_ms ?? null, text: typeof j.result === 'string' ? j.result.slice(0, 2000) : null, isError: Boolean(j.is_error) };

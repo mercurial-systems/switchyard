@@ -123,7 +123,7 @@ function RunsOn({ a, s }: { a: A; s: Snapshot }) {
   </span>;
 }
 
-/** The agent's Harness session in the Workbench: chat, steer, stop and answer it here (only the founder answers). */
+/** The agent's Harness session: chat, steer, stop and answer it here (only the founder answers). */
 function Session({ a, s, live }: { a: A; s: Snapshot; live: LiveRun[] }) {
   const sid = sessionOf(s, a.id, live);
   if (s.settings.runtime !== "harness" && !sid) return null;

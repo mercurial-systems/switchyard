@@ -1,0 +1,18 @@
+Runway
+Copyright 2026 the Runway authors.
+
+This product includes software and templates from Presenton
+(https://github.com/presenton/presenton), licensed under the Apache License 2.0.
+Ported/vendored parts: src/fundraising/presenton (HTML slide renderer and its imports),
+resources/presenton/assets/templates (design templates, art and fonts),
+shared/fundraising/presenton/slots.ts (TypeScript re-implementation of Presenton's layout
+schema and content rules), and the deck dashboard/builder/present structure in
+src/fundraising/deck. Each ported file names its origin. The Presenton license is in
+resources/presenton/assets/LICENSE-presenton.
+
+Icons: Phosphor Icons (@phosphor-icons/core, MIT). Charts: Chart.js and
+chartjs-plugin-datalabels (MIT). Math: KaTeX (MIT).
+
+beUI components from https://beui.dev (https://github.com/starc007/ui-components).
+Copyright (c) 2026 Saurabh Chauhan. MIT license in src/fundraising/ui/LICENSE-beUI.
+Source adapted for Runway's Electron renderer, input handling and theme.

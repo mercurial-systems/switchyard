@@ -276,6 +276,17 @@ function CursorFeed() {
 
   useEffect(() => { names = new Map(s.roster.agents.map((a) => [a.id, a.name])); people = new Map(s.roster.agents.map((a) => [a.id, a])); casts.clear(); render(); }, [s.roster]);
 
+  useEffect(() => {
+    type Notice = {agentId:string;tab:string;done:boolean};
+    const api=(window as unknown as {switchyard?:{onRaiseActivity?:(cb:(v:Notice)=>void)=>()=>void}}).switchyard;
+    return api?.onRaiseActivity?.(({agentId,tab,done})=>{
+      if(!people.has(agentId)) return;
+      if(done) {
+        const a=agents.get(agentId);
+        if(a && !a.running) a.fadeAt=performance.now()+IDLE_MS;
+      } else onActivity({type:"raise.work",actor:agentId,raiseTab:tab});
+    });
+  },[]);
   // new events by agents → activity (the first load only marks where the log ends: history never animates)
   useEffect(() => {
     if (!s.events.length) return;

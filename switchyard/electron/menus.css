@@ -1,0 +1,92 @@
+/* Chromium paints customizable selects in the document's top layer. Keep
+   the platform's form, keyboard, type-ahead and accessibility semantics. */
+@supports (appearance: base-select) {
+  select:not([multiple],[size]), select:not([multiple],[size])::picker(select) {
+    appearance: base-select !important;
+    -webkit-app-region: no-drag;
+  }
+  select:not([multiple],[size]) {
+    align-items: center;
+    gap: 9px;
+    background-image: none !important;
+    cursor: pointer;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  select:not([multiple],[size]):disabled { cursor: default }
+  select::picker-icon {
+    content: "";
+    flex: none;
+    margin-inline-start: auto;
+    width: 12px;
+    height: 12px;
+    background: currentColor;
+    opacity: .72;
+    clip-path: polygon(10% 32%,20% 22%,50% 52%,80% 22%,90% 32%,50% 73%);
+
+  }
+  select:open::picker-icon { transform: rotate(180deg); color:#a9cff7 }
+  select:not([multiple],[size])::picker(select), .yard-picker[popover] {
+    box-sizing: border-box;
+    color-scheme: dark;
+    background: #111;
+    color: #edece8;
+    border: 1px solid #ffffff24;
+    border-radius: 14px;
+    box-shadow: 0 14px 46px #0009, 0 2px 5px #0005, inset 0 1px #ffffff08;
+    padding: 5px;
+    font: 400 14px/1.35 system-ui, -apple-system, system-ui, sans-serif;
+    letter-spacing: normal;
+    text-align: left;
+    text-transform: none;
+    scrollbar-width: thin;
+    scrollbar-color: #414141 transparent;
+    overscroll-behavior: contain;
+    -webkit-app-region: no-drag;
+  }
+  select:not([multiple],[size])::picker(select) {
+    margin-block: 5px;
+    min-inline-size: min(188px, 94vw);
+    min-inline-size: min(max(anchor-size(width), 188px), 94vw);
+    inline-size: max-content;
+    max-inline-size: min(400px,94vw);
+    max-block-size: min(370px, 48vh);
+    overflow: auto;
+  }
+  select:not([multiple],[size]) option:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 9px 11px;
+    min-height: 35px;
+    background: transparent;
+    border-radius: 9px;
+    color: #deddd9;
+    font: inherit;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  select option::checkmark {
+    content: "";
+    order: 1;
+    margin-left: auto;
+    flex: none;
+    width: 12px;
+    height: 7px;
+    border-left: 2px solid #a9cff7;
+    border-bottom: 2px solid #a9cff7;
+    transform: translateY(-2px) rotate(-45deg);
+  }
+  select:not([multiple],[size]) option:checked:not([hidden]) { color: #a9cff7; background: #a9cff710 }
+  select:not([multiple],[size]) option:is(:hover,:focus-visible):enabled:not([hidden]) { background:#282828; outline: none }
+  select:not([multiple],[size]) option:disabled:not([hidden]) { opacity:.45; cursor: default }
+  select optgroup { color: #999993; font: 500 12px/1.4 system-ui,sans-serif; padding-top: 6px }
+  select:not([multiple],[size]) optgroup option:not([hidden]) { font: 400 14px/1.35 system-ui,sans-serif }
+  select optgroup + optgroup { margin-top:5px; border-top:1px solid #ffffff14 }
+  @media(prefers-reduced-motion:no-preference) {
+    .yard-picker:popover-open { animation: sy-menu-open .12s ease-out }
+    @keyframes sy-menu-open { from {opacity:0;translate:0 3px} }
+  }
+}

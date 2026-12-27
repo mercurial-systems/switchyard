@@ -2,13 +2,12 @@
 // same agent always gets the same character, read from the roster only, for any company. Every character is one flat,
 // bold silhouette and a pair of eyes; the eyes carry the mood. The department picks the colour (so a team reads as a
 // team), the agent id picks the silhouette, the size and set of the eyes, the lean and the timings, so no two agents
-// stand, blink or breathe alike. No image files: the shapes are paths, drawn in the app and sent to the Workbench as
-// small SVGs (svgFor). Runs under Node too.
+// stand, blink or breathe alike. No image files: the shapes are paths, drawn by the app with an SVG fallback. Runs under Node too.
 import type { Agent, Level, Presence } from "./types";
 
 export type Accessory = "glasses" | "headset" | "antenna" | "cap" | "bowtie" | "sprout" | "none";
 /** What the character is doing: presence, plus "talking" while one of the agent's runs streams output in this app. */
-export type Mood = "idle" | "busy" | "talking" | "review" | "off";   // no sad, worried or stressed faces: a blocked agent stays calm
+export type Mood = "coding" | "idle" | "busy" | "talking" | "review" | "off";   // no sad, worried or stressed faces: a blocked agent stays calm
 export type Frame = "open" | "blink" | "talk";
 export const FRAMES: Frame[] = ["open", "blink", "talk"];
 
@@ -45,7 +44,7 @@ export const PALETTE: [string, string][] = [
 export const INK = "#17130f";
 
 export interface Character {
-  /** `<shape>.<colour name>`: names this character (logs, tests, the Workbench's frame cache) */
+  /** `<shape>.<colour name>`: names this character (logs, tests) */
   render: string; form: string; color: string; accessory: Accessory; tier: Level;
   d: string; face: [number, number]; gap: number;
   /** the agent's own eyes: size, how tall, and a standing lean of the body (degrees) */
@@ -104,7 +103,7 @@ export function characterFor(agent: Pick<Agent, "id" | "title" | "department" | 
 
 export const MOOD_OF: Record<Presence, Mood> = { working: "busy", in_review: "review", blocked: "idle", idle: "idle", off: "off" };
 
-/** One still frame as a small SVG (the Workbench shows these as images): open, blink (eyes shut) or talk (mouth open). */
+/** One still frame as a small SVG: open, blink (eyes shut) or talk (mouth open). */
 export function svgFor(c: Character, frame: Frame = "open"): string {
   const [fx, fy] = c.face; const rx = 6.3 * c.eye, ry = rx * c.tall;
   const eye = (x: number) => (frame === "blink"

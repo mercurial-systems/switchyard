@@ -1,0 +1,170 @@
+[
+  {
+    "id": "devin",
+    "name": "Devin",
+    "version": "3000.18.2",
+    "license": "Vendor download",
+    "native": false,
+    "artifacts": {
+      "darwin-aarch64": {
+        "archive": "https://static.devin.ai/cli/3000.18.2/devin-3000.18.2-aarch64-apple-darwin.tar.gz",
+        "member": "bin/devin",
+        "sha256": "3a2952389d27a556a68e197db58ecd4d1c642a660276ee3c32cb7fcdc0961b28",
+        "binaryHash": "d9ed219a98e27fb547e2ed2e92af8a18837f5d61fb6b2e0abc62f43928a92821",
+        "args": [
+          "acp"
+        ]
+      },
+      "darwin-x86_64": {
+        "archive": "https://static.devin.ai/cli/3000.18.2/devin-3000.18.2-x86_64-apple-darwin.tar.gz",
+        "member": "bin/devin",
+        "sha256": "4a2551003cc6e6ea2f2952ee16629e4016855a684735cc9dfd8bc66c540b7459",
+        "binaryHash": "af725450395f4d9cec447ce242bee89394baa40bf8a2bb4349709b3b837dbb31",
+        "args": [
+          "acp"
+        ]
+      },
+      "linux-x86_64": {
+        "archive": "https://static.devin.ai/cli/3000.18.2/devin-3000.18.2-x86_64-unknown-linux.tar.gz",
+        "member": "bin/devin",
+        "sha256": "62ce560074330aee1276a6823c1793660f040e91ecd3b289fbf70f8bcc8fe8a4",
+        "binaryHash": "dcea7ada54713189d158f7feb72a56254adb96b1cc17a543f9bf774b1ad5cc27",
+        "args": [
+          "acp"
+        ]
+      },
+      "linux-aarch64": {
+        "archive": "https://static.devin.ai/cli/3000.18.2/devin-3000.18.2-aarch64-unknown-linux.tar.gz",
+        "member": "bin/devin",
+        "sha256": "e882c8fec54338cbb93cbe1c56e3d6c107c7c620d07f3f983ba7d3dc2990c2eb",
+        "binaryHash": "c5731c3e6eb0e530395f1d5d70b9a1951325284bdcd8252c3aafd52107bd96a3",
+        "args": [
+          "acp"
+        ]
+      }
+    }
+  },
+  {
+    "id": "grok",
+    "name": "Grok",
+    "version": "1.0.119",
+    "license": "Vendor download",
+    "native": false,
+    "artifacts": {
+      "darwin-aarch64": {
+        "archive": "https://registry.npmjs.org/@xai-official/grok-darwin-arm64/-/grok-darwin-arm64-1.0.119.tgz",
+        "member": "package/bin/grok.br",
+        "sha256": "b6326808c1d16fe54b76a09c59d7e72feff09ff507b7cbed6b2dc1422f45e984",
+        "binaryHash": "6d7b3d07ae1310376904a4c00e75c4844da7b82c357460f19329bceb56eeb6f9",
+        "args": [
+          "agent",
+          "stdio"
+        ]
+      },
+      "darwin-x86_64": {
+        "archive": "https://registry.npmjs.org/@xai-official/grok-darwin-x64/-/grok-darwin-x64-1.0.119.tgz",
+        "member": "package/bin/grok.br",
+        "sha256": "16f1a43ad34db3ef75f7420562207ebeb7c80585164db7d491e74d964d22931a",
+        "binaryHash": "c3a8f33d7cb136e785cae47b25d49bfb881ae5f1aaadcbd11e7f4b21304ce9fb",
+        "args": [
+          "agent",
+          "stdio"
+        ]
+      },
+      "linux-x86_64": {
+        "archive": "https://registry.npmjs.org/@xai-official/grok-linux-x64/-/grok-linux-x64-1.0.119.tgz",
+        "member": "package/bin/grok.br",
+        "sha256": "edb075010ff78b8749390734cd4a56e21c9268cede54054c5878643c81e79b91",
+        "binaryHash": "8cc80280595edd2477f1530e865697879bb7546eb7a57de50f2ccd7ce55fb0f9",
+        "args": [
+          "agent",
+          "stdio"
+        ]
+      },
+      "linux-aarch64": {
+        "archive": "https://registry.npmjs.org/@xai-official/grok-linux-arm64/-/grok-linux-arm64-1.0.119.tgz",
+        "member": "package/bin/grok.br",
+        "sha256": "ff5e255922dc024d1c349302ed2838bb33dc2ca9994612bd344ca31b3f95483f",
+        "binaryHash": "537a2ab2f75fa569e495521dc36764db5d481aa7cb29ce9a95738f0eab610a66",
+        "args": [
+          "agent",
+          "stdio"
+        ]
+      }
+    }
+  },
+  {
+    "id": "claude",
+    "name": "Claude",
+    "version": "2.1.357",
+    "license": "Vendor download",
+    "native": true,
+    "artifacts": {
+      "darwin-aarch64": {
+        "archive": "https://registry.npmjs.org/@anthropic-ai/claude-code-darwin-arm64/-/claude-code-darwin-arm64-2.1.357.tgz",
+        "member": "package/claude",
+        "sha256": "a187aece737a90f70840832a72605a0c5d67983dd15ea33000d3fa61b0b60c68",
+        "binaryHash": "c48f67bce7a56f3ee13922cb03cc0e5eaf5ced60bd23b4b367d9c77e6dc9d091",
+        "args": []
+      },
+      "darwin-x86_64": {
+        "archive": "https://registry.npmjs.org/@anthropic-ai/claude-code-darwin-x64/-/claude-code-darwin-x64-2.1.357.tgz",
+        "member": "package/claude",
+        "sha256": "891be8a722dea25cbbf4f3c117dcc12b44fea816e530387157565506c4a12ec6",
+        "binaryHash": "e391db5626b40e5423be5dbf42ab45edcb13b23557098286a8226768111917a9",
+        "args": []
+      },
+      "linux-x86_64": {
+        "archive": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.357.tgz",
+        "member": "package/claude",
+        "sha256": "d6171f94a00222373b9d7ee93b5c052f1d89776c0b549e55e286626a1c430c56",
+        "binaryHash": "13a0a73b1ffac5dd027d6ae91715fe2d23f5c64d6a48ddf70b7012f9ece5dc62",
+        "args": []
+      },
+      "linux-aarch64": {
+        "archive": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64/-/claude-code-linux-arm64-2.1.357.tgz",
+        "member": "package/claude",
+        "sha256": "1e18831ba695120ca3ccb07ddb3e395097d5c92c4a4902959d22f58c89e8b147",
+        "binaryHash": "24c6673a7169401174a57bda888e38ed27fa0d8823b6214db9c90d907b285754",
+        "args": []
+      }
+    }
+  },
+  {
+    "id": "codex",
+    "name": "ChatGPT (Codex)",
+    "version": "0.180.0",
+    "license": "Vendor download",
+    "native": true,
+    "artifacts": {
+      "darwin-aarch64": {
+        "archive": "https://registry.npmjs.org/@openai/codex/-/codex-0.180.0-darwin-arm64.tgz",
+        "member": "package/vendor/aarch64-apple-darwin/bin/codex",
+        "sha256": "d1aceda1320d5ef95be559d97745e5d3c9034989377f0840efa3bd6b3c5c0e94",
+        "binaryHash": "80203a1d83c9e8ec14ae4089f33adc3cd0d9df1007498cb129f14b2fe811316c",
+        "args": []
+      },
+      "darwin-x86_64": {
+        "archive": "https://registry.npmjs.org/@openai/codex/-/codex-0.180.0-darwin-x64.tgz",
+        "member": "package/vendor/x86_64-apple-darwin/bin/codex",
+        "sha256": "d02fed5ece3dce52df303440474dc1a747327a5c7e490541ed13a5652902daa7",
+        "binaryHash": "7ce6b3eb5897d4606b5640a6ebafd35ff8dc991108843feff05ce29abb081eaa",
+        "args": []
+      },
+      "linux-x86_64": {
+        "archive": "https://registry.npmjs.org/@openai/codex/-/codex-0.180.0-linux-x64.tgz",
+        "member": "package/vendor/x86_64-unknown-linux-musl/bin/codex",
+        "sha256": "237ce4730665925c4d49d870daf3a26605a24fdc60987abc939c47085ab44571",
+        "binaryHash": "046cfe6da4cb02263537141873d63f8a7b457062aabc4a47d99a08c37ccec51b",
+        "args": []
+      },
+      "linux-aarch64": {
+        "archive": "https://registry.npmjs.org/@openai/codex/-/codex-0.180.0-linux-arm64.tgz",
+        "member": "package/vendor/aarch64-unknown-linux-musl/bin/codex",
+        "sha256": "c023b0091a4ecbd300f3dccdda38c65b325149569afd3b23878a151ee6372c12",
+        "binaryHash": "d18547f82cd1c96d6610efd397cf313a64da3803bc2ee037fe20002ff65d624e",
+        "args": []
+      }
+    }
+  }
+]

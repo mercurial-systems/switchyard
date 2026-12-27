@@ -198,13 +198,12 @@ export function DropToImport() {
 function RestorePanel({ exp }: { exp: ExportView }) {
   const ok = exp.targets.filter((t) => t.ok || t.id === "replace");
   const [target, setTarget] = useState<RestoreTarget["id"]>((ok.find((t) => t.id === "origin") ?? ok.find((t) => t.id === "beside") ?? ok.find((t) => t.id === "here") ?? ok[0])?.id ?? "replace");
-  const [history, setHistory] = useState(exp.history && !exp.current?.hasRuns);
   const [sure, setSure] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [done, setDone] = useState<Restored | null>(null);
   const cur = exp.current?.company || "the company that is open"; const name = exp.summary.company || "the company";
   const t = exp.targets.find((x) => x.id === target);
   const go = async () => {
     setErr(null); setBusy(true);
-    try { setDone(await archive.restore(exp.file, target, { confirm: target === "replace" && sure, history })); }
+    try { setDone(await archive.restore(exp.file, target, { confirm: target === "replace" && sure })); }
     catch (e) { setErr((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "")); }
     setBusy(false);
   };
@@ -231,7 +230,6 @@ function RestorePanel({ exp }: { exp: ExportView }) {
           <b>{LABEL[x.id][0]}</b><code>{x.pretty}</code><span>{x.ok ? LABEL[x.id][1] : x.why}</span>
         </button>)}
       </div>
-      {exp.history && exp.current && <label className="im-sure"><input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} /><span>Bring back {name}'s session history too, so its agents pick up where they left off. The session history this install has now is set aside, not deleted.{exp.current.hasRuns ? ` ${cur} has work on record, so this is off unless you turn it on.` : ""}</span></label>}
       {target === "replace" && <label className="im-sure"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /><span>Yes, put {name} in place of {cur}. {cur} is exported and moved aside first.</span></label>}
       <div className="im-acts">
         <button className="sp-btn quiet" onClick={closeImport}>Cancel</button>
